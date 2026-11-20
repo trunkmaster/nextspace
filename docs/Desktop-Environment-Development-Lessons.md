@@ -190,3 +190,30 @@ Paths below are relative to the NEXTSPACE repository. If this document is copied
 4. Establish shared design metrics, resource masters and versioned shell/application contracts. Centralize repeated rendering and geometry logic.
 5. Build a vertical slice: session entry, shell, file browsing, the reference's launcher and menu model, a text editor and terminal. Verify real workflows and native density before broadening the application inventory.
 6. Grow the reference-based behavior/pixel matrix alongside implementation. Add reproducible packaging and installed-session tests early, followed by measured hardware qualification.
+
+### 2026-11-19: GTK and KDE integration baseline
+
+The existing local packaged desktop started both browsers. Real pointer clicks opened and dismissed Firefox’s native select menu from the same row. The session exited with no live or detached children. Keep the toolkit adapters outside the browser launch environment so Firefox retains its separate GTK integration.
+
+
+### 2026-11-20: Reuse application models in the GTK and KDE bridge
+
+- Qt 6.8 removes its exported D-Bus menu object if the legacy RegisterWindow call fails, even when KDE has advertised the original Wayland surface address. Acknowledge the legacy Qt call without adding an X11 registry entry. Workspace must still authenticate the advertised bus owner against the surface PID. In the local packaged desktop, Kate's detached File submenu then showed its real commands. GTK's server exports the original GtkMenuBar model. Mousepad's native Edit submenu opened the original Preferences window, and a GNUstep-drawn checkbox changed the live editor setting.
+- Mousepad and Konsole both responded to the shared left-side GNUstep scrollbar arrows in the ordinary desktop. KTextEditor's scrollbar also paints the minimap and annotations. Applying the generic scrollbar on that custom widget obscured the minimap. An override for KateScrollBar restored the original rendering, while Kate still used the shared detached menu.
+- Wayland startup qualification must match a window's actual application ID when an app forks during startup. Kate's initial launcher PID had exited while its real child was already displaying a usable window. The timeout still produced a clean cleanup receipt. Fix the process-matching error before trusting a preview-readiness failure.
+- The KDE platform plugin's bundled Qt 6.8 portal helper sent an X11 parent for a native Wayland window. The existing GNUstep file panel rejected that parent. Use a Wayland-aware client and verify the original parent on the portal request. Mousepad's legacy file chooser also carries a custom encoding workflow. A switch to a generic native file picker must keep that behavior.
+
+
+### 2026-11-20: Test the installed toolkit archive through Start.command
+
+- The verified local archive installed through the existing updater and started from the ordinary Start.command. Qt's stock xdgdesktopportal theme delegates menu export to KDE while using Qt Wayland's real parent export. Kate opened and reopened a GNUstep Open panel using the same valid Wayland parent. Cancel and Escape returned focus. Konsole ran its original Save Output As action from the detached File submenu and displayed a GNUstep Save panel. Thunar's native arrow scrolled the file view before and after ordinary resize.
+- Read the menu and portal receipts alongside the real desktop. CUA frames can lag behind a dialog request or focus transfer. CUA's Alt+A typed an ordinary character in the disposable Mousepad document. The existing compositor seat test delivered the actual chord and the live editor selected its document. The immediate primary-selection assertion raced the editor and should wait for the offer.
+- Direct browser payload checks must run under the preview's actual guest identity. Root can inspect protected executable links, but the checker requires the preview owner. Running via the launcher identity passed all 17 live checks. All 1798 existing runtime hashes and symlink records matched the previously shipped bytes. The ordinary desktop also retained Firefox text selection and zoom through its detached menu.
+- A GTK context menu needs both the existing geometry observer and the process-lifetime registration before the session host accepts its menu callbacks. Logging a mapped toplevel alone misses the missing owner. Keep the original menu as the fallback until the native host accepts the model.
+
+
+### 2026-11-20: Keep GTK context tracking tied to the original app
+
+- Thunar uses GTK's public pointer-popup entry point. With the real source surface and a registered process lifetime, the shared GNUstep menu opened on the first click, dismissed on outside click, reopened and executed Thunar's original Rename action. Its dialog applied the shared button drawing and Cancel left the file intact.
+- A context menu can leave keyboard focus with its source while it tracks the pointer. Forward the source window's key events to the existing native menu command path while the menu owns them. The installed preview then closed Thunar's menu with Escape and retained the selected file. Mousepad's editor opens its menu inside GTK and still uses its original path. Qt context menus and broader native controls also remain open.
+- Real guest-seat Alt+A selected Konsole's Qt Find field while normal typing and the terminal's search highlights stayed functional. The final preview also passed all 17 live browser payload checks. The public Review.command archive remains the previously qualified browser delivery.
