@@ -1,0 +1,28 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+KCalc	1	detached menu item	_File		enabled	untested
+_File	2	detached menu item	_Quit	Alt+Q	enabled	untested
+KCalc	3	detached menu item	_Edit		enabled	untested
+_Edit	4	detached menu item	_Undo	Alt+Z	enabled	untested
+_Edit	5	detached menu item	Re_do	Alt+Shift+Z	enabled	untested
+_Edit	7	detached menu item	Cu_t	Alt+X	enabled	untested
+_Edit	8	detached menu item	_Copy	Alt+C	enabled	untested
+_Edit	9	detached menu item	_Paste	Alt+V	enabled	untested
+KCalc	56	detached menu item	_Constants		enabled	untested
+KCalc	10	detached menu item	_Settings		enabled	untested
+_Settings	11	detached menu item	Simple Mode		enabled	untested
+_Settings	12	detached menu item	Science Mode		enabled	untested
+_Settings	13	detached menu item	Statistic Mode		enabled	untested
+_Settings	14	detached menu item	Numeral System Mode		enabled	untested
+_Settings	16	detached menu item	Show _History	Alt+H	enabled	untested
+_Settings	17	detached menu item	Constants _Buttons		disabled	untested
+_Settings	18	detached menu item	Show B_it Edit		disabled	untested
+_Settings	20	detached menu item	Configure Keyboard S_hortcuts…	Control+Alt+,	enabled	untested
+_Settings	21	detached menu item	_Configure KCalc…	Alt+Shift+,	enabled	untested
+KCalc	22	detached menu item	_Help		enabled	untested
+_Help	23	detached menu item	KCalc _Handbook	F1	enabled	untested
+_Help	24	detached menu item	What's _This?	Shift+F1	enabled	untested
+_Help	25	detached menu item	Find Action…	Control+Alt+I	enabled	untested
+_Help	27	detached menu item	_Report Bug…		enabled	untested
+_Help	29	detached menu item	_Donate		enabled	untested
+_Help	31	detached menu item	_About KCalc		enabled	untested
+_Help	32	detached menu item	About _KDE		enabled	untested

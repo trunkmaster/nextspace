@@ -1,0 +1,208 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Game	window	frame	Native title bar	Close, move, resize	shown	untested
+Game	new	tool button	New		enabled	untested
+Game	tutorial	tool button	Start Tutorial		enabled	pass
+Game	pause	tool button	Pause / Resume	P	enabled after first beam	pass
+Game	solve	tool button	Solve		enabled	untested
+Game	done	custom button	Done!		disabled with missing guesses	untested
+Game	difficulty	combo box	Difficulty	arrows and Return	enabled in normal play, disabled during tutorial	pass
+Game	ball-inventory	custom display	Available balls		decreased after a guess	pass
+Game	score	custom display	Score		changed after a beam	pass
+Tutorial	previous	button	Previous	Space	disabled on page 1	pass
+Tutorial	next	button	Next	Space	disabled until the task is done on page 2	pass
+Tutorial	progress	progress bar	Tutorial progress		1/11 and 2/11 observed	pass
+Tutorial	text	read-only text	Tutorial content	Command+A and Command+C	selectable by keyboard	pass
+Tutorial	scroll	scroll bar	Tutorial text	drag, wheel, steppers	overflowing at 200%	pass
+Tutorial warning	go	button	Start New Game	Return	enabled	pass
+Tutorial warning	cancel	button	Cancel	Escape	enabled	pass
+Configure	search	text field	Search…		enabled	untested
+Configure	navigation	list row	Custom Game		selected	untested
+Configure / Custom Game	balls	spin box	Balls	Up/Down	enabled, updates preview	fail
+Configure / Custom Game	columns	spin box	Columns	Up/Down	enabled, updates preview	fail
+Configure / Custom Game	rows	spin box	Rows	Up/Down	enabled, updates preview	fail
+Configure / Custom Game	preview	custom preview	Example board		reflects counts and dimensions	pass
+Configure / Custom Game	help	button	Help		enabled	untested
+Configure / Custom Game	defaults	button	Defaults		enabled when modified	pass
+Configure / Custom Game	ok	button	OK	Return	enabled	untested
+Configure / Custom Game	apply	button	Apply		disabled until changed	untested
+Configure / Custom Game	cancel	button	Cancel	Escape	enabled	pass
+Tutorial / Context menu	context-0	menu item	Copy	Ctrl+C	disabled before selection	untested
+Tutorial / Context menu	context-1	menu item	Select All	Ctrl+A	enabled	untested
+Tutorial / Context menu	context-2	menu item	Find…	Alt+F	enabled	untested
+Tutorial / Context menu	context-3	menu item	Find Next	F3	disabled	untested
+Tutorial / Context menu	context-4	menu item	Find Previous	Shift+F3	disabled	untested
+Tutorial / Context menu	context-5	menu item	Speak Text		enabled	untested
+Medium board	beam-top-1	custom beam control	top 1	click	initially armed	untested
+Medium board	beam-top-2	custom beam control	top 2	click	initially armed	untested
+Medium board	beam-top-3	custom beam control	top 3	click	initially armed	untested
+Medium board	beam-top-4	custom beam control	top 4	click	initially armed	untested
+Medium board	beam-top-5	custom beam control	top 5	click	initially armed	untested
+Medium board	beam-top-6	custom beam control	top 6	click	initially armed	untested
+Medium board	beam-top-7	custom beam control	top 7	click	initially armed	untested
+Medium board	beam-top-8	custom beam control	top 8	click	initially armed	untested
+Medium board	beam-top-9	custom beam control	top 9	click	initially armed	untested
+Medium board	beam-top-10	custom beam control	top 10	click	initially armed	untested
+Medium board	beam-right-1	custom beam control	right 1	click	initially armed	untested
+Medium board	beam-right-2	custom beam control	right 2	click	initially armed	untested
+Medium board	beam-right-3	custom beam control	right 3	click	initially armed	untested
+Medium board	beam-right-4	custom beam control	right 4	click	initially armed	untested
+Medium board	beam-right-5	custom beam control	right 5	click	initially armed	untested
+Medium board	beam-right-6	custom beam control	right 6	click	initially armed	untested
+Medium board	beam-right-7	custom beam control	right 7	click	initially armed	untested
+Medium board	beam-right-8	custom beam control	right 8	click	initially armed	untested
+Medium board	beam-right-9	custom beam control	right 9	click	initially armed	untested
+Medium board	beam-right-10	custom beam control	right 10	click	initially armed	untested
+Medium board	beam-bottom-1	custom beam control	bottom 1	click	initially armed	untested
+Medium board	beam-bottom-2	custom beam control	bottom 2	click	initially armed	untested
+Medium board	beam-bottom-3	custom beam control	bottom 3	click	initially armed	untested
+Medium board	beam-bottom-4	custom beam control	bottom 4	click	initially armed	untested
+Medium board	beam-bottom-5	custom beam control	bottom 5	click	initially armed	untested
+Medium board	beam-bottom-6	custom beam control	bottom 6	click	initially armed	untested
+Medium board	beam-bottom-7	custom beam control	bottom 7	click	initially armed	untested
+Medium board	beam-bottom-8	custom beam control	bottom 8	click	initially armed	untested
+Medium board	beam-bottom-9	custom beam control	bottom 9	click	initially armed	untested
+Medium board	beam-bottom-10	custom beam control	bottom 10	click	initially armed	untested
+Medium board	beam-left-1	custom beam control	left 1	click	initially armed	pass
+Medium board	beam-left-2	custom beam control	left 2	click	initially armed	untested
+Medium board	beam-left-3	custom beam control	left 3	click	initially armed	untested
+Medium board	beam-left-4	custom beam control	left 4	click	initially armed	untested
+Medium board	beam-left-5	custom beam control	left 5	click	initially armed	untested
+Medium board	beam-left-6	custom beam control	left 6	click	initially armed	untested
+Medium board	beam-left-7	custom beam control	left 7	click	initially armed	untested
+Medium board	beam-left-8	custom beam control	left 8	click	initially armed	untested
+Medium board	beam-left-9	custom beam control	left 9	click	initially armed	untested
+Medium board	beam-left-10	custom beam control	left 10	click	initially armed	untested
+Medium board	cell-1-1	custom board cell	Column 1, row 1	click	initially no player marker	pass
+Medium board	cell-1-2	custom board cell	Column 1, row 2	click	initially no player marker	untested
+Medium board	cell-1-3	custom board cell	Column 1, row 3	click	initially no player marker	untested
+Medium board	cell-1-4	custom board cell	Column 1, row 4	click	initially no player marker	untested
+Medium board	cell-1-5	custom board cell	Column 1, row 5	click	initially no player marker	untested
+Medium board	cell-1-6	custom board cell	Column 1, row 6	click	initially no player marker	untested
+Medium board	cell-1-7	custom board cell	Column 1, row 7	click	initially no player marker	untested
+Medium board	cell-1-8	custom board cell	Column 1, row 8	click	initially no player marker	untested
+Medium board	cell-1-9	custom board cell	Column 1, row 9	click	initially no player marker	untested
+Medium board	cell-1-10	custom board cell	Column 1, row 10	click	initially no player marker	untested
+Medium board	cell-2-1	custom board cell	Column 2, row 1	click	initially no player marker	untested
+Medium board	cell-2-2	custom board cell	Column 2, row 2	click	initially no player marker	untested
+Medium board	cell-2-3	custom board cell	Column 2, row 3	click	initially no player marker	untested
+Medium board	cell-2-4	custom board cell	Column 2, row 4	click	initially no player marker	untested
+Medium board	cell-2-5	custom board cell	Column 2, row 5	click	initially no player marker	untested
+Medium board	cell-2-6	custom board cell	Column 2, row 6	click	initially no player marker	untested
+Medium board	cell-2-7	custom board cell	Column 2, row 7	click	initially no player marker	untested
+Medium board	cell-2-8	custom board cell	Column 2, row 8	click	initially no player marker	untested
+Medium board	cell-2-9	custom board cell	Column 2, row 9	click	initially no player marker	untested
+Medium board	cell-2-10	custom board cell	Column 2, row 10	click	initially no player marker	untested
+Medium board	cell-3-1	custom board cell	Column 3, row 1	click	initially no player marker	untested
+Medium board	cell-3-2	custom board cell	Column 3, row 2	click	initially no player marker	untested
+Medium board	cell-3-3	custom board cell	Column 3, row 3	click	initially no player marker	untested
+Medium board	cell-3-4	custom board cell	Column 3, row 4	click	initially no player marker	untested
+Medium board	cell-3-5	custom board cell	Column 3, row 5	click	initially no player marker	untested
+Medium board	cell-3-6	custom board cell	Column 3, row 6	click	initially no player marker	untested
+Medium board	cell-3-7	custom board cell	Column 3, row 7	click	initially no player marker	untested
+Medium board	cell-3-8	custom board cell	Column 3, row 8	click	initially no player marker	untested
+Medium board	cell-3-9	custom board cell	Column 3, row 9	click	initially no player marker	untested
+Medium board	cell-3-10	custom board cell	Column 3, row 10	click	initially no player marker	untested
+Medium board	cell-4-1	custom board cell	Column 4, row 1	click	initially no player marker	untested
+Medium board	cell-4-2	custom board cell	Column 4, row 2	click	initially no player marker	untested
+Medium board	cell-4-3	custom board cell	Column 4, row 3	click	initially no player marker	untested
+Medium board	cell-4-4	custom board cell	Column 4, row 4	click	initially no player marker	untested
+Medium board	cell-4-5	custom board cell	Column 4, row 5	click	initially no player marker	untested
+Medium board	cell-4-6	custom board cell	Column 4, row 6	click	initially no player marker	untested
+Medium board	cell-4-7	custom board cell	Column 4, row 7	click	initially no player marker	untested
+Medium board	cell-4-8	custom board cell	Column 4, row 8	click	initially no player marker	untested
+Medium board	cell-4-9	custom board cell	Column 4, row 9	click	initially no player marker	untested
+Medium board	cell-4-10	custom board cell	Column 4, row 10	click	initially no player marker	untested
+Medium board	cell-5-1	custom board cell	Column 5, row 1	click	initially no player marker	untested
+Medium board	cell-5-2	custom board cell	Column 5, row 2	click	initially no player marker	untested
+Medium board	cell-5-3	custom board cell	Column 5, row 3	click	initially no player marker	untested
+Medium board	cell-5-4	custom board cell	Column 5, row 4	click	initially no player marker	untested
+Medium board	cell-5-5	custom board cell	Column 5, row 5	click	initially no player marker	untested
+Medium board	cell-5-6	custom board cell	Column 5, row 6	click	initially no player marker	untested
+Medium board	cell-5-7	custom board cell	Column 5, row 7	click	initially no player marker	untested
+Medium board	cell-5-8	custom board cell	Column 5, row 8	click	initially no player marker	untested
+Medium board	cell-5-9	custom board cell	Column 5, row 9	click	initially no player marker	untested
+Medium board	cell-5-10	custom board cell	Column 5, row 10	click	initially no player marker	untested
+Medium board	cell-6-1	custom board cell	Column 6, row 1	click	initially no player marker	untested
+Medium board	cell-6-2	custom board cell	Column 6, row 2	click	initially no player marker	untested
+Medium board	cell-6-3	custom board cell	Column 6, row 3	click	initially no player marker	untested
+Medium board	cell-6-4	custom board cell	Column 6, row 4	click	initially no player marker	untested
+Medium board	cell-6-5	custom board cell	Column 6, row 5	click	initially no player marker	untested
+Medium board	cell-6-6	custom board cell	Column 6, row 6	click	initially no player marker	untested
+Medium board	cell-6-7	custom board cell	Column 6, row 7	click	initially no player marker	untested
+Medium board	cell-6-8	custom board cell	Column 6, row 8	click	initially no player marker	untested
+Medium board	cell-6-9	custom board cell	Column 6, row 9	click	initially no player marker	untested
+Medium board	cell-6-10	custom board cell	Column 6, row 10	click	initially no player marker	untested
+Medium board	cell-7-1	custom board cell	Column 7, row 1	click	initially no player marker	untested
+Medium board	cell-7-2	custom board cell	Column 7, row 2	click	initially no player marker	untested
+Medium board	cell-7-3	custom board cell	Column 7, row 3	click	initially no player marker	untested
+Medium board	cell-7-4	custom board cell	Column 7, row 4	click	initially no player marker	untested
+Medium board	cell-7-5	custom board cell	Column 7, row 5	click	initially no player marker	untested
+Medium board	cell-7-6	custom board cell	Column 7, row 6	click	initially no player marker	untested
+Medium board	cell-7-7	custom board cell	Column 7, row 7	click	initially no player marker	untested
+Medium board	cell-7-8	custom board cell	Column 7, row 8	click	initially no player marker	untested
+Medium board	cell-7-9	custom board cell	Column 7, row 9	click	initially no player marker	untested
+Medium board	cell-7-10	custom board cell	Column 7, row 10	click	initially no player marker	untested
+Medium board	cell-8-1	custom board cell	Column 8, row 1	click	initially no player marker	untested
+Medium board	cell-8-2	custom board cell	Column 8, row 2	click	initially no player marker	untested
+Medium board	cell-8-3	custom board cell	Column 8, row 3	click	initially no player marker	untested
+Medium board	cell-8-4	custom board cell	Column 8, row 4	click	initially no player marker	untested
+Medium board	cell-8-5	custom board cell	Column 8, row 5	click	initially no player marker	untested
+Medium board	cell-8-6	custom board cell	Column 8, row 6	click	initially no player marker	untested
+Medium board	cell-8-7	custom board cell	Column 8, row 7	click	initially no player marker	untested
+Medium board	cell-8-8	custom board cell	Column 8, row 8	click	initially no player marker	untested
+Medium board	cell-8-9	custom board cell	Column 8, row 9	click	initially no player marker	untested
+Medium board	cell-8-10	custom board cell	Column 8, row 10	click	initially no player marker	untested
+Medium board	cell-9-1	custom board cell	Column 9, row 1	click	initially no player marker	untested
+Medium board	cell-9-2	custom board cell	Column 9, row 2	click	initially no player marker	untested
+Medium board	cell-9-3	custom board cell	Column 9, row 3	click	initially no player marker	untested
+Medium board	cell-9-4	custom board cell	Column 9, row 4	click	initially no player marker	untested
+Medium board	cell-9-5	custom board cell	Column 9, row 5	click	initially no player marker	untested
+Medium board	cell-9-6	custom board cell	Column 9, row 6	click	initially no player marker	untested
+Medium board	cell-9-7	custom board cell	Column 9, row 7	click	initially no player marker	untested
+Medium board	cell-9-8	custom board cell	Column 9, row 8	click	initially no player marker	untested
+Medium board	cell-9-9	custom board cell	Column 9, row 9	click	initially no player marker	untested
+Medium board	cell-9-10	custom board cell	Column 9, row 10	click	initially no player marker	untested
+Medium board	cell-10-1	custom board cell	Column 10, row 1	click	initially no player marker	untested
+Medium board	cell-10-2	custom board cell	Column 10, row 2	click	initially no player marker	untested
+Medium board	cell-10-3	custom board cell	Column 10, row 3	click	initially no player marker	untested
+Medium board	cell-10-4	custom board cell	Column 10, row 4	click	initially no player marker	untested
+Medium board	cell-10-5	custom board cell	Column 10, row 5	click	initially no player marker	untested
+Medium board	cell-10-6	custom board cell	Column 10, row 6	click	initially no player marker	untested
+Medium board	cell-10-7	custom board cell	Column 10, row 7	click	initially no player marker	untested
+Medium board	cell-10-8	custom board cell	Column 10, row 8	click	initially no player marker	untested
+Medium board	cell-10-9	custom board cell	Column 10, row 9	click	initially no player marker	untested
+Medium board	cell-10-10	custom board cell	Column 10, row 10	click	initially no player marker	untested
+Detached menu	1	menu item	Game		enabled	pass
+Detached menu / Game	2	menu item	New	Alt+N	enabled	untested
+Detached menu / Game	4	menu item	Pause	P	disabled in tutorial	untested
+Detached menu / Game	5	menu item	Show High Scores	Alt+H	enabled	untested
+Detached menu / Game	7	menu item	Start Tutorial		enabled	untested
+Detached menu / Game	8	menu item	New Sandbox Game		enabled	untested
+Detached menu / Game	10	menu item	Quit	Alt+Q	enabled	pass
+Detached menu	11	menu item	Move		enabled	untested
+Detached menu / Move	12	menu item	Solve		enabled	untested
+Detached menu / Move	14	menu item	Done!		disabled in tutorial	untested
+Detached menu	15	menu item	Settings		enabled	untested
+Detached menu / Settings	16	menu item	Enable Highlight under Mouse		enabled	untested
+Detached menu / Settings	44	menu item	Show Toolbar		enabled	untested
+Detached menu / Settings	18	menu item	Show Statusbar		enabled	untested
+Detached menu / Settings	20	menu item	Difficulty		disabled in tutorial	untested
+Detached menu / Settings / Difficulty	27	menu item	Very Easy		enabled	untested
+Detached menu / Settings / Difficulty	26	menu item	Easy		enabled	untested
+Detached menu / Settings / Difficulty	25	menu item	Medium		enabled	untested
+Detached menu / Settings / Difficulty	24	menu item	Hard		enabled	untested
+Detached menu / Settings / Difficulty	23	menu item	Very Hard		enabled	untested
+Detached menu / Settings / Difficulty	22	menu item	Extremely Hard		enabled	untested
+Detached menu / Settings / Difficulty	21	menu item	Configurable		enabled	untested
+Detached menu / Settings	29	menu item	Configure Language…		enabled	untested
+Detached menu / Settings	30	menu item	Configure Keyboard Shortcuts…	Control+Alt+,	enabled	untested
+Detached menu / Settings	31	menu item	Configure Toolbars…		enabled	untested
+Detached menu / Settings	32	menu item	Configure KBlackBox…	Alt+Shift+,	enabled	pass
+Detached menu	33	menu item	Help		enabled	untested
+Detached menu / Help	34	menu item	KBlackBox Handbook	F1	enabled	untested
+Detached menu / Help	35	menu item	What's This?	Shift+F1	enabled	untested
+Detached menu / Help	36	menu item	Find Action…	Control+Alt+I	enabled	untested
+Detached menu / Help	38	menu item	Report Bug…		enabled	untested
+Detached menu / Help	40	menu item	Donate		enabled	untested
+Detached menu / Help	42	menu item	About KBlackBox		enabled	untested
+Detached menu / Help	43	menu item	About KDE		enabled	untested

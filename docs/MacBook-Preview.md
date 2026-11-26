@@ -47,8 +47,9 @@ Before starting the desktop, the launcher checks space inside the VM for the
 runtime, private browser resources and profile growth. If needed, it removes
 only closed previews' disposable profiles/caches and verified unused runtime
 copies. Live sessions, the current runtime, evidence and uncertain files stay
-intact. If space remains insufficient, it stops before launching the desktop
-and reports the available and required space. The review command stays the same.
+intact. If space remains insufficient, the launcher reports the shortfall,
+grows the existing VM disk to 32GiB if the Mac has room, and retries once.
+Disks already at least 32GiB stay at their current size.
 The cleaner recognizes the original, intermediate and current shipped teardown
 receipt formats. Older receipts do not need fields introduced by later
 launchers. Every accepted format still requires completed process exits and no
@@ -70,6 +71,8 @@ Internal build names and runtime hashes are implementation details. They do
 not change these user-facing paths or commands.
 
 ## Before offering a review
+
+Use the [app regression checks](App-Regression-Checks.md) for the installed-app smoke test.
 
 GNUstep uses Alt (Option on a Mac keyboard) as the Command modifier.
 

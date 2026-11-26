@@ -1,0 +1,217 @@
+surface	path_or_menu_id	role	label	action_or_shortcut	observed_state	interaction_qualification
+Kate	1	detached menu item	_File		enabled,visible	untested
+_File	2	detached menu item	_New	Alt+N	enabled,visible	untested
+_File	3	detached menu item	New _Window	Alt+Shift+N	enabled,visible	untested
+_File	5	detached menu item	_Open…	Alt+O	enabled,visible	pass
+_File	6	detached menu item	Open _Recent		enabled,visible	untested
+_File › Open _Recent	287	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-8o4576bh/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	286	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-x6w97e99/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	285	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-h087cemt/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	284	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-z5vglt23/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	283	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-cadoec1g/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	282	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-t80x2vip/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	281	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-a06l_u5g/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	280	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-p0l77ohh/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	279	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-b4e3gmj5/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	278	detached menu item	Toolkit preview.txt [/var/tmp/nextspace-native-ui/macbook-preview-bbhoptmk/Toolkit preview.txt]		enabled,visible	untested
+_File › Open _Recent	9	detached menu item	No Entries		disabled,hidden	untested
+_File › Open _Recent	7	detached menu item	Clear List		enabled,visible	untested
+_File	10	detached menu item	Open W_ith		disabled,visible	untested
+_File	192	detached menu item	Open _Folder...	Control+T / O	enabled,visible	untested
+_File	12	detached menu item	Sa_ve All	Alt+L	enabled,visible	untested
+_File	14	detached menu item	Reload A_ll		enabled,visible	untested
+_File	16	detached menu item	_Close	Alt+W	enabled,visible	untested
+_File	17	detached menu item	Close O_ther		enabled,visible	untested
+_File	18	detached menu item	Clos_e All		enabled,visible	untested
+_File	19	detached menu item	Close Orp_haned		enabled,visible	untested
+_File	20	detached menu item	Close _Window	Alt+Shift+W	enabled,visible	untested
+_File	22	detached menu item	File Act_ions		enabled,visible	untested
+_File › File Act_ions	23	detached menu item	Rename...		disabled,visible	untested
+_File › File Act_ions	24	detached menu item	Delete		disabled,visible	untested
+_File › File Act_ions	25	detached menu item	Compare		enabled,visible	untested
+_File › File Act_ions	27	detached menu item	Copy Location		disabled,visible	untested
+_File › File Act_ions	28	detached menu item	_Open Containing Folder		disabled,visible	untested
+_File › File Act_ions	29	detached menu item	Properties		disabled,visible	untested
+_File	31	detached menu item	_Quit	Alt+Q	enabled,visible	pass
+Kate	32	detached menu item	_Edit		enabled,visible	untested
+_Edit	167	detached menu item	Find in Files	Alt+Shift+F	enabled,visible	untested
+_Edit	168	detached menu item	Find in Files Variants		enabled,visible	untested
+_Edit › Find in Files Variants	169	detached menu item	Go to Next Match	F6	enabled,visible	untested
+_Edit › Find in Files Variants	170	detached menu item	Go to Previous Match	Shift+F6	enabled,visible	untested
+_Edit › Find in Files Variants	171	detached menu item	Find in Files (in a New Tab)		enabled,visible	untested
+_Edit › Find in Files Variants	172	detached menu item	Cut Matching Lines		enabled,visible	untested
+_Edit › Find in Files Variants	173	detached menu item	Copy Matching Lines		enabled,visible	untested
+Kate	37	detached menu item	Sele_ction		enabled,visible	untested
+Kate	38	detached menu item	_View		enabled,visible	untested
+_View	39	detached menu item	Split View		enabled,visible	untested
+_View › Split View	40	detached menu item	Previous Split View	Shift+F8	disabled,visible	untested
+_View › Split View	41	detached menu item	Next Split View	F8	disabled,visible	untested
+_View › Split View	43	detached menu item	Left Split View		enabled,visible	untested
+_View › Split View	44	detached menu item	Right Split View		enabled,visible	untested
+_View › Split View	45	detached menu item	Upward Split View		enabled,visible	untested
+_View › Split View	46	detached menu item	Downward Split View		enabled,visible	untested
+_View › Split View	48	detached menu item	Split Ve_rtical	Alt+Shift+L	enabled,visible	untested
+_View › Split View	49	detached menu item	Split _Horizontal	Alt+Shift+T	enabled,visible	untested
+_View › Split View	50	detached menu item	Move Document to New Vertical Split		disabled,visible	untested
+_View › Split View	51	detached menu item	Move Document to New Horizontal Split		disabled,visible	untested
+_View › Split View	52	detached menu item	Toggle Orientation		disabled,visible	untested
+_View › Split View	54	detached menu item	Cl_ose Current View	Alt+Shift+R	disabled,visible	untested
+_View › Split View	55	detached menu item	Close Inactive Views		disabled,visible	untested
+_View › Split View	57	detached menu item	Hide Inactive Views		disabled,visible	untested
+_View › Split View	58	detached menu item	Toggle Scroll Synchronization		enabled,visible	untested
+_View › Split View	60	detached menu item	Move Splitter Left		enabled,visible	untested
+_View › Split View	61	detached menu item	Move Splitter Right		enabled,visible	untested
+_View › Split View	62	detached menu item	Move Splitter Up		enabled,visible	untested
+_View › Split View	63	detached menu item	Move Splitter Down		enabled,visible	untested
+_View	236	detached menu item	Tool _Views		enabled,visible	untested
+_View › Tool _Views	132	detached menu item	Show Side_bars	Control+Alt+Shift+F	enabled,visible	untested
+_View › Tool _Views	131	detached menu item	Hide All Tool Views		enabled,visible	untested
+_View › Tool _Views	129	detached menu item	Show Output		enabled,visible	untested
+_View › Tool _Views	140	detached menu item	Show Diagnostics		enabled,visible	untested
+_View › Tool _Views	152	detached menu item	Show Documents		enabled,visible	untested
+_View › Tool _Views	161	detached menu item	Show Search		enabled,visible	untested
+_View › Tool _Views	174	detached menu item	Show Projects		enabled,visible	untested
+_View › Tool _Views	180	detached menu item	Show Git		enabled,visible	untested
+_View › Tool _Views	186	detached menu item	Show Project		enabled,visible	untested
+_View › Tool _Views	219	detached menu item	Show Terminal		enabled,visible	untested
+_View › Tool _Views	233	detached menu item	Show Symbol Outline		enabled,visible	untested
+_View	237	detached menu item	Sidebar Buttons		enabled,visible	untested
+_View › Sidebar Buttons	134	detached menu item	Show Output Button		enabled,visible	untested
+_View › Sidebar Buttons	141	detached menu item	Show Diagnostics Button		enabled,visible	untested
+_View › Sidebar Buttons	153	detached menu item	Show Documents Button		enabled,visible	untested
+_View › Sidebar Buttons	162	detached menu item	Show Search Button		enabled,visible	untested
+_View › Sidebar Buttons	175	detached menu item	Show Projects Button		enabled,visible	untested
+_View › Sidebar Buttons	181	detached menu item	Show Git Button		enabled,visible	untested
+_View › Sidebar Buttons	187	detached menu item	Show Project Button		enabled,visible	untested
+_View › Sidebar Buttons	220	detached menu item	Show Terminal Button		enabled,visible	untested
+_View › Sidebar Buttons	234	detached menu item	Show Symbol Outline Button		enabled,visible	untested
+_View	238	detached menu item	Focus Toolview		enabled,visible	untested
+_View › Focus Toolview	136	detached menu item	Focus Output		enabled,visible	untested
+_View › Focus Toolview	142	detached menu item	Focus Diagnostics		enabled,visible	untested
+_View › Focus Toolview	154	detached menu item	Focus Documents		enabled,visible	untested
+_View › Focus Toolview	163	detached menu item	Focus Search		enabled,visible	untested
+_View › Focus Toolview	176	detached menu item	Focus Projects		enabled,visible	untested
+_View › Focus Toolview	182	detached menu item	Focus Git		enabled,visible	untested
+_View › Focus Toolview	188	detached menu item	Focus Project		enabled,visible	untested
+_View › Focus Toolview	221	detached menu item	Focus Terminal		enabled,visible	untested
+_View › Focus Toolview	235	detached menu item	Focus Symbol Outline		enabled,visible	untested
+_View	67	detached menu item	F_ull Screen Mode	F11	enabled,visible	untested
+Kate	68	detached menu item	_Go		enabled,visible	untested
+_Go	69	detached menu item	_Quick Open	Control+Alt+O	enabled,visible	untested
+_Go	276	detached menu item	Last Used Views	Alt+Tab	enabled,visible	untested
+_Go	158	detached menu item	Previous Document	Alt+Up	enabled,visible	untested
+_Go	159	detached menu item	Next Document	Alt+Down	enabled,visible	untested
+_Go	160	detached menu item	_Show Active Document		enabled,visible	untested
+_Go	72	detached menu item	_Next Tab	Alt+PgDown	enabled,visible	untested
+_Go	73	detached menu item	_Previous Tab	Alt+PgUp	enabled,visible	untested
+_Go	75	detached menu item	Go to Previous Location	Alt+1	disabled,visible	untested
+_Go	76	detached menu item	Go to Next Location	Alt+Shift+1	disabled,visible	untested
+Kate	193	detached menu item	_Projects		enabled,visible	untested
+_Projects	194	detached menu item	Activate Previous Project	Control+Alt+Left	disabled,visible	untested
+_Projects	195	detached menu item	Activate Next Project	Control+Alt+Right	disabled,visible	untested
+_Projects	197	detached menu item	Lookup	Alt+1	disabled,hidden	untested
+_Projects	198	detached menu item	_Go To…		disabled,hidden	untested
+_Projects	200	detached menu item	Close Project		disabled,visible	untested
+_Projects	201	detached menu item	Close All Projects		disabled,visible	untested
+_Projects	202	detached menu item	Close Orphaned Projects		disabled,visible	untested
+_Projects	204	detached menu item	Project TODOs		disabled,visible	untested
+Kate	239	detached menu item	_LSP Client		enabled,visible	untested
+_LSP Client	240	detached menu item	Go to Definition		disabled,visible	untested
+_LSP Client	241	detached menu item	Go to Declaration		disabled,visible	untested
+_LSP Client	242	detached menu item	Go to Type Definition		disabled,visible	untested
+_LSP Client	243	detached menu item	Find References	Control+Alt+L	disabled,hidden	untested
+_LSP Client	244	detached menu item	Find Implementations		disabled,visible	untested
+_LSP Client	245	detached menu item	Switch Source Header	F12	disabled,hidden	untested
+_LSP Client	246	detached menu item	Expand Macro		disabled,hidden	untested
+_LSP Client	247	detached menu item	Highlight		disabled,visible	untested
+_LSP Client	248	detached menu item	Symbol Info		disabled,visible	untested
+_LSP Client	249	detached menu item	Search and Go to Symbol	Control+Alt+P	enabled,visible	untested
+_LSP Client	250	detached menu item	Format	Control+T / F	disabled,visible	untested
+_LSP Client	251	detached menu item	Rename	F2	disabled,hidden	untested
+_LSP Client	252	detached menu item	Code Action	Alt+Return	disabled,hidden	untested
+_LSP Client	253	detached menu item	Expand Selection	Alt+2	disabled,visible	untested
+_LSP Client	254	detached menu item	Shrink Selection	Alt+Shift+2	disabled,visible	untested
+_LSP Client	256	detached menu item	Close All Dynamic Reference Tabs		enabled,visible	untested
+_LSP Client	258	detached menu item	Restart LSP Server		disabled,visible	untested
+_LSP Client	259	detached menu item	Restart All LSP Servers		enabled,visible	untested
+_LSP Client	261	detached menu item	More Options		enabled,visible	untested
+_LSP Client › More Options	262	detached menu item	Show selected completion documentation		disabled,visible	untested
+_LSP Client › More Options	263	detached menu item	Enable signature help with auto completion		enabled,visible	untested
+_LSP Client › More Options	264	detached menu item	Include declaration in references		enabled,visible	untested
+_LSP Client › More Options	265	detached menu item	Add parentheses upon function completion		enabled,visible	untested
+_LSP Client › More Options	266	detached menu item	Show hover information		enabled,visible	untested
+_LSP Client › More Options	267	detached menu item	Format on typing		enabled,visible	untested
+_LSP Client › More Options	268	detached menu item	Incremental document synchronization		enabled,visible	untested
+_LSP Client › More Options	269	detached menu item	Highlight goto location		enabled,visible	untested
+_LSP Client › More Options	271	detached menu item	Show Diagnostics Notifications		enabled,visible	untested
+_LSP Client › More Options	273	detached menu item	Show Messages		enabled,visible	untested
+_LSP Client › More Options	275	detached menu item	Server Memory Usage		disabled,hidden	untested
+Kate	85	detached menu item	Sess_ions		enabled,visible	untested
+Sess_ions	84	detached menu item	_New Session		enabled,visible	untested
+Sess_ions	83	detached menu item	_Recent Sessions		disabled,visible	untested
+Sess_ions	82	detached menu item	_All Sessions		disabled,visible	untested
+Sess_ions	81	detached menu item	_Manage Sessions...		enabled,visible	untested
+Sess_ions	79	detached menu item	_Save Session		enabled,visible	untested
+Sess_ions	78	detached menu item	Save Session _As...		enabled,visible	untested
+Kate	86	detached menu item	_Tools		enabled,visible	untested
+_Tools	225	detached menu item	S_how Terminal Panel	F4	enabled,visible	untested
+_Tools	226	detached menu item	Focus Terminal Panel	Alt+Shift+F4	enabled,visible	untested
+_Tools	227	detached menu item	_Split Terminal Vertically		enabled,visible	untested
+_Tools	228	detached menu item	_Split Terminal Horizontally		enabled,visible	untested
+_Tools	229	detached menu item	_New Terminal Tab		enabled,visible	untested
+_Tools	230	detached menu item	_Pipe to Terminal		enabled,visible	untested
+_Tools	231	detached menu item	S_ynchronize Terminal with Current Document		enabled,visible	untested
+_Tools	232	detached menu item	Run Current Document		enabled,visible	untested
+_Tools	277	detached menu item	_Filter Through Command...	Alt+\	enabled,visible	untested
+_Tools	205	detached menu item	External Tools		enabled,visible	untested
+_Tools › External Tools	212	detached menu item	Tools		enabled,visible	untested
+_Tools › External Tools › Tools	218	detached menu item	Compile and Run cpp		disabled,visible	untested
+_Tools › External Tools › Tools	217	detached menu item	Google Selected Text		disabled,visible	untested
+_Tools › External Tools › Tools	216	detached menu item	Insert UUID		disabled,visible	untested
+_Tools › External Tools › Tools	215	detached menu item	Run Shell Script		disabled,visible	untested
+_Tools › External Tools › Tools	214	detached menu item	Search KDE API		disabled,visible	untested
+_Tools › External Tools › Tools	213	detached menu item	Search Qt API		disabled,visible	untested
+_Tools › External Tools	210	detached menu item	Git		enabled,visible	untested
+_Tools › External Tools › Git	211	detached menu item	git blame		disabled,visible	untested
+_Tools › External Tools	208	detached menu item	Qt		enabled,visible	untested
+_Tools › External Tools › Qt	209	detached menu item	Qt Quick 2 Preview (qmlscene)		disabled,visible	untested
+_Tools › External Tools	206	detached menu item	Configure...		enabled,visible	untested
+_Tools	146	detached menu item	Diagnostics View		enabled,visible	untested
+_Tools › Diagnostics View	147	detached menu item	Quick Fix	Alt+.	enabled,visible	untested
+_Tools › Diagnostics View	148	detached menu item	Next Item	Alt+Shift+Right	enabled,visible	untested
+_Tools › Diagnostics View	149	detached menu item	Previous Item	Alt+Shift+Left	enabled,visible	untested
+_Tools › Diagnostics View	150	detached menu item	Clear Diagnostics Filter	Alt+Shift+C	enabled,visible	untested
+_Tools › Diagnostics View	151	detached menu item	Show Hover Info		enabled,visible	untested
+Kate	92	detached menu item	_Settings		enabled,visible	untested
+_Settings	94	detached menu item	_Window Color Scheme		enabled,visible	untested
+_Settings › _Window Color Scheme	104	detached menu item	Default		enabled,visible	untested
+_Settings › _Window Color Scheme	103	detached menu item	Breeze Classic		enabled,visible	untested
+_Settings › _Window Color Scheme	102	detached menu item	Breeze Dark		enabled,visible	untested
+_Settings › _Window Color Scheme	101	detached menu item	Breeze Light		enabled,visible	untested
+_Settings › _Window Color Scheme	100	detached menu item	Krita blender		enabled,visible	untested
+_Settings › _Window Color Scheme	99	detached menu item	Krita bright		enabled,visible	untested
+_Settings › _Window Color Scheme	98	detached menu item	Krita dark		enabled,visible	untested
+_Settings › _Window Color Scheme	97	detached menu item	Krita dark orange		enabled,visible	untested
+_Settings › _Window Color Scheme	96	detached menu item	Krita darker		enabled,visible	untested
+_Settings › _Window Color Scheme	95	detached menu item	Krita neutral		enabled,visible	untested
+_Settings	106	detached menu item	Show _Menubar	Alt+M	disabled,hidden	untested
+_Settings	137	detached menu item	Toolbars Shown		enabled,visible	untested
+_Settings › Toolbars Shown	139	detached menu item	Main Toolbar		enabled,visible	untested
+_Settings › Toolbars Shown	138	detached menu item	Hamburger Menu Toolbar		enabled,visible	untested
+_Settings	107	detached menu item	Show St_atusbar		enabled,visible	untested
+_Settings	108	detached menu item	Show _Tabs		enabled,visible	untested
+_Settings	109	detached menu item	Sho_w Path in Titlebar		enabled,visible	untested
+_Settings	110	detached menu item	Show Navigation Bar		enabled,visible	untested
+_Settings	112	detached menu item	Configure _Language…		enabled,visible	untested
+_Settings	113	detached menu item	Configure Keyboard S_hortcuts…	Control+Alt+,	enabled,visible	untested
+_Settings	114	detached menu item	Configure Tool_bars…		enabled,visible	untested
+_Settings	115	detached menu item	_Configure Kate…	Alt+Shift+,	enabled,visible	untested
+Kate	116	detached menu item	_Help		enabled,visible	untested
+_Help	117	detached menu item	Kate _Handbook	F1	enabled,visible	untested
+_Help	118	detached menu item	What's _This?	Shift+F1	enabled,visible	untested
+_Help	119	detached menu item	Find Action…	Control+Alt+I	enabled,visible	untested
+_Help	121	detached menu item	Welcome Page		enabled,visible	untested
+_Help	122	detached menu item	_Report Bug…		enabled,visible	untested
+_Help	124	detached menu item	_Donate		enabled,visible	untested
+_Help	126	detached menu item	_About Kate		enabled,visible	untested
+_Help	127	detached menu item	About _KDE		enabled,visible	untested

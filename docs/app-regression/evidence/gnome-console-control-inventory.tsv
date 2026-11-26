@@ -1,0 +1,76 @@
+surface	id	role	label	shortcut_or_action	qualification
+Applications	console-launcher	launcher	Console launcher	Double-click	pass
+Applications	console-running-tile	icon	Console running tile	Focus	untested
+Main frame	close	button	Close	Click	pass
+Main frame	title-bar	frame	Title bar	Drag	pass
+Main frame	window-menu	button	Window menu	Click	untested
+Main frame	resize-corners	grips	Resize corners	Drag	untested
+Detached menu	light-style	radio	Light Style	Click	pass
+Detached menu	dark-style	radio	Dark Style	Click	pass
+Detached menu	follow-system-style	radio	Follow System Style	Choose if the desktop supplies a color scheme	unsupported
+Detached menu	shrink-text	menu item	Shrink Text	Click or keyboard	untested
+Detached menu	reset-size	menu item	Reset Size	Click at 110% and 100%	pass
+Detached menu	enlarge-text	menu item	Enlarge Text	Click or keyboard	pass
+Detached menu	new-window	menu item	New Window	Open window	untested
+Detached menu	show-all-tabs	menu item	Show All Tabs	Show cards	pass
+Detached menu	preferences	menu item	Preferences	Open dialog	pass
+Detached menu	keyboard-shortcuts	menu item	Keyboard Shortcuts	Open reference	pass
+Detached menu	about-console	menu item	About Console	Open About	pass
+Terminal toolbar	find-in-terminal	toggle	Find in Terminal	Click	pass
+Terminal toolbar	new-tab	button	New Tab	Click	pass
+Terminal toolbar	main-menu	menu button	Main Menu	Uses detached menu in qualified build	unsupported
+Terminal	shell-surface	terminal	Shell surface	Run and select numbered output	pass
+Terminal	clipboard-copy	shortcut	Clipboard copy	Command+A then Command+C	pass
+Terminal	clipboard-paste	shortcut	Clipboard paste	Command+V	pass
+Terminal	shell-ctrl+a-/-ctrl+c	shortcut	Shell Ctrl+A / Ctrl+C	Move to start / interrupt	untested
+Terminal	vertical-scrollbar-thumb	scrollbar	Vertical scrollbar thumb	Wheel and drag	pass
+Terminal	scrollbar-arrows	buttons	Scrollbar arrows	Click and hold	untested
+Terminal context menu	copy	menu item	Copy	Click	untested
+Terminal context menu	paste	menu item	Paste	Click	untested
+Terminal context menu	select-all	menu item	Select All	Click	untested
+Terminal context menu	link-actions	conditional items	Link actions	Show on hyperlink	untested
+Terminal context menu	popup-dismissal	keyboard	Popup dismissal	Escape	pass
+Find	search-query	entry	Search query	Type and Return	pass
+Find	clear	button	Clear	Click	pass
+Find	previous-match	button	Previous match	Click	untested
+Find	next-match	button	Next match	Click	untested
+Find	close	shortcut	Close	Escape	pass
+Tabs	tab-strip-tabs	tabs	Tab strip tabs	Select pages	untested
+Tabs	tab-close	button	Tab close	Click	pass
+Tabs	tab-context-menu	menu	Tab context menu	Show, detach and close	untested
+Tab overview	tab-cards	buttons	Tab cards	Select terminal	untested
+Tab overview	close-tab	button	Close Tab	Close via card	untested
+Tab overview	new-tab	button	New Tab	Create from overview	untested
+Tab overview	dismiss	shortcut	Dismiss	Escape	pass
+Preferences	use-system-default	switch	Use System Default	Toggle and restore	untested
+Preferences	custom-font	navigation row	Custom Font	Open picker	pass
+Preferences	unlimited-scrollback	switch	Unlimited Scrollback	Toggle and restore	pass
+Preferences	scrollback-lines	spin box	Scrollback Lines	Increment and decrement	pass
+Preferences	play-sound	switch	Play Sound	Toggle and listen	untested
+Preferences	visual-effects	switch	Visual Effects	Toggle and ring bell	untested
+Preferences	close	button	Close	Mouse or Escape	pass
+Preferences	viewport-scrollbar	scrollbar	Viewport scrollbar	Drag and wheel	untested
+Terminal Font	font-name	search entry	Font Name	Filter list	untested
+Terminal Font	font-rows	selectable rows	Font rows	Select DejaVu Sans Mono	pass
+Terminal Font	font-list-scrollbar	scrollbar	Font list scrollbar	Drag and wheel	untested
+Terminal Font	preview	entry	Preview	Edit sample	untested
+Terminal Font	size	spin box	Size	Mouse increase	pass
+Terminal Font	cancel	button	Cancel	Discard draft	pass
+Terminal Font	select	button	Select	Commit new font	untested
+Keyboard Shortcuts	search	button	Search	Reveal entry	pass
+Keyboard Shortcuts	search-text	entry	Search text	Filter list	pass
+Keyboard Shortcuts	clear	button	Clear	Clear query	pass
+Keyboard Shortcuts	close	window action	Close	Escape	pass
+About Console	version	button	Version	Click	untested
+About Console	website	link	Website	Open external site	untested
+About Console	report-an-issue	link	Report an Issue	Open external site	untested
+About Console	credits	navigation row	Credits	Open	pass
+About Console	legal	navigation row	Legal	Open	pass
+About Console	vertical-scrollbar	scrollbar	Vertical scrollbar	Wheel to footer	pass
+About Console	back	button	Back	Return from child page	pass
+About Console	close	button	Close	Close nested dialog	pass
+Credits	author-contact	button	Author contact	Open contact	untested
+Credits	back	button	Back	Return to About	pass
+Credits	close	button	Close	Dismiss	untested
+Legal	back	button	Back	Return to About	untested
+Legal	close	button	Close	Dismiss to Console	pass

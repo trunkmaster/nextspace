@@ -1,0 +1,442 @@
+surface	discovery	path	role	name	states	actions	qualification
+nqo92.md - ghostwriter	AT-SPI	1/0/0	menu item	File	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/0	menu item	New	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/1	menu item	Open…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2	menu item	Open Recent	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/0	menu item	Reopen Last Closed File		Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/2	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/3	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/4	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/5	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/6	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/7	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/8	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/9	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/10	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/11	menu item			Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/2/0/13	menu item	Clear List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/3	menu item	Save	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/4	menu item	Save As…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/5	menu item	Rename…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/6	menu item	Reload from Disk...	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/8	menu item	Export	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/0/0/10	menu item	Quit	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1	menu item	Edit	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/0	menu item	Undo	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/1	menu item	Redo	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/3	menu item	Cut	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/4	menu item	Copy	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/5	menu item	Paste	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/6	menu item	Copy HTML	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/8	menu item	Select All	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/9	menu item	Deselect	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/11	menu item	Insert Image...	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/13	menu item	Find…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/14	menu item	Replace…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/15	menu item	Find Next	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/16	menu item	Find Previous	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/1/0/18	menu item	Spelling…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2	menu item	Format	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/0	menu item	Strong	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/1	menu item	Emphasis	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/2	menu item	Strikethrough	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/3	menu item	HTML Comment	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/5	menu item	Indent	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/6	menu item	Unindent	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/8	menu item	Code Fences	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/10	menu item	Block Quote	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/11	menu item	Strip Block Quote	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/13	menu item	* Bullet List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/14	menu item	- Bullet List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/15	menu item	+ Bullet List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/17	menu item	1. Numbered List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/18	menu item	1) Numbered List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/20	menu item	Task List	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/2/0/21	menu item	Toggle Task(s) Complete	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3	menu item	View	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/0	menu item	Full Screen Mode	enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/1	menu item	Distraction-Free Mode	enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/2	menu item	Live Preview	checked,enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/3	menu item	Hemingway Mode	enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/4	menu item	Dark Mode	checked,enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/6	menu item	Show Sidebar	checked,enabled,sensitive,checkable	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/7	menu item	Outline	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/8	menu item	Session Statistics	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/9	menu item	Document Statistics	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/10	menu item	Cheat Sheet	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/12	menu item	Zoom In	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/3/0/13	menu item	Zoom Out	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4	menu item	Settings	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4/0/0	menu item	Theme...	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4/0/1	menu item	Font...	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4/0/2	menu item	Configure Language…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4/0/3	menu item	Preview Options...	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/4/0/4	menu item	Configure ghostwriter…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5	menu item	Help	enabled,sensitive	ShowMenu	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/0	menu item	ghostwriter Handbook	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/1	menu item	What's This?	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/3	menu item	Report Bug…	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/5	menu item	Donate	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/7	menu item	About ghostwriter	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/0/5/0/8	menu item	About KDE	enabled,sensitive	Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/0	check box		enabled,focusable,sensitive,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/1	check box		enabled,focusable,sensitive,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/2	check box		enabled,focusable,sensitive,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/3	check box		enabled,focusable,sensitive,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/4	button		focusable		untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/5	button		focusable		untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/6	button	Replace	focusable		untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/7	button		enabled,focusable,sensitive	Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/9	text		editable,enabled,focusable,sensitive	SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/12	text		editable,enabled,focusable,sensitive	SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/0/13	button	Replace All	focusable		untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/1/0	check box	Show Sidebar	checked,enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1	combo box	1,440 words	enabled,expandable,focusable,sensitive,showing,visible	ShowMenu,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0	list		enabled,focusable,sensitive,manages-descendants		untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/0	list item	1,440 words	enabled,focusable,focused,selectable,selected,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/1	list item	9,900 characters	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/2	list item	360 sentences	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/3	list item	360 paragraphs	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/4	list item	5 pages	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/5	list item	00:05 read time	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/6	list item	0 words added	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/7	list item	0 wpm	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/2/1/0/8	list item	00:05 write time	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/3/0	check box	Dark Mode	checked,enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/3/1	check box	Live Preview	checked,enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/3/2	check box	Hemingway Mode	enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/3/3	check box	Distraction-Free Mode	enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/1/0/3/4	check box	Full Screen	enabled,sensitive,showing,visible,checkable	Toggle,Press	untested
+nqo92.md - ghostwriter	AT-SPI	1/2	split pane		enabled,sensitive,showing,visible		untested
+nqo92.md - ghostwriter	AT-SPI	1/2/0/0	document web		enabled,focusable,focused,sensitive,showing,visible	SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/1	text		editable,enabled,focusable,focused,multi-line,sensitive,showing,visible	SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/1/1/0	scroll bar		enabled,sensitive	Increase,Decrease	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/1/2/0	scroll bar		enabled,sensitive,showing,visible	Increase,Decrease	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0	list		enabled,focusable,sensitive,showing,visible,manages-descendants		untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/0	list item	        Section 001	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/1	list item	        Section 002	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/2	list item	        Section 003	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/3	list item	        Section 004	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/4	list item	        Section 005	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/5	list item	        Section 006	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/6	list item	        Section 007	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/7	list item	        Section 008	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/8	list item	        Section 009	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/9	list item	        Section 010	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/10	list item	        Section 011	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/11	list item	        Section 012	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/12	list item	        Section 013	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/13	list item	        Section 014	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/14	list item	        Section 015	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/15	list item	        Section 016	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/16	list item	        Section 017	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/17	list item	        Section 018	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/18	list item	        Section 019	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/19	list item	        Section 020	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/20	list item	        Section 021	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/21	list item	        Section 022	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/22	list item	        Section 023	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/23	list item	        Section 024	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/24	list item	        Section 025	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/25	list item	        Section 026	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/26	list item	        Section 027	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/27	list item	        Section 028	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/28	list item	        Section 029	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/29	list item	        Section 030	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/30	list item	        Section 031	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/31	list item	        Section 032	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/32	list item	        Section 033	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/33	list item	        Section 034	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/34	list item	        Section 035	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/35	list item	        Section 036	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/36	list item	        Section 037	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/37	list item	        Section 038	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/38	list item	        Section 039	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/39	list item	        Section 040	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/40	list item	        Section 041	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/41	list item	        Section 042	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/42	list item	        Section 043	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/43	list item	        Section 044	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/44	list item	        Section 045	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/45	list item	        Section 046	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/46	list item	        Section 047	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/47	list item	        Section 048	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/48	list item	        Section 049	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/49	list item	        Section 050	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/50	list item	        Section 051	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/51	list item	        Section 052	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/52	list item	        Section 053	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/53	list item	        Section 054	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/54	list item	        Section 055	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/55	list item	        Section 056	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/56	list item	        Section 057	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/57	list item	        Section 058	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/58	list item	        Section 059	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/59	list item	        Section 060	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/60	list item	        Section 061	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/61	list item	        Section 062	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/62	list item	        Section 063	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/63	list item	        Section 064	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/64	list item	        Section 065	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/65	list item	        Section 066	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/66	list item	        Section 067	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/67	list item	        Section 068	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/68	list item	        Section 069	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/69	list item	        Section 070	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/70	list item	        Section 071	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/71	list item	        Section 072	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/72	list item	        Section 073	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/73	list item	        Section 074	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/74	list item	        Section 075	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/75	list item	        Section 076	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/76	list item	        Section 077	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/77	list item	        Section 078	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/78	list item	        Section 079	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/79	list item	        Section 080	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/80	list item	        Section 081	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/81	list item	        Section 082	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/82	list item	        Section 083	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/83	list item	        Section 084	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/84	list item	        Section 085	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/85	list item	        Section 086	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/86	list item	        Section 087	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/87	list item	        Section 088	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/88	list item	        Section 089	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/89	list item	        Section 090	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/90	list item	        Section 091	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/91	list item	        Section 092	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/92	list item	        Section 093	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/93	list item	        Section 094	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/94	list item	        Section 095	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/95	list item	        Section 096	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/96	list item	        Section 097	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/97	list item	        Section 098	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/98	list item	        Section 099	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/99	list item	        Section 100	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/100	list item	        Section 101	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/101	list item	        Section 102	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/102	list item	        Section 103	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/103	list item	        Section 104	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/104	list item	        Section 105	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/105	list item	        Section 106	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/106	list item	        Section 107	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/107	list item	        Section 108	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/108	list item	        Section 109	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/109	list item	        Section 110	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/110	list item	        Section 111	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/111	list item	        Section 112	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/112	list item	        Section 113	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/113	list item	        Section 114	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/114	list item	        Section 115	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/115	list item	        Section 116	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/116	list item	        Section 117	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/117	list item	        Section 118	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/118	list item	        Section 119	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/119	list item	        Section 120	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/120	list item	        Section 121	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/121	list item	        Section 122	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/122	list item	        Section 123	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/123	list item	        Section 124	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/124	list item	        Section 125	enabled,focusable,focused,selectable,selected,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/125	list item	        Section 126	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/126	list item	        Section 127	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/127	list item	        Section 128	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/128	list item	        Section 129	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/129	list item	        Section 130	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/130	list item	        Section 131	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/131	list item	        Section 132	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/132	list item	        Section 133	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/133	list item	        Section 134	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/134	list item	        Section 135	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/135	list item	        Section 136	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/136	list item	        Section 137	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/137	list item	        Section 138	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/138	list item	        Section 139	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/139	list item	        Section 140	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/140	list item	        Section 141	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/141	list item	        Section 142	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/142	list item	        Section 143	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/143	list item	        Section 144	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/144	list item	        Section 145	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/145	list item	        Section 146	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/146	list item	        Section 147	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/147	list item	        Section 148	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/148	list item	        Section 149	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/149	list item	        Section 150	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/150	list item	        Section 151	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/151	list item	        Section 152	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/152	list item	        Section 153	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/153	list item	        Section 154	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/154	list item	        Section 155	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/155	list item	        Section 156	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/156	list item	        Section 157	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/157	list item	        Section 158	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/158	list item	        Section 159	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/159	list item	        Section 160	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/160	list item	        Section 161	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/161	list item	        Section 162	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/162	list item	        Section 163	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/163	list item	        Section 164	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/164	list item	        Section 165	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/165	list item	        Section 166	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/166	list item	        Section 167	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/167	list item	        Section 168	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/168	list item	        Section 169	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/169	list item	        Section 170	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/170	list item	        Section 171	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/171	list item	        Section 172	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/172	list item	        Section 173	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/173	list item	        Section 174	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/174	list item	        Section 175	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/175	list item	        Section 176	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/176	list item	        Section 177	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/177	list item	        Section 178	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/178	list item	        Section 179	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/0/179	list item	        Section 180	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1	list		enabled,focusable,sensitive,manages-descendants		untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1/0	list item		enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1/1	list item		enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1/2	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1/3	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/1/4	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2	list		enabled,focusable,sensitive,manages-descendants		untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/0	list item		enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/1	list item		enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/2	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/3	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/4	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/5	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/6	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/7	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/2/8	list item		enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3	list		enabled,focusable,sensitive,manages-descendants		untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/0	list item	# Heading 1	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/1	list item	## Heading 2	enabled,focusable,selectable,sensitive,showing,transient,visible	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/2	list item	### Heading 3	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/3	list item	#### Heading 4	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/4	list item	##### Heading 5	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/5	list item	###### Heading 6	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/6	list item	*Emphasis* _Emphasis_	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/7	list item	**Strong** __Strong__	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/8	list item	1. Numbered List	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/9	list item	* Bullet List	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/10	list item	+ Bullet List	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/11	list item	- Bullet List	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/12	list item	> Block Quote	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/13	list item	`Code Span`	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/14	list item	``` Code Block	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/15	list item	"[Link](http://url.com ""Title"")"	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/16	list item	[Reference Link][ID]	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/17	list item	"[ID]: http://url.com ""Reference Definition"""	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/18	list item	"![Image](./image.jpg ""Title"")"	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/0/3/19	list item	--- *** ___ Horizontal Rule	enabled,focusable,selectable,sensitive,transient	Toggle	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/1	check box		checked,enabled,focusable,sensitive,showing,visible,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/2	check box		enabled,focusable,sensitive,showing,visible,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/3	check box		enabled,focusable,sensitive,showing,visible,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/4	check box		enabled,focusable,sensitive,showing,visible,checkable	Toggle,Press,SetFocus	untested
+nqo92.md - ghostwriter	AT-SPI	1/2/2/5	button		enabled,sensitive,showing,visible	Press	untested
+Detached menu	DBusMenu	0/1	standard	_File	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/1/2	standard	_New	enabled,visible	"[[""Alt"", ""N""]]"	untested
+Detached menu	DBusMenu	0/1/3	standard	_Open…	enabled,visible	"[[""Alt"", ""O""]]"	untested
+Detached menu	DBusMenu	0/1/4	standard	Open _Recent	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/1/4/5	standard	Reopen Last Closed File	disabled,visible	"[[""Alt"", ""Shift"", ""T""]]"	untested
+Detached menu	DBusMenu	0/1/4/18	standard	Clear List	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/1/19	standard	_Save	enabled,visible	"[[""Alt"", ""S""]]"	untested
+Detached menu	DBusMenu	0/1/20	standard	Save _As…	enabled,visible	"[[""Alt"", ""Shift"", ""S""]]"	untested
+Detached menu	DBusMenu	0/1/21	standard	_Rename…	enabled,visible	"[[""F2""]]"	untested
+Detached menu	DBusMenu	0/1/22	standard	Reload from Disk...	enabled,visible	"[[""F5""]]"	untested
+Detached menu	DBusMenu	0/1/24	standard	Export	enabled,visible	"[[""Alt"", ""E""]]"	untested
+Detached menu	DBusMenu	0/1/26	standard	_Quit	enabled,visible	"[[""Alt"", ""Q""]]"	untested
+Detached menu	DBusMenu	0/27	standard	_Edit	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/27/28	standard	_Undo	enabled,visible	"[[""Alt"", ""Z""]]"	untested
+Detached menu	DBusMenu	0/27/29	standard	Re_do	enabled,visible	"[[""Alt"", ""Shift"", ""Z""]]"	untested
+Detached menu	DBusMenu	0/27/31	standard	Cu_t	enabled,visible	"[[""Alt"", ""X""]]"	untested
+Detached menu	DBusMenu	0/27/32	standard	_Copy	enabled,visible	"[[""Alt"", ""C""]]"	untested
+Detached menu	DBusMenu	0/27/33	standard	_Paste	enabled,visible	"[[""Alt"", ""V""]]"	untested
+Detached menu	DBusMenu	0/27/34	standard	Copy _HTML	enabled,visible	"[[""Alt"", ""Shift"", ""C""]]"	untested
+Detached menu	DBusMenu	0/27/36	standard	Select _All	enabled,visible	"[[""Alt"", ""A""]]"	untested
+Detached menu	DBusMenu	0/27/37	standard	Dese_lect	enabled,visible	"[[""Alt"", ""Shift"", ""A""]]"	untested
+Detached menu	DBusMenu	0/27/39	standard	_Insert Image...	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/27/41	standard	_Find…	enabled,visible	"[[""Alt"", ""F""]]"	untested
+Detached menu	DBusMenu	0/27/42	standard	_Replace…	enabled,visible	"[[""Alt"", ""R""]]"	untested
+Detached menu	DBusMenu	0/27/43	standard	Find _Next	enabled,visible	"[[""F3""]]"	untested
+Detached menu	DBusMenu	0/27/44	standard	Find Pre_vious	enabled,visible	"[[""Shift"", ""F3""]]"	untested
+Detached menu	DBusMenu	0/27/46	standard	_Spelling…	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/47	standard	_Format	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/47/48	standard	Strong	enabled,visible	"[[""Alt"", ""B""]]"	untested
+Detached menu	DBusMenu	0/47/49	standard	Emphasis	enabled,visible	"[[""Alt"", ""I""]]"	untested
+Detached menu	DBusMenu	0/47/50	standard	Strikethrough	enabled,visible	"[[""Alt"", ""K""]]"	untested
+Detached menu	DBusMenu	0/47/51	standard	HTML Comment	enabled,visible	"[[""Alt"", ""/""]]"	untested
+Detached menu	DBusMenu	0/47/53	standard	Indent	enabled,visible	"[[""Tab""]]"	untested
+Detached menu	DBusMenu	0/47/54	standard	Unindent	enabled,visible	"[[""Shift"", ""Tab""]]"	untested
+Detached menu	DBusMenu	0/47/56	standard	_Code Fences	enabled,visible	"[[""Alt"", ""G""]]"	untested
+Detached menu	DBusMenu	0/47/58	standard	Block Quote	enabled,visible	"[[""Alt"", ""Shift"", "".""]]"	untested
+Detached menu	DBusMenu	0/47/59	standard	Strip Block Quote	enabled,visible	"[[""Alt"", ""Shift"", "",""]]"	untested
+Detached menu	DBusMenu	0/47/61	standard	* Bullet List	enabled,visible	"[[""Alt"", ""8""]]"	untested
+Detached menu	DBusMenu	0/47/62	standard	- Bullet List	enabled,visible	"[[""Alt"", ""minus""]]"	untested
+Detached menu	DBusMenu	0/47/63	standard	+ Bullet List	enabled,visible	"[[""Alt"", ""plus""]]"	untested
+Detached menu	DBusMenu	0/47/65	standard	1. Numbered List	enabled,visible	"[[""Alt"", ""1""]]"	untested
+Detached menu	DBusMenu	0/47/66	standard	1) Numbered List	enabled,visible	"[[""Alt"", ""0""]]"	untested
+Detached menu	DBusMenu	0/47/68	standard	Task List	enabled,visible	"[[""Alt"", ""T""]]"	untested
+Detached menu	DBusMenu	0/47/69	standard	Toggle Task(s) Complete	enabled,visible	"[[""Alt"", ""D""]]"	untested
+Detached menu	DBusMenu	0/70	standard	_View	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/70/71	standard	F_ull Screen Mode	enabled,visible	"[[""Alt"", ""Shift"", ""F""]]"	untested
+Detached menu	DBusMenu	0/70/72	standard	Distraction-Free Mode	enabled,visible	"[[""Shift"", ""F11""]]"	untested
+Detached menu	DBusMenu	0/70/73	standard	Live Preview	enabled,visible	"[[""Alt"", ""P""]]"	untested
+Detached menu	DBusMenu	0/70/74	standard	Hemingway Mode	enabled,visible	"[[""Shift"", ""Backspace""]]"	untested
+Detached menu	DBusMenu	0/70/75	standard	Dark Mode	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/70/77	standard	Show Sidebar	enabled,visible	"[[""Alt"", ""Space""]]"	untested
+Detached menu	DBusMenu	0/70/78	standard	Outline	enabled,visible	"[[""Alt"", ""J""]]"	untested
+Detached menu	DBusMenu	0/70/79	standard	Session Statistics	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/70/80	standard	Document Statistics	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/70/81	standard	Cheat Sheet	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/70/83	standard	Zoom _In	enabled,visible	"[[""Alt"", ""plus""]]"	untested
+Detached menu	DBusMenu	0/70/84	standard	Zoom _Out	enabled,visible	"[[""Alt"", ""minus""]]"	untested
+Detached menu	DBusMenu	0/85	standard	_Settings	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/85/86	standard	Theme...	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/85/87	standard	Font...	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/85/88	standard	Configure _Language…	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/85/89	standard	Preview Options...	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/85/90	standard	_Configure ghostwriter…	enabled,visible	"[[""Alt"", ""Shift"", "",""]]"	untested
+Detached menu	DBusMenu	0/91	standard	_Help	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/91/92	standard	ghostwriter _Handbook	enabled,visible	"[[""F1""]]"	untested
+Detached menu	DBusMenu	0/91/93	standard	What's _This?	enabled,visible	"[[""Shift"", ""F1""]]"	untested
+Detached menu	DBusMenu	0/91/95	standard	_Report Bug…	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/91/97	standard	_Donate	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/91/99	standard	_About ghostwriter	enabled,visible	[]	untested
+Detached menu	DBusMenu	0/91/100	standard	About _KDE	enabled,visible	[]	untested
+Editor context menu	Real desktop			Undo			untested
+Editor context menu	Real desktop			Redo			untested
+Editor context menu	Real desktop			Cut			untested
+Editor context menu	Real desktop			Copy			untested
+Editor context menu	Real desktop			Paste			untested
+Editor context menu	Real desktop			Delete			untested
+Editor context menu	Real desktop			Select All			untested
+Open and Save panels	Real desktop			Directory columns and scrollers			untested
+Open and Save panels	Real desktop			File filter			untested
+Open and Save panels	Real desktop			Name field			untested
+Open and Save panels	Real desktop			Home			untested
+Open and Save panels	Real desktop			Previous folder			untested
+Open and Save panels	Real desktop			Recent location			untested
+Open and Save panels	Real desktop			Cancel			untested
+Open and Save panels	Real desktop			OK			untested
+About ghostwriter	Real desktop			About tab			untested
+About ghostwriter	Real desktop			Components tab			untested
+About ghostwriter	Real desktop			Author tab			untested
+About ghostwriter	Real desktop			Thanks To tab			untested
+About ghostwriter	Real desktop			Website link			untested
+About ghostwriter	Real desktop			License link			untested
+About ghostwriter	Real desktop			Component links			untested
+About ghostwriter	Real desktop			Copy to Clipboard			untested
+About ghostwriter	Real desktop			Close			untested
+License Agreement	Real desktop			Read-only text and selection			untested
+License Agreement	Real desktop			Native vertical scrollbar			untested
+License Agreement	Real desktop			Copy			untested
+License Agreement	Real desktop			Copy Link Location			untested
+License Agreement	Real desktop			Select All			untested
+License Agreement	Real desktop			Close			untested
+Embedded HTML preview	Real desktop			Rendered document			untested
+Embedded HTML preview	Real desktop			WebEngine scroll indicator			untested
+Main window	Real desktop			Native title bar drag			untested
+Main window	Real desktop			Close			untested
+Main window	Real desktop			Embedded splitter handles			untested

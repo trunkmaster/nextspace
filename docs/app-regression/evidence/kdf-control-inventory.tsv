@@ -1,0 +1,43 @@
+surface	label	role	qualification
+Applications	KDiskFree entry and running icon	launcher	pass
+Window chrome	Window resize grip	window control	pass
+Window chrome	Close and window menu	window control	untested
+Window chrome	Title-bar movement	window control	untested
+Disk table	Device icon, Device, Type, Size, Mount Point, Free, Full %, Usage	table columns	untested
+Disk table	Full % sorting	sortable header	pass
+Disk table	Horizontal scrollbar thumb and arrows	scrollbar	pass
+Disk table	Horizontal wheel	scrollbar input	fail
+Disk table	Usage bar	custom display	pass
+Disk table	Device row selection	list item	pass
+File	Quit	menu action and shortcut	pass
+Settings	Show Statusbar	check menu item	untested
+Settings	Configure Language; Configure Keyboard Shortcuts	menu action	untested
+Settings	Configure KDiskFree	menu action	pass
+Help	Help menu and commands	menu	untested
+Disk context menu	Mount Device for mounted row	disabled menu item	pass
+Disk context menu	Unmount Device; Open in File Manager	menu action	untested
+Preferences	General and Mount Commands	tab bar	pass
+Preferences General	Visible column checkboxes	checkboxes	untested
+Preferences General	Column list horizontal scrollbar	scrollbar	untested
+Preferences General	Update frequency	spin box	pass
+Preferences General	Use system default file manager	checkbox	pass
+Preferences General	File manager command selection and copy	text field	pass
+Preferences General	Other checkbox controls	checkboxes	untested
+Mount Commands	Device list mouse and keyboard selection	list	fail
+Mount Commands	Mount and Unmount command fields	text fields	untested
+Mount Commands	Get Command for Mount	file picker button	pass
+Mount Commands	Get Command for Unmount	file picker button	untested
+Mount Commands	Default Icon	button	untested
+Mount Commands	Choose current icon	button	pass
+Get Command chooser	Folder navigation and Escape	file picker	pass
+Get Command chooser	File selection and accepting command path	file picker	untested
+Select Icon	Category dropdown activation	dropdown	pass
+Select Icon	Category change	dropdown	untested
+Select Icon	Search Icons and clear	text field and button	pass
+Select Icon	Additional filter	filter button	untested
+Select Icon	Icon grid thumb and wheel progress	scrollbar	pass
+Select Icon	Icon choice and committed selection	grid item	untested
+Select Icon	Browse, OK and Cancel buttons	dialog buttons	untested
+Preferences	Apply, OK and Defaults	dialog buttons	untested
+Preferences	Cancel returns focus	dialog button and Escape	pass
+Preferences	Cancel discards draft changes	dialog state	fail

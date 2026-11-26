@@ -1,0 +1,133 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Applications	tile	launcher	KColorChooser	Double-click	visible	pass
+Workspace	running	app tile	KColorChooser	Focus and running indicator	visible	untested
+Picker	frame	window frame	Select Color	Drag, close and window menu	visible	untested
+Picker	basic-1-1	palette swatch	Basic color 1, 1	Click or arrows and Space	visible	pass
+Picker	basic-1-2	palette swatch	Basic color 1, 2	Click or arrows and Space	visible	pass
+Picker	basic-1-3	palette swatch	Basic color 1, 3	Click or arrows and Space	visible	untested
+Picker	basic-1-4	palette swatch	Basic color 1, 4	Click or arrows and Space	visible	untested
+Picker	basic-1-5	palette swatch	Basic color 1, 5	Click or arrows and Space	visible	untested
+Picker	basic-1-6	palette swatch	Basic color 1, 6	Click or arrows and Space	visible	untested
+Picker	basic-1-7	palette swatch	Basic color 1, 7	Click or arrows and Space	visible	untested
+Picker	basic-1-8	palette swatch	Basic color 1, 8	Click or arrows and Space	visible	untested
+Picker	basic-2-1	palette swatch	Basic color 2, 1	Click or arrows and Space	visible	untested
+Picker	basic-2-2	palette swatch	Basic color 2, 2	Click or arrows and Space	visible	untested
+Picker	basic-2-3	palette swatch	Basic color 2, 3	Click or arrows and Space	visible	untested
+Picker	basic-2-4	palette swatch	Basic color 2, 4	Click or arrows and Space	visible	untested
+Picker	basic-2-5	palette swatch	Basic color 2, 5	Click or arrows and Space	visible	untested
+Picker	basic-2-6	palette swatch	Basic color 2, 6	Click or arrows and Space	visible	untested
+Picker	basic-2-7	palette swatch	Basic color 2, 7	Click or arrows and Space	visible	untested
+Picker	basic-2-8	palette swatch	Basic color 2, 8	Click or arrows and Space	visible	untested
+Picker	basic-3-1	palette swatch	Basic color 3, 1	Click or arrows and Space	visible	untested
+Picker	basic-3-2	palette swatch	Basic color 3, 2	Click or arrows and Space	visible	untested
+Picker	basic-3-3	palette swatch	Basic color 3, 3	Click or arrows and Space	visible	untested
+Picker	basic-3-4	palette swatch	Basic color 3, 4	Click or arrows and Space	visible	untested
+Picker	basic-3-5	palette swatch	Basic color 3, 5	Click or arrows and Space	visible	untested
+Picker	basic-3-6	palette swatch	Basic color 3, 6	Click or arrows and Space	visible	untested
+Picker	basic-3-7	palette swatch	Basic color 3, 7	Click or arrows and Space	visible	untested
+Picker	basic-3-8	palette swatch	Basic color 3, 8	Click or arrows and Space	visible	untested
+Picker	basic-4-1	palette swatch	Basic color 4, 1	Click or arrows and Space	visible	untested
+Picker	basic-4-2	palette swatch	Basic color 4, 2	Click or arrows and Space	visible	untested
+Picker	basic-4-3	palette swatch	Basic color 4, 3	Click or arrows and Space	visible	untested
+Picker	basic-4-4	palette swatch	Basic color 4, 4	Click or arrows and Space	visible	untested
+Picker	basic-4-5	palette swatch	Basic color 4, 5	Click or arrows and Space	visible	untested
+Picker	basic-4-6	palette swatch	Basic color 4, 6	Click or arrows and Space	visible	untested
+Picker	basic-4-7	palette swatch	Basic color 4, 7	Click or arrows and Space	visible	untested
+Picker	basic-4-8	palette swatch	Basic color 4, 8	Click or arrows and Space	visible	untested
+Picker	basic-5-1	palette swatch	Basic color 5, 1	Click or arrows and Space	visible	untested
+Picker	basic-5-2	palette swatch	Basic color 5, 2	Click or arrows and Space	visible	untested
+Picker	basic-5-3	palette swatch	Basic color 5, 3	Click or arrows and Space	visible	untested
+Picker	basic-5-4	palette swatch	Basic color 5, 4	Click or arrows and Space	visible	untested
+Picker	basic-5-5	palette swatch	Basic color 5, 5	Click or arrows and Space	visible	untested
+Picker	basic-5-6	palette swatch	Basic color 5, 6	Click or arrows and Space	visible	untested
+Picker	basic-5-7	palette swatch	Basic color 5, 7	Click or arrows and Space	visible	untested
+Picker	basic-5-8	palette swatch	Basic color 5, 8	Click or arrows and Space	visible	untested
+Picker	basic-6-1	palette swatch	Basic color 6, 1	Click or arrows and Space	visible	untested
+Picker	basic-6-2	palette swatch	Basic color 6, 2	Click or arrows and Space	visible	untested
+Picker	basic-6-3	palette swatch	Basic color 6, 3	Click or arrows and Space	visible	untested
+Picker	basic-6-4	palette swatch	Basic color 6, 4	Click or arrows and Space	visible	untested
+Picker	basic-6-5	palette swatch	Basic color 6, 5	Click or arrows and Space	visible	untested
+Picker	basic-6-6	palette swatch	Basic color 6, 6	Click or arrows and Space	visible	untested
+Picker	basic-6-7	palette swatch	Basic color 6, 7	Click or arrows and Space	visible	untested
+Picker	basic-6-8	palette swatch	Basic color 6, 8	Click or arrows and Space	visible	pass
+Picker	custom-1-1	palette swatch	Custom color 1, 1	Click or arrows and Space	visible	pass
+Picker	custom-1-2	palette swatch	Custom color 1, 2	Click or arrows and Space	visible	untested
+Picker	custom-1-3	palette swatch	Custom color 1, 3	Click or arrows and Space	visible	untested
+Picker	custom-1-4	palette swatch	Custom color 1, 4	Click or arrows and Space	visible	untested
+Picker	custom-1-5	palette swatch	Custom color 1, 5	Click or arrows and Space	visible	untested
+Picker	custom-1-6	palette swatch	Custom color 1, 6	Click or arrows and Space	visible	untested
+Picker	custom-1-7	palette swatch	Custom color 1, 7	Click or arrows and Space	visible	untested
+Picker	custom-1-8	palette swatch	Custom color 1, 8	Click or arrows and Space	visible	untested
+Picker	custom-2-1	palette swatch	Custom color 2, 1	Click or arrows and Space	visible	untested
+Picker	custom-2-2	palette swatch	Custom color 2, 2	Click or arrows and Space	visible	untested
+Picker	custom-2-3	palette swatch	Custom color 2, 3	Click or arrows and Space	visible	untested
+Picker	custom-2-4	palette swatch	Custom color 2, 4	Click or arrows and Space	visible	untested
+Picker	custom-2-5	palette swatch	Custom color 2, 5	Click or arrows and Space	visible	untested
+Picker	custom-2-6	palette swatch	Custom color 2, 6	Click or arrows and Space	visible	untested
+Picker	custom-2-7	palette swatch	Custom color 2, 7	Click or arrows and Space	visible	untested
+Picker	custom-2-8	palette swatch	Custom color 2, 8	Click or arrows and Space	visible	untested
+Picker	spectrum	spectrum	Hue and saturation	Click and drag	visible	pass
+Picker	value-strip	color ramp	Value	Click and drag	visible	pass
+Picker	preview	color sample	Current color	Drag color	visible	untested
+Picker	hue	spin box editor	Hue	Select, edit, Up and Down	visible	pass
+Picker	hue-up	stepper arrow	Hue increment	Click and hold	disabled at maximum	pass
+Picker	hue-down	stepper arrow	Hue decrement	Click and hold	disabled at minimum	untested
+Picker	saturation	spin box editor	Saturation	Select, edit, Up and Down	visible	pass
+Picker	saturation-up	stepper arrow	Saturation increment	Click and hold	disabled at maximum	pass
+Picker	saturation-down	stepper arrow	Saturation decrement	Click and hold	disabled at minimum	untested
+Picker	value	spin box editor	Value	Select, edit, Up and Down	visible	pass
+Picker	value-up	stepper arrow	Value increment	Click and hold	disabled at maximum	pass
+Picker	value-down	stepper arrow	Value decrement	Click and hold	disabled at minimum	untested
+Picker	red	spin box editor	Red	Select, edit, Up and Down	visible	pass
+Picker	red-up	stepper arrow	Red increment	Click and hold	disabled at maximum	pass
+Picker	red-down	stepper arrow	Red decrement	Click and hold	disabled at minimum	pass
+Picker	green	spin box editor	Green	Select, edit, Up and Down	visible	pass
+Picker	green-up	stepper arrow	Green increment	Click and hold	disabled at maximum	pass
+Picker	green-down	stepper arrow	Green decrement	Click and hold	disabled at minimum	untested
+Picker	blue	spin box editor	Blue	Select, edit, Up and Down	visible	pass
+Picker	blue-up	stepper arrow	Blue increment	Click and hold	disabled at maximum	pass
+Picker	blue-down	stepper arrow	Blue decrement	Click and hold	disabled at minimum	untested
+Picker	html	text field	HTML	Type, select, copy and context menu	visible	pass
+HTML context menu	undo	menu item	Undo		visible	untested
+HTML context menu	redo	menu item	Redo		visible	untested
+HTML context menu	cut	menu item	Cut		visible	untested
+HTML context menu	copy	menu item	Copy		visible	untested
+HTML context menu	paste	menu item	Paste		visible	untested
+HTML context menu	delete	menu item	Delete		visible	untested
+HTML context menu	select-all	menu item	Select All		visible	untested
+Picker	add	button	Add to Custom Colors	Click or key activation	visible	pass
+Picker	help	button	Help	Click or key activation	visible	pass
+Picker	ok	button	OK	Click or key activation	visible	pass
+Picker	cancel	button	Cancel	Click or key activation	visible	pass
+Help	whats-this	menu item	What's This?	Click or keyboard selection	visible	untested
+Help	report	menu item	Report Bug…	Click or keyboard selection	visible	untested
+Help	donate	menu item	Donate	Click or keyboard selection	visible	untested
+Help	language	menu item	Configure Language…	Click or keyboard selection	visible	pass
+Help	about-app	menu item	About KColorChooser	Click or keyboard selection	visible	pass
+Help	about-kde	menu item	About KDE	Click or keyboard selection	visible	untested
+Configure Language	frame	window frame	Configure Language	Drag, close and window menu	visible	untested
+Configure Language	primary-language	choice	Primary language	Open, Home, End, wheel, select, Escape	visible	pass
+Configure Language	fallback-language	choice	Fallback language	Open, select, Escape	visible	untested
+Configure Language	add-fallback-language	button	Add Fallback Language	Click or key activation	visible	pass
+Configure Language	remove	button	Remove	Click or key activation	visible	pass
+Configure Language	defaults	button	Defaults	Click or key activation	visible	untested
+Configure Language	ok	button	OK	Click or key activation	visible	untested
+Configure Language	cancel	button	Cancel	Click or key activation	visible	pass
+About KColorChooser	frame	window frame	About KColorChooser	Drag, close and window menu	visible	untested
+About KColorChooser	about	tab	About	Click and Left	visible	pass
+About KColorChooser	components	tab	Components	Click and Left	visible	pass
+About KColorChooser	authors	tab	Authors	Click and Left	visible	pass
+About tab	website	link	Website	Activate	visible	untested
+About tab	bsd license	link	BSD License	Activate	visible	pass
+Components tab	clipboard	button	Copy to Clipboard	Click	visible	pass
+Components tab	scrollbar	scrollbar	Components	Thumb drag and wheel	visible	pass
+Components tab	scrollbar-arrows	scrollbar arrows	Up and Down	Click and hold	visible	untested
+Components tab	links	links	Component websites	Activate	visible	untested
+Authors tab	links	links	Author contact and KDE translation team	Activate	visible	untested
+About KColorChooser	close	button	Close	Click	visible	pass
+BSD License	frame	window frame	BSD License	Drag, close and window menu	visible	untested
+BSD License	scrollbar	scrollbar	License text	Thumb drag and wheel	visible	pass
+BSD License	scrollbar-arrows	scrollbar arrows	Up and Down	Click and hold	visible	untested
+BSD License	text	text area	License text	Select and copy	visible	untested
+BSD License	close	button	Close	Click or Escape	visible	pass
+About KDE	dialog	dialog	About KDE	Open and inventory	visible	untested

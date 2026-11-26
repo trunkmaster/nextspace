@@ -1,0 +1,26 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Game	frame	window frame	GNOME 2048	drag, resize, minimize, close	enabled	untested
+Game	frame-close	button	Close		enabled	pass
+Game	board	custom board	Tile grid	arrows	app-drawn; touch untested	fail
+Game	score	label	Score		updated after merge	pass
+Game	menu	toggle button	Menu	F10	enabled; embedded	fail
+Game	new-game	toggle button	New Game	Ctrl+N	enabled	pass
+Game / New Game	3	menu item	3 × 3		enabled	pass
+Game / New Game	4	menu item	4 × 4		enabled	pass
+Game / New Game	5	menu item	5 × 5		enabled	pass
+Game / Menu	scores	menu item	Scores		enabled	pass
+Game / Menu	shortcuts	menu item	Keyboard Shortcuts	Ctrl+? or Ctrl+F1	enabled	pass
+Game / Menu	about	menu item	About 2048	Shift+F1	enabled	pass
+Scores	frame	window frame	High Scores	Escape	empty; modal	pass
+Scores	frame-close	button	Close		enabled	untested
+Keyboard Shortcuts	search	toggle button	Search		enabled	pass
+Keyboard Shortcuts	search-entry	text field	Search Shortcuts	Escape, Command+A/C/V	query removed and restored	pass
+Keyboard Shortcuts	pages	shortcut list	Main and game bindings		pages mapped	pass
+Keyboard Shortcuts	horizontal	scroll bar	Left to right	drag, steppers	overflow at 200%; only drag verified	pass
+Keyboard Shortcuts	frame-close	button	Close	Escape	enabled	pass
+About	frame-close	button	Title-bar Close		enabled	untested
+About	credits	toggle button	Credits	Space	enabled	pass
+About	close	button	Close		enabled	pass
+About	website	link	Page on GNOME wiki		enabled	untested
+About	license	link	GNU General Public License		enabled	untested
+About	vertical	scroll bar	About body	wheel, drag, steppers	below-fold license reached	pass
