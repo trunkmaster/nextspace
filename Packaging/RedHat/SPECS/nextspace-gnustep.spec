@@ -40,6 +40,9 @@ Patch1:     pc.patch
 Patch2:     libs-gui_NSApplication.patch
 Patch3:     libs-gui_NSPopUpButton.patch
 Patch4:     libs-gui_GSThemeDrawing.patch
+Patch5:     gui-0_32_0-shortcut-feedback.patch
+Patch6:     gui-0_32_0-color-slider-values.patch
+Patch7:     gui-0_32_0-color-panel-responder.patch
 
 # Build GNUstep libraries in one RPM package
 Provides:   gnustep-base-%{BASE_TAG}
@@ -154,6 +157,9 @@ cd %{_builddir}/nextspace-gnustep/libs-gui-%{GUI_TAG}/
 %patch -P2 -p1
 %patch -P3 -p1
 %patch -P4 -p1
+%patch -P5 -p1
+%patch -P6 -p1
+%patch -P7 -p1
 
 rm -rf %{buildroot}
 

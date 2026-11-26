@@ -1,0 +1,46 @@
+--- a/Source/NSOpenPanel.m
++++ b/Source/NSOpenPanel.m
+@@ -607,6 +607,42 @@
+   if ([s isAbsolutePath] == YES)
+     {
+-      [self setDirectory: s];
++      NSString *path = [s stringByStandardizingPath];
++      BOOL isDirectory;
++      if ([[NSFileManager defaultManager] fileExistsAtPath: path isDirectory: &isDirectory])
++        {
++          NSString *directory = isDirectory ? path : [path stringByDeletingLastPathComponent];
++          [self setDirectory: directory];
++          int column = [_browser lastColumn];
++          matrix = [_browser matrixInColumn: column];
++          if ([directory isEqualToString: pathToColumn(_browser, column)])
++            {
++              [matrix deselectAllCells];
++              if (isDirectory && _canChooseDirectories)
++                {
++                  [_okButton setEnabled: YES];
++                  return;
++                }
++              if (!isDirectory && _canChooseFiles && ![s hasSuffix: @"/"])
++                {
++                  // Use the displayed leaf so the browser's filters still apply.
++                  NSString *name = [path lastPathComponent];
++                  for (i = 0; i < [matrix numberOfRows]; ++i)
++                    {
++                      NSBrowserCell *cell = [matrix cellAtRow: i column: 0];
++                      if ([cell isLeaf] && [cell isEnabled] && [[cell stringValue] isEqualToString: name])
++                        {
++                          [matrix selectCellAtRow: i column: 0];
++                          [matrix scrollCellToVisibleAtRow: i column: 0];
++                          [_okButton setEnabled: YES];
++                          return;
++                        }
++                    }
++                }
++            }
++        }
++      [[_browser matrixInColumn: [_browser lastColumn]] deselectAllCells];
++      [_okButton setEnabled: NO];
++      return;
+     }
+ 
+   sLength = [s length];

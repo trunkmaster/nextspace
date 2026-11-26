@@ -53,6 +53,131 @@ void nxs_control_track(NXSControl *c,double x,double y,unsigned m)
 void nxs_control_send(NXSControl *c,int event,double x,double y,unsigned m)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();if(p)p->control_send(c,event,x,y,m);}
 #define HAS_INPUT(p, field) ((p) && (p)->size >= offsetof(NXSNativeUIAPI, field)+sizeof((p)->field) && (p)->field)
+NXSBitmap nxs_control_draw_placed(NXSControl *c,double scale,NXSPoint position,NXSSize client,NXSPoint *offset)
+{
+  if (!offset) return (NXSBitmap){0};
+  *offset=(NXSPoint){0,0};
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,control_draw_placed)?api->control_draw_placed(c,scale,position,client,offset):
+                                            nxs_control_draw(c,scale);
+}
+int nxs_control_list_appearance(NXSListAppearance *appearance)
+{
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,control_list_appearance) && api->control_list_appearance(appearance);
+}
+int nxs_control_outline_appearance(NXSListAppearance *appearance)
+{
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,control_outline_appearance) && api->control_outline_appearance(appearance);
+}
+int nxs_control_label_colors(uint32_t *normal,uint32_t *disabled)
+{
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,control_label_colors) && api->control_label_colors(normal,disabled);
+}
+NXSBitmap nxs_popover_frame(NXSSize size,double scale)
+{
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,popover_frame)?api->popover_frame(size,scale):(NXSBitmap){0};
+}
+int nxs_control_field_appearance(NXSControl *control,NXSFieldAppearance *appearance)
+{
+  const NXSNativeUIAPI *api=nxs_native_ui_api();
+  return HAS_INPUT(api,control_field_appearance) && api->control_field_appearance(control,appearance);
+}
+NXSColorDialog *nxs_color_dialog_open(const NXSColorModel *color,int alpha,const char *title,const char *parent)
+{
+  const NXSNativeUIAPI *p=nxs_native_ui_api();
+  return HAS_INPUT(p,color_dialog_destroy) && p->color_dialog_open && p->color_dialog_result
+      ? p->color_dialog_open(color,alpha,title,parent) : NULL;
+}
+int nxs_color_dialog_result(NXSColorDialog *dialog,NXSColorModel *color)
+{
+  const NXSNativeUIAPI *p=nxs_native_ui_api();
+  return HAS_INPUT(p,color_dialog_result) ? p->color_dialog_result(dialog,color) : NXS_COLOR_CANCELLED;
+}
+int nxs_color_dialog_sync(NXSColorDialog *dialog,const NXSColorModel *color)
+{
+  const NXSNativeUIAPI *p=nxs_native_ui_api();
+  return HAS_INPUT(p,color_dialog_sync) && p->color_dialog_sync(dialog,color);
+}
+void nxs_color_dialog_destroy(NXSColorDialog *dialog)
+{
+  const NXSNativeUIAPI *p=nxs_native_ui_api();
+  if(HAS_INPUT(p,color_dialog_destroy)) p->color_dialog_destroy(dialog);
+}
+int nxs_color_dialog_activate(NXSColorDialog *dialog,const char *token)
+{
+  const NXSNativeUIAPI *p=nxs_native_ui_api();
+  return HAS_INPUT(p,color_dialog_activate) && p->color_dialog_activate(dialog,token);
+}
+
+NXSFontDialog *nxs_font_dialog_open(const char *font_name,double points,const char *title,
+                                  const char *parent,NXSFontFilter filter,void *context)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,font_dialog_activate) && provider->font_dialog_open &&
+    provider->font_dialog_result && provider->font_dialog_destroy && provider->font_dialog_activate ?
+    provider->font_dialog_open(font_name,points,title,parent,filter,context) : NULL;
+}
+
+int nxs_font_dialog_result(NXSFontDialog *dialog,const char **font_name,double *points)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,font_dialog_result) && provider->font_dialog_result ?
+    provider->font_dialog_result(dialog,font_name,points) : NXS_FONT_CANCELLED;
+}
+
+void nxs_font_dialog_destroy(NXSFontDialog *dialog)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  if (HAS_INPUT(provider,font_dialog_destroy) && provider->font_dialog_destroy)
+    provider->font_dialog_destroy(dialog);
+}
+
+int nxs_font_dialog_activate(NXSFontDialog *dialog,const char *token)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,font_dialog_activate) && provider->font_dialog_activate &&
+    provider->font_dialog_activate(dialog,token);
+}
+
+NXSAlert *nxs_alert_open(const NXSAlertConfig *config)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,alert_enable_button) && provider->alert_open &&
+    provider->alert_destroy && provider->alert_take_response && provider->alert_activate &&
+    provider->alert_enable_button ? provider->alert_open(config) : NULL;
+}
+
+void nxs_alert_destroy(NXSAlert *alert)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  if (HAS_INPUT(provider,alert_destroy) && provider->alert_destroy)
+    provider->alert_destroy(alert);
+}
+
+int nxs_alert_take_response(NXSAlert *alert)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,alert_take_response) && provider->alert_take_response ?
+    provider->alert_take_response(alert) : NXS_ALERT_CLOSED;
+}
+
+int nxs_alert_activate(NXSAlert *alert,const char *token)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  return HAS_INPUT(provider,alert_activate) && provider->alert_activate &&
+    provider->alert_activate(alert,token);
+}
+
+void nxs_alert_enable_button(NXSAlert *alert,unsigned index,int enabled)
+{
+  const NXSNativeUIAPI *provider=nxs_native_ui_api();
+  if (HAS_INPUT(provider,alert_enable_button) && provider->alert_enable_button)
+    provider->alert_enable_button(alert,index,enabled);
+}
 int nxs_scroller_layout(NXSSize size,NXSRect *clip)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return clip&&HAS_INPUT(p,scroller_layout)?p->scroller_layout(size,clip):0;}
 unsigned nxs_control_list_capabilities(void)
@@ -195,7 +320,7 @@ unsigned nxs_control_command_capabilities(void)
 int nxs_control_command_filter(NXSControl *c,NXSCommandFilter filter,void *context)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_command_filter)?p->control_command_filter(c,filter,context):0;}
 unsigned nxs_native_ui_menu_capabilities(void)
-{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,menu_create)&&HAS_INPUT(p,menu_destroy)&&HAS_INPUT(p,menu_items)&&HAS_INPUT(p,menu_show)&&HAS_INPUT(p,menu_key)&&HAS_INPUT(p,menu_state)?NXS_MENU_MODELS|(HAS_INPUT(p,menu_cancel)?NXS_MENU_CANCEL:0)|(HAS_INPUT(p,menu_lifecycle)&&HAS_INPUT(p,menu_branch_items)?NXS_MENU_LIFECYCLE:0)|(HAS_INPUT(p,menu_key_query)?NXS_MENU_KEY_QUERY:0)|(HAS_INPUT(p,menu_model_flags)&&(p->menu_model_flags&NXS_MENU_ENABLED_SNAPSHOT)?NXS_MENU_STATE_SNAPSHOTS:0)|(HAS_INPUT(p,menu_popup)&&HAS_INPUT(p,menu_auxiliary_parent)&&HAS_INPUT(p,menu_auxiliary_activate)?NXS_MENU_CONTEXT_POPUPS:0):0;}
+{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,menu_create)&&HAS_INPUT(p,menu_destroy)&&HAS_INPUT(p,menu_items)&&HAS_INPUT(p,menu_show)&&HAS_INPUT(p,menu_key)&&HAS_INPUT(p,menu_state)?NXS_MENU_MODELS|(HAS_INPUT(p,menu_cancel)?NXS_MENU_CANCEL:0)|(HAS_INPUT(p,menu_lifecycle)&&HAS_INPUT(p,menu_branch_items)?NXS_MENU_LIFECYCLE:0)|(HAS_INPUT(p,menu_key_query)?NXS_MENU_KEY_QUERY:0)|(HAS_INPUT(p,menu_model_flags)&&(p->menu_model_flags&NXS_MENU_ENABLED_SNAPSHOT)?NXS_MENU_STATE_SNAPSHOTS:0)|(HAS_INPUT(p,menu_popup)&&HAS_INPUT(p,menu_auxiliary_parent)&&HAS_INPUT(p,menu_auxiliary_activate)?NXS_MENU_CONTEXT_POPUPS:0)|(HAS_INPUT(p,menu_popup_choice)?NXS_MENU_CHOICE_POPUPS:0):0;}
 NXSMenu *nxs_menu_create(const char *title,NXSMenuCommand command,NXSPump pump,void *context)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return nxs_native_ui_menu_capabilities()?p->menu_create(title,command,pump,context):NULL;}
 int nxs_menu_destroy(NXSMenu *menu)
@@ -235,6 +360,12 @@ NXSRect nxs_control_toolbar_item_rect(NXSControl *c,uint64_t identifier)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_toolbar_item_rect)?p->control_toolbar_item_rect(c,identifier):(NXSRect){0};}
 NXSRect nxs_control_search_part(NXSControl *c,int part)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_search_part)?p->control_search_part(c,part):(NXSRect){0};}
+NXSRect nxs_control_stepper_part(NXSControl *c,int direction)
+{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_stepper_part)?p->control_stepper_part(c,direction):(NXSRect){0};}
+NXSSize nxs_control_slider_minimum(NXSControl *c,int vertical)
+{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_slider_minimum)?p->control_slider_minimum(c,vertical):(NXSSize){0};}
+int nxs_control_text_index_at_point(NXSControl *c,double x,double y,uint64_t *index)
+{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_text_index_at_point)?p->control_text_index_at_point(c,x,y,index):0;}
 int nxs_control_text_placeholder(NXSControl *c,const char *value)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,control_text_placeholder)?p->control_text_placeholder(c,value):0;}
 unsigned nxs_control_specialized_capabilities(void)
@@ -285,6 +416,8 @@ int nxs_control_auxiliary_parent(NXSControl *control,const char *handle)
 
 int nxs_menu_popup(NXSMenu *menu,double x,double y)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,menu_popup)?p->menu_popup(menu,x,y):0;}
+int nxs_menu_popup_choice(NXSMenu *menu,NXSRect button,int selected)
+{const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,menu_popup_choice)?p->menu_popup_choice(menu,button,selected):0;}
 int nxs_menu_auxiliary_parent(NXSMenu *menu,const char *parent)
 {const NXSNativeUIAPI *p=nxs_native_ui_api();return HAS_INPUT(p,menu_auxiliary_parent)?p->menu_auxiliary_parent(menu,parent):0;}
 int nxs_menu_auxiliary_activate(NXSMenu *menu,const char *token)

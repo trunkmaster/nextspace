@@ -45,7 +45,7 @@ enum NXSControlKind {
   NXS_BUTTON = 1, NXS_CHECKBOX, NXS_RADIO, NXS_SLIDER, NXS_PROGRESS, NXS_POPUP,
   NXS_TEXTFIELD, NXS_PASSWORD, NXS_TEXTAREA, NXS_TABVIEW, NXS_TOOLBAR, NXS_RADIOGROUP,
   NXS_LISTBOX, NXS_SEARCHFIELD, NXS_STEPPER, NXS_COLORWELL, NXS_DATEPICKER,
-  NXS_OUTLINE
+  NXS_OUTLINE, NXS_PATH_COMPONENT
 };
 /* Application hierarchy only. NSOutlineView owns disclosure, selection,
  * keyboard navigation, layout, scrolling and drawing. Parents precede children.
@@ -62,6 +62,26 @@ enum NXSSpecializedCapability { NXS_SPECIAL_STEPPER=1, NXS_SPECIAL_COLOR=2, NXS_
   NXS_SPECIAL_DATE_NULLABLE=8, NXS_SPECIAL_TIME_OF_DAY=16, NXS_SPECIAL_MONTH_START=32,
   NXS_SPECIAL_DATE_PROLEPTIC=64, NXS_SPECIAL_WEEK_START=128, NXS_SPECIAL_DATE_PANEL=256 };
 typedef struct { uint32_t size; double red,green,blue,alpha; } NXSColorModel;
+typedef struct {
+  uint32_t size;
+  double height, font_size;
+  uint32_t text, disabled_text, selected_text, selection; /* Opaque sRGB, 0xRRGGBB. */
+  char font_family[128];
+} NXSFieldAppearance;
+typedef struct NXSColorDialog NXSColorDialog;
+typedef struct NXSFontDialog NXSFontDialog;
+typedef struct NXSAlert NXSAlert;
+enum NXSAlertStyle { NXS_ALERT_INFORMATION, NXS_ALERT_WARNING, NXS_ALERT_ERROR };
+enum NXSAlertResponse { NXS_ALERT_PENDING = -2, NXS_ALERT_CLOSED = -1 };
+typedef struct {
+  uint32_t size;
+  int style, default_button, cancel_button;
+  const char *title, *message, *detail, *parent;
+  const char *const *buttons;
+  unsigned count;
+} NXSAlertConfig;
+typedef int (*NXSFontFilter)(const char *font_name, void *context);
+enum NXSColorDecision { NXS_COLOR_PENDING, NXS_COLOR_ACCEPTED, NXS_COLOR_CANCELLED };
 enum NXSDateElements { NXS_DATE_YEAR_MONTH=1, NXS_DATE_YEAR_MONTH_DAY,
   NXS_DATE_HOUR_MINUTE, NXS_DATE_HOUR_MINUTE_SECOND, NXS_DATE_DATE_AND_TIME, NXS_DATE_YEAR_WEEK };
 enum NXSDateStyle { NXS_DATE_TEXT_AND_STEPPER, NXS_DATE_CALENDAR, NXS_DATE_TEXT };
@@ -79,11 +99,22 @@ typedef struct { uint32_t size,flags,elements,style; double value,minimum,maximu
 enum NXSControlEvent { NXS_ACTIVATE = 1, NXS_VALUE_CHANGED, NXS_TEXT_CHANGED };
 /* Original native cell rectangles in control top-left coordinates. */
 enum NXSSearchPart { NXS_SEARCH_BUTTON=1, NXS_SEARCH_CANCEL, NXS_SEARCH_TEXT };
+enum NXSControlPress { NXS_PRESS_NATIVE, NXS_PRESS_RELEASED, NXS_PRESS_HELD };
+enum NXSControlFlag { NXS_CONTROL_EXTERNAL_SELECTION=1, NXS_CONTROL_DEFAULT_BUTTON=2,
+                      NXS_CONTROL_BORDERLESS_BUTTON=4, NXS_CONTROL_TEXT_CENTER=8,
+                      NXS_CONTROL_TEXT_RIGHT=16, NXS_CONTROL_TEXT_RTL=32,
+                      NXS_CONTROL_TEXT_FRAMELESS=64, NXS_CONTROL_PATH_LAST=128,
+                      NXS_CONTROL_PATH_FOCUS=256, NXS_CONTROL_TOGGLE_BUTTON=512 };
 typedef struct {
   uint32_t size;
   double width, height, minimum, maximum, value;
   int enabled, state, indeterminate;
   const char *title;
+  /* Optional for toolkits that own the pointer sequence and request AppKit drawing. */
+  uint32_t press;
+  /* Optional native image resource for an image-only push button. */
+  const char *image_name;
+  uint32_t flags;
 } NXSControlConfig;
 typedef struct {
   uint32_t size;
@@ -105,6 +136,9 @@ typedef struct {
 } NXSRadioState;
 
 enum NXSListCapability { NXS_LIST_ITEMS = 1 };
+typedef struct {
+  uint32_t size, background, selection, text, disabled_text; /* Opaque 0xRRGGBB. */
+} NXSListAppearance;
 enum NXSListFlag { NXS_LIST_MULTIPLE = 1 };
 typedef struct {
   uint32_t size;
@@ -263,7 +297,7 @@ enum NXSMenuFlag {
 enum NXSMenuModifier {
   NXS_MENU_COMMAND=1, NXS_MENU_SHIFT=2, NXS_MENU_CONTROL=4, NXS_MENU_ALTERNATE=8
 };
-enum NXSMenuCapability { NXS_MENU_MODELS=1, NXS_MENU_CANCEL=2, NXS_MENU_LIFECYCLE=4, NXS_MENU_KEY_QUERY=8, NXS_MENU_STATE_SNAPSHOTS=16, NXS_MENU_CONTEXT_POPUPS=32 };
+enum NXSMenuCapability { NXS_MENU_MODELS=1, NXS_MENU_CANCEL=2, NXS_MENU_LIFECYCLE=4, NXS_MENU_KEY_QUERY=8, NXS_MENU_STATE_SNAPSHOTS=16, NXS_MENU_CONTEXT_POPUPS=32, NXS_MENU_CHOICE_POPUPS=64 };
 enum NXSMenuLifecyclePhase { NXS_MENU_WILL_OPEN, NXS_MENU_DID_CLOSE };
 typedef struct {
   uint32_t size;
@@ -400,6 +434,30 @@ typedef struct {
   void (*edit_bindings_reset)(NXSEditBindings *);
   int (*edit_bindings_resolve)(NXSEditBindings *,const NXSKeyEvent *,NXSEditCommand,void *);
   unsigned (*physical_modifier)(unsigned);
+  NXSColorDialog *(*color_dialog_open)(const NXSColorModel *,int,const char *,const char *);
+  int (*color_dialog_result)(NXSColorDialog *,NXSColorModel *);
+  void (*color_dialog_destroy)(NXSColorDialog *);
+  int (*color_dialog_activate)(NXSColorDialog *,const char *);
+  int (*menu_popup_choice)(NXSMenu *,NXSRect,int);
+  int (*control_text_index_at_point)(NXSControl *,double,double,uint64_t *);
+  NXSRect (*control_stepper_part)(NXSControl *,int direction);
+  int (*control_field_appearance)(NXSControl *,NXSFieldAppearance *);
+  NXSBitmap (*popover_frame)(NXSSize,double);
+  int (*control_label_colors)(uint32_t *normal,uint32_t *disabled);
+  NXSSize (*control_slider_minimum)(NXSControl *,int vertical);
+  int (*control_list_appearance)(NXSListAppearance *);
+  int (*control_outline_appearance)(NXSListAppearance *);
+  NXSBitmap (*control_draw_placed)(NXSControl *,double,NXSPoint,NXSSize,NXSPoint *);
+  NXSFontDialog *(*font_dialog_open)(const char *,double,const char *,const char *,NXSFontFilter,void *);
+  int (*font_dialog_result)(NXSFontDialog *,const char **,double *);
+  void (*font_dialog_destroy)(NXSFontDialog *);
+  int (*font_dialog_activate)(NXSFontDialog *,const char *);
+  NXSAlert *(*alert_open)(const NXSAlertConfig *);
+  void (*alert_destroy)(NXSAlert *);
+  int (*alert_take_response)(NXSAlert *);
+  int (*alert_activate)(NXSAlert *,const char *);
+  void (*alert_enable_button)(NXSAlert *,unsigned,int);
+  int (*color_dialog_sync)(NXSColorDialog *,const NXSColorModel *);
 } NXSNativeUIAPI;
 #define NXS_NATIVE_UI_CORE_SIZE offsetof(NXSNativeUIAPI, control_focus)
 /* Optional original NSScrollView content rectangle with both scrollers.
@@ -422,6 +480,27 @@ int nxs_control_auxiliary_parent(NXSControl *,const char *handle);
  * implement nxs_native_ui_provider(version) and be selected by
  * NEXTSPACE_NATIVE_UI_PROVIDER before the first call. */
 const NXSNativeUIAPI *nxs_native_ui_api(void);
+/* An editing session in the original NSColorPanel. Only acceptance publishes
+ * a color. The caller retains the foreign parent export until destruction. */
+NXSColorDialog *nxs_color_dialog_open(const NXSColorModel *,int alpha,const char *title,const char *parent);
+int nxs_color_dialog_result(NXSColorDialog *,NXSColorModel *);
+int nxs_color_dialog_sync(NXSColorDialog *,const NXSColorModel *);
+void nxs_color_dialog_destroy(NXSColorDialog *);
+int nxs_color_dialog_activate(NXSColorDialog *,const char *token);
+/* The original NSFontPanel stages a font selection. The filter and its
+ * context must remain valid until destruction. The accepted name is borrowed. */
+enum NXSFontDialogResult { NXS_FONT_PENDING, NXS_FONT_ACCEPTED, NXS_FONT_CANCELLED };
+NXSFontDialog *nxs_font_dialog_open(const char *font_name,double points,const char *title,
+                                  const char *parent,NXSFontFilter filter,void *context);
+int nxs_font_dialog_result(NXSFontDialog *,const char **font_name,double *points);
+void nxs_font_dialog_destroy(NXSFontDialog *);
+int nxs_font_dialog_activate(NXSFontDialog *,const char *token);
+/* Responses are zero-based button indices, or an NXSAlertResponse. */
+NXSAlert *nxs_alert_open(const NXSAlertConfig *);
+void nxs_alert_destroy(NXSAlert *);
+int nxs_alert_take_response(NXSAlert *);
+int nxs_alert_activate(NXSAlert *,const char *token);
+void nxs_alert_enable_button(NXSAlert *,unsigned index,int enabled);
 const char *nxs_native_ui_error(void);
 unsigned nxs_control_specialized_capabilities(void);
 unsigned nxs_control_color_panel_capabilities(void);
@@ -493,6 +572,20 @@ int nxs_control_item_at_point(NXSControl *,double x,double y,uint64_t *identifie
 unsigned nxs_control_outline_capabilities(void);
 int nxs_control_outline_items(NXSControl *,const NXSOutlineItem *,uint32_t);
 NXSRect nxs_control_search_part(NXSControl *,int part);
+/* Native arrow bounds in top-left coordinates for increment (+1) or
+ * decrement (-1). An unavailable part has zero size. */
+NXSRect nxs_control_stepper_part(NXSControl *,int direction);
+/* Size occupied by the themed slider knob and its surrounding cell border. */
+NXSSize nxs_control_slider_minimum(NXSControl *,int vertical);
+/* UTF-16 insertion position in a focused field, in control coordinates. */
+int nxs_control_text_index_at_point(NXSControl *,double x,double y,uint64_t *index);
+int nxs_control_field_appearance(NXSControl *,NXSFieldAppearance *);
+/* Borrowed pixels of GNUstep's popover content frame, valid until its next draw. */
+NXSBitmap nxs_popover_frame(NXSSize,double scale);
+/* Foreground colors for toolkit-owned content inside a native control. */
+int nxs_control_label_colors(uint32_t *normal,uint32_t *disabled);
+int nxs_control_list_appearance(NXSListAppearance *);
+int nxs_control_outline_appearance(NXSListAppearance *);
 unsigned nxs_control_item_hit_capabilities(void);
 NXSControl *nxs_control_create(int kind, NXSControlChanged changed, NXSPump pump, void *context);
 int nxs_control_destroy(NXSControl *control);
@@ -500,6 +593,10 @@ int nxs_control_sync(NXSControl *control, const NXSControlConfig *config);
 NXSControlState nxs_control_state(NXSControl *control);
 NXSSize nxs_control_size(NXSControl *control);
 NXSBitmap nxs_control_draw(NXSControl *control, double scale);
+/* Position is relative to the client surface, with a top-left origin. Paint
+ * at position + offset and clip to the original control allocation. */
+NXSBitmap nxs_control_draw_placed(NXSControl *,double scale,NXSPoint position,
+                                  NXSSize client,NXSPoint *offset);
 /* Actual native backing density, or zero when unsupported/unavailable. */
 double nxs_control_backing_scale(NXSControl *);
 void nxs_control_track(NXSControl *control, double x, double y, unsigned modifiers);
@@ -671,6 +768,8 @@ int nxs_menu_show(NXSMenu *,int visible);
 /* Transient context menu at a top-left logical screen point. Native NSMenu
  * owns placement and tracking; the call returns when native tracking ends. */
 int nxs_menu_popup(NXSMenu *,double x,double y);
+/* The selected root row is aligned to the source popup button by AppKit. */
+int nxs_menu_popup_choice(NXSMenu *,NXSRect button,int selected);
 int nxs_menu_auxiliary_parent(NXSMenu *,const char *);
 int nxs_menu_auxiliary_activate(NXSMenu *,const char *);
 int nxs_menu_key(NXSMenu *,const NXSKeyEvent *);

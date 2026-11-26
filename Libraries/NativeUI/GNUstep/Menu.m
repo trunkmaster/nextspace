@@ -20,7 +20,8 @@ struct NXSMenu {
   void *lifecycleContext;
   NSMenu *preparing;
   NXSViewHost *popup_host;
-  BOOL popup_running;
+  BOOL popup_running,choice_popup;
+  int choice_index;
 };
 static int owns(NXSMenu *menu)
 {return menu&&menu->thread==[NSThread currentThread];}
@@ -39,30 +40,198 @@ static int application_command(NXSMenu *menu,uint64_t command,unsigned phase)
  @public NXSMenu *owner;
   uint64_t identifier;
   BOOL lifecycleActive,opening,pendingClose;
+  BOOL scrolled;
+  NSPoint unscrolledOrigin;
+  BOOL detachedFitted;
+  NSPoint detachedOrigin;
+  NSUInteger detachedAutoresizing;
+  BOOL contextFitted;
+  NSPoint contextOrigin;
+  NSUInteger contextAutoresizing;
 }
 - (BOOL)prepareLifecycle;
 - (void)finishLifecycle;
+- (BOOL)scrollOversizedMenuByRows:(CGFloat)rows;
+- (BOOL)fitTallMenuInWindow:(NSWindow *)window onScreen:(NSScreen *)screen;
+- (void)fitDetachedWindow;
+- (BOOL)isDetachedApplicationMenu;
+- (BOOL)isDetachedRoot;
 @end
-/* Only lifecycle and query actuation are added. Inherited NSMenuView owns every
- * aspect of layout, hit testing, submenu placement and event tracking. */
+/* NSMenuView owns the rows, hit testing and tracking. Keep an attached
+ * branch beside its parent when the normal edge exceeds the output. */
 @interface NXSModelMenuView : NSMenuView
 @end
 static void lifecycle_view(NSMenu *part);
+static NSMenu *trackingMenu;
+
+static void position_menu_window(NSWindow *window,NSPoint origin,NSRect bounds)
+{
+  NSRect frame=[window frame];
+  if (NSWidth(frame)<=NSWidth(bounds))
+    origin.x=MAX(NSMinX(bounds),MIN(origin.x,NSMaxX(bounds)-NSWidth(frame)));
+  if (NSHeight(frame)<=NSHeight(bounds))
+    origin.y=MAX(NSMinY(bounds),MIN(origin.y,NSMaxY(bounds)-NSHeight(frame)));
+  if (!NSEqualPoints(origin,frame.origin)) [window setFrameOrigin:origin];
+}
+
+BOOL nxs_menu_tracks_wheel(void)
+{return trackingMenu!=nil;}
+
+void nxs_menu_dispatch_wheel(NSEvent *event)
+{
+  NSWindow *source=[event window];
+  if (!source) return;
+  NSPoint point=[source convertBaseToScreen:[event locationInWindow]];
+  NXSModelMenu *target=nil;
+  for (NSMenu *part=trackingMenu;part;part=[part attachedMenu]) {
+    NSWindow *window=[part window];
+    if ([window isVisible] && (window==source || NSPointInRect(point,[window frame])) &&
+        [part isKindOfClass:[NXSModelMenu class]]) target=(NXSModelMenu *)part;
+  }
+  [target scrollOversizedMenuByRows:-[event deltaY]];
+}
+
 @implementation NXSModelMenuView
+- (BOOL)trackWithEvent:(NSEvent *)event
+{
+  NSMenu *previous=trackingMenu;
+  NSMenu *root=[self menu];
+  while ([root supermenu] && [[root supermenu] attachedMenu]==root) root=[root supermenu];
+  trackingMenu=root;
+  @try {return [super trackWithEvent:event];}
+  @finally {trackingMenu=previous;}
+}
+- (void)scrollWheel:(NSEvent *)event
+{
+  NXSModelMenu *menu=(NXSModelMenu *)[self menu];
+  if([menu scrollOversizedMenuByRows:-[event deltaY]])return;
+  [super scrollWheel:event];
+}
+- (NSInteger)indexOfItemAtPoint:(NSPoint)point
+{
+  NSWindow *window=[self window];
+  NXSModelMenu *menu=(NXSModelMenu *)[self menu];
+  if (menu && menu->owner &&
+      (menu->owner->popup_running || ([menu isDetachedApplicationMenu] && ![menu isDetachedRoot])) &&
+      NSHeight([self frame])>NSHeight([[window screen] visibleFrame])) {
+    NSPoint base=[self convertPoint:point toView:nil];
+    if (NSPointInRect(base,[[window contentView] bounds])) {
+      NSRect bounds=[[window contentView] bounds];
+      if (base.y<=NSMinY(bounds)+1) [menu scrollOversizedMenuByRows:1];
+      else if (base.y>=NSMaxY(bounds)-1) [menu scrollOversizedMenuByRows:-1];
+    }
+    point=[self convertPoint:base fromView:nil];
+  }
+  return [super indexOfItemAtPoint:point];
+}
+- (void)setWindowFrameForAttachingToRect:(NSRect)rect onScreen:(NSScreen *)screen
+                           preferredEdge:(NSRectEdge)edge popUpSelectedItem:(NSInteger)index
+{
+  [super setWindowFrameForAttachingToRect:rect onScreen:screen preferredEdge:edge popUpSelectedItem:index];
+  NXSMenu *menu=((NXSModelMenu *)[self menu])->owner;
+  if (!menu || !menu->popup_running) return;
+  NSWindow *window=[self window];
+  NSScreen *output=screen ? screen : [window screen];
+  if (!output) return;
+  [(NXSModelMenu *)[self menu] fitTallMenuInWindow:window onScreen:output];
+  NSRect visible=[output visibleFrame], frame=[window frame];
+  NSPoint origin=frame.origin;
+  /* A menu button with no selected value presents actions. GNUstep's
+   * regular pop-up cell otherwise puts the first action over the button;
+   * its pull-down cell reserves that first item for a title. Keep every
+   * original action and leave the source button available for dismissal. */
+  if (menu->choice_popup && menu->choice_index<0 && [self menu]==menu->root) {
+    if (NSMinY(rect)-NSHeight(frame)>=NSMinY(visible))
+      origin.y=NSMinY(rect)-NSHeight(frame);
+    else if (NSMaxY(rect)+NSHeight(frame)<=NSMaxY(visible))
+      origin.y=NSMaxY(rect);
+    else if (NSMaxX(rect)+NSWidth(frame)<=NSMaxX(visible))
+      origin.x=NSMaxX(rect);
+    else if (NSMinX(rect)-NSWidth(frame)>=NSMinX(visible))
+      origin.x=NSMinX(rect)-NSWidth(frame);
+  }
+  position_menu_window(window,origin,visible);
+}
+- (NSPoint)locationForSubmenu:(NSMenu *)submenu
+{
+  NXSModelMenu *source=(NXSModelMenu *)[self menu];
+  NXSMenu *menu=source->owner;
+  if (!menu || [self isHorizontal] || (!menu->popup_running && ![source isDetachedApplicationMenu]))
+    return [super locationForSubmenu:submenu];
+  NSWindow *window=[self window];
+  NSRect parent=[window frame], screen=[[window screen] visibleFrame];
+  BOOL fitted=[(NXSModelMenu *)submenu fitTallMenuInWindow:[submenu window] onScreen:[window screen]];
+  NSPoint point=[super locationForSubmenu:submenu];
+  if (fitted) point.y=NSMinY(screen);
+  if (!menu->popup_running) return point;
+  CGFloat width=NSWidth([[submenu window] frame]);
+  if (width>0 && point.x+width>NSMaxX(screen)) {
+    CGFloat opposite=NSMinX(parent)-width+(NSMaxX(parent)-point.x);
+    if (opposite>=NSMinX(screen)) point.x=opposite;
+  }
+  return point;
+}
 - (void)keyDown:(NSEvent *)event
 {
   NXSMenu *menu=((NXSModelMenu *)[self menu])->owner;
   if(menu&&menu->querying)[self interpretKeyEvents:[NSArray arrayWithObject:event]];
-  else [super keyDown:event];
+  else {
+    /* When a choice opens with the pointer outside the menu, tracking has
+     * no hover row. Navigate from the value the application actually owns. */
+    if (menu && menu->popup_running && [self menu]==menu->root &&
+        ![menu->root attachedMenu] && [self highlightedItemIndex]<0 &&
+        menu->choice_index>=0 && menu->choice_index<[menu->root numberOfItems])
+      [self setHighlightedItemIndex:menu->choice_index];
+    [super keyDown:event];
+  }
 }
 - (void)doCommandBySelector:(SEL)selector
 {
   NXSMenu *menu=((NXSModelMenu *)[self menu])->owner;
-  Method native=class_getInstanceMethod([NSMenuView class],selector);
+  Method native=class_getInstanceMethod([self class],selector);
   Method inherited=class_getInstanceMethod([NSView class],selector);
   BOOL supported=native&&(!inherited||method_getImplementation(native)!=method_getImplementation(inherited));
   if(menu)menu->key_handled=supported;
   if(supported&&!(menu&&menu->querying))[super doCommandBySelector:selector];
+}
+/* GNUstep's configured Home and End bindings also use paragraph movement.
+ * A menu is one ordered list, like its existing line/document responders. */
+- (void)moveToBeginningOfParagraph:(id)sender { [self moveToBeginningOfDocument:sender]; }
+- (void)moveToEndOfParagraph:(id)sender { [self moveToEndOfDocument:sender]; }
+- (void)moveOnePage:(BOOL)forward
+{
+  NSInteger count=[[self menu] numberOfItems], current=[self highlightedItemIndex];
+  if (!count) return;
+  CGFloat row=NSHeight([self rectOfItemAtIndex:0]);
+  if (row<=0) return;
+  NSInteger steps=MAX(1,(NSInteger)(NSHeight([self visibleRect])/row)-1);
+  if (forward && current+steps>=count-1) { [self moveToEndOfDocument:self];return; }
+  if (!forward && current-steps<=0) { [self moveToBeginningOfDocument:self];return; }
+  for (NSInteger i=0;i<steps;i++) {
+    NSInteger before=[self highlightedItemIndex];
+    if (forward) [self moveDown:self]; else [self moveUp:self];
+    NSInteger after=[self highlightedItemIndex];
+    if (after<0 || after==before) break;
+    if (forward && after<before) { [self moveToEndOfDocument:self];break; }
+    if (!forward && after>before) { [self moveToBeginningOfDocument:self];break; }
+  }
+}
+- (void)pageUp:(id)sender { [self moveOnePage:NO]; }
+- (void)pageDown:(id)sender { [self moveOnePage:YES]; }
+- (void)scrollPageUp:(id)sender { [self pageUp:sender]; }
+- (void)scrollPageDown:(id)sender { [self pageDown:sender]; }
+- (void)setHighlightedItemIndex:(NSInteger)index
+{
+  [super setHighlightedItemIndex:index];
+  NXSModelMenu *part=(NXSModelMenu *)[self menu];
+  if (index<0 || !part || !part->owner || !part->owner->popup_running ||
+      !part->owner->key_dispatch || part->owner->querying) return;
+  NSView *clip=[[self window] contentView];
+  if (!clip || NSHeight([self frame])<=NSHeight([clip bounds])) return;
+  NSRect item=[self convertRect:[self rectOfItemAtIndex:index] toView:clip], bounds=[clip bounds];
+  CGFloat offset=MAX(0,NSMinY(bounds)-NSMinY(item))+MIN(0,NSMaxY(bounds)-NSMaxY(item));
+  CGFloat step=NSHeight([self rectOfItemAtIndex:0]);
+  if (step>0 && offset) [part scrollOversizedMenuByRows:offset/step];
 }
 - (void)insertText:(id)text
 {NXSMenu *menu=((NXSModelMenu *)[self menu])->owner;if(menu)menu->key_handled=NO;}
@@ -112,6 +281,90 @@ static int lifecycle_callback(NXSModelMenu *part,unsigned phase)
 - (NSWindow *)_createWindow;
 @end
 @implementation NXSModelMenu
+- (BOOL)isDetachedApplicationMenu
+{return owner&&!owner->popup_running&&self!=owner->keys&&[NSApp mainMenu]==owner->root;}
+- (BOOL)isDetachedRoot
+{return [self isDetachedApplicationMenu]&&self==owner->root;}
+- (void)fitDetachedWindow
+{
+  if (![self isDetachedRoot]) return;
+  NSWindow *window=[self window];
+  NSScreen *screen=[window screen];
+  if (![window isVisible] || !screen) return;
+  [self fitTallMenuInWindow:window onScreen:screen];
+  position_menu_window(window,[window frame].origin,[screen frame]);
+}
+- (BOOL)fitTallMenuInWindow:(NSWindow *)window onScreen:(NSScreen *)screen
+{
+  NSMenuView *view=[self menuRepresentation];
+  BOOL detached=[self isDetachedApplicationMenu],root=[self isDetachedRoot];
+  NSRect content=[view frame],work=root?[screen frame]:[screen visibleFrame];
+  if (!owner || (!owner->popup_running&&!detached) || NSHeight(work)<=0) return NO;
+  if (NSHeight(content)<=NSHeight(work)) {
+    if(detachedFitted) {
+      NSRect frame=[window frame];
+      [window setContentSize:content.size];
+      [view setFrameOrigin:detachedOrigin];
+      [view setAutoresizingMask:detachedAutoresizing];
+      [window setFrameTopLeftPoint:NSMakePoint(NSMinX(frame),MIN(NSMaxY(frame),NSMaxY(work)))];
+      detachedFitted=scrolled=NO;
+    }
+    return NO;
+  }
+  if (![window isVisible] || (detached&&NSHeight([window frame])!=NSHeight(work))) {
+    NSRect frame=[window frame];
+    if(detached&&!detachedFitted) {
+      detachedOrigin=content.origin;
+      detachedAutoresizing=[view autoresizingMask];
+      detachedFitted=YES;
+    }
+    [view setAutoresizingMask:NSViewNotSizable];
+    [window setContentSize:NSMakeSize(NSWidth([window frame]),NSHeight(work))];
+    content.origin.y=NSHeight(work)-NSHeight(content);
+    [view setFrame:content];
+    if(detached) scrolled=NO;
+    if(root) {
+      [window setFrameTopLeftPoint:NSMakePoint(NSMinX(frame),MIN(NSMaxY(frame),NSMaxY(work)))];
+    }
+  }
+  return YES;
+}
+- (BOOL)scrollOversizedMenuByRows:(CGFloat)rows
+{
+  NSMenuView *view=[self menuRepresentation];
+  NSWindow *window=[view window];
+  BOOL detached=[self isDetachedApplicationMenu];
+  if (!owner || (!owner->popup_running&&!detached) || !window || ![self numberOfItems]) return NO;
+  NSRect frame=[window frame],screen=[self isDetachedRoot]?[[window screen] frame]:[[window screen] visibleFrame],content=[view frame];
+  if (NSHeight(screen)<=0 || NSHeight(content)<=NSHeight(screen)) return NO;
+  if (!scrolled) {unscrolledOrigin=content.origin;scrolled=YES;}
+  /* Keep the Wayland popup anchored. Moving the entire attached chain stops
+   * when the root reaches the output edge, leaving the last rows unreachable.
+   * NSMenuView retains its native row geometry and hit testing as it scrolls. */
+  CGFloat low=NSMaxY(screen)-NSMinY(frame)-NSHeight(content);
+  CGFloat high=NSMinY(screen)-NSMinY(frame);
+  CGFloat step=NSHeight([view rectOfItemAtIndex:0]);
+  CGFloat y=MAX(low,MIN(high,content.origin.y+rows*step));
+  if (y!=content.origin.y) {
+    content.origin.y=y;
+    [view setFrameOrigin:content.origin];
+    [view setNeedsDisplay:YES];
+    [[view superview] setNeedsDisplay:YES];
+  }
+  return YES;
+}
+- (void)shiftOnScreen
+{
+  NSWindow *window=[self window];
+  NSPoint pointer=[window convertBaseToScreen:[window mouseLocationOutsideOfEventStream]];
+  NSRect screen=[[window screen] frame];
+  CGFloat rows=pointer.y<=NSMinY(screen)+1 ? 1 : pointer.y>=NSMaxY(screen)-1 ? -1 : 0;
+  if (!rows || ![self scrollOversizedMenuByRows:rows]) [super shiftOnScreen];
+}
+- (void)resetScrollOrigin
+{
+  if (scrolled) {[[self menuRepresentation] setFrameOrigin:unscrolledOrigin];scrolled=NO;}
+}
 - (NSWindow *)_createWindow
 {
   NSWindow *window=[super _createWindow];
@@ -162,19 +415,44 @@ static int lifecycle_callback(NXSModelMenu *part,unsigned phase)
   lifecycle_callback(self,NXS_MENU_DID_CLOSE);
 }
 - (void)display
-{if([self prepareLifecycle])[super display];}
+{
+  if(![self prepareLifecycle])return;
+  [super display];
+  [self fitDetachedWindow];
+}
 - (void)displayTransient
 {
   if(![self prepareLifecycle])return;
   BOOL source=owner&&owner->popup_running&&self==owner->root;
+  if(source&&!owner->choice_popup&&!contextFitted) {
+    /* NSMenu switches to its transient window inside displayTransient.
+     * Fit that window before it maps, retaining the native menu view and rows. */
+    [self update];
+    [self sizeToFit];
+    NSMenuView *view=[self menuRepresentation];
+    contextOrigin=[view frame].origin;
+    contextAutoresizing=[view autoresizingMask];
+    contextFitted=[self fitTallMenuInWindow:_bWindow onScreen:[_aWindow screen]];
+  }
   if(source)nxs_host_popup_pointer(owner->popup_host,[self window],YES);
   @try {[super displayTransient];}
   @finally {if(source)nxs_host_popup_pointer(owner->popup_host,[self window],NO);}
 }
 - (void)close
-{[super close];[self finishLifecycle];}
+{[self resetScrollOrigin];[super close];[self finishLifecycle];}
 - (void)closeTransient
-{[super closeTransient];[self finishLifecycle];}
+{
+  [self resetScrollOrigin];
+  [super closeTransient];
+  if(contextFitted) {
+    contextFitted=NO;
+    NSMenuView *view=[self menuRepresentation];
+    [view setFrameOrigin:contextOrigin];
+    [view setAutoresizingMask:contextAutoresizing];
+    [self sizeToFit];
+  }
+  [self finishLifecycle];
+}
 @end
 static void lifecycle_view(NSMenu *part)
 {
@@ -198,6 +476,7 @@ static NSMenu *model_menu(NXSMenu *owner,NSString *title,uint64_t identifier)
 - (void)invoke:(NSMenuItem *)item;
 - (void)beginTracking:(NSNotification *)notification;
 - (void)endTracking:(NSNotification *)notification;
+- (void)screenParametersChanged:(NSNotification *)notification;
 @end
 @implementation NXSMenuAction
 - (BOOL)validateMenuItem:(NSMenuItem *)item
@@ -226,6 +505,27 @@ static NSMenu *model_menu(NXSMenu *owner,NSString *title,uint64_t identifier)
 {if([menu->menus containsObject:[notification object]]&&!menu->tracking++)nxs_host_menu_begin(&menu->loop);}
 - (void)endTracking:(NSNotification *)notification
 {if([menu->menus containsObject:[notification object]]&&menu->tracking&&!--menu->tracking)nxs_host_menu_end(&menu->loop);}
+- (void)screenParametersChanged:(NSNotification *)notification
+{
+  if (!owns(menu)) return;
+  NXSModelMenu *root=(NXSModelMenu *)menu->root;
+  if (menu->popup_running) {
+    if (menu->cancelled) return;
+    /* A popup tracking at its original anchor can be stranded beyond the
+     * new work area. End tracking through the same path as Escape. */
+    for (NSMenu *part=root;part;part=[part attachedMenu]) {
+      NSWindow *window=[part window];
+      if (![window isVisible]) continue;
+      NSRect work=[[window screen] visibleFrame];
+      if (NSIsEmptyRect(work) || !NSContainsRect(NSInsetRect(work,-1,-1),[window frame])) {
+        nxs_gnustep_menu_cancel(menu);
+        break;
+      }
+    }
+    return;
+  }
+  [root fitDetachedWindow];
+}
 @end
 static NSUInteger menu_modifiers(unsigned value)
 {
@@ -248,6 +548,8 @@ NXSMenu *nxs_gnustep_menu_create(const char *title,NXSMenuCommand command,NXSPum
   NSNotificationCenter *center=[NSNotificationCenter defaultCenter];
   [center addObserver:target selector:@selector(beginTracking:) name:NSMenuDidBeginTrackingNotification object:nil];
   [center addObserver:target selector:@selector(endTracking:) name:NSMenuDidEndTrackingNotification object:nil];
+  [center addObserver:target selector:@selector(screenParametersChanged:)
+      name:NSApplicationDidChangeScreenParametersNotification object:NSApp];
   [pool drain];return menu;
 }
 int nxs_gnustep_menu_destroy(NXSMenu *menu)
@@ -357,7 +659,9 @@ int nxs_gnustep_menu_items(NXSMenu *menu,const NXSMenuItem *items,uint32_t count
   NSMenu *bindings=model_menu(menu,@"",0);
   NSMutableArray *native_items=[NSMutableArray array],*menus=[NSMutableArray arrayWithObjects:root,bindings,nil];
   build_model(menu,root,bindings,items,count,titles,keys,native_items,menus);
-  BOOL visible=[[menu->root window] isVisible];
+  NSWindow *rootWindow=[menu->root window];
+  BOOL visible=[rootWindow isVisible];
+  NSRect previousFrame=[rootWindow frame];
   /* Preserve the native main menu/window and its input association. Replacing
    * that surface for an application model update can lose an arriving press. */
   for(NSMenu *part in menu->menus)if(part!=menu->root)[part close];
@@ -367,7 +671,14 @@ int nxs_gnustep_menu_items(NXSMenu *menu,const NXSMenuItem *items,uint32_t count
   [menus replaceObjectAtIndex:1 withObject:menu->keys];[bindings release];
   [menu->items release];menu->items=[native_items copy];
   [menu->menus release];menu->menus=[menus copy];
-  if(visible)[menu->root display];
+  if(visible) {
+    [menu->root display];
+    /* A model update can add rows to the detached root as the application
+     * changes layout. Keep its title anchored when GNUstep resizes it. */
+    NSRect output=[[rootWindow screen] frame];
+    NSPoint origin=NSMakePoint(NSMinX(previousFrame),NSMaxY(previousFrame)-NSHeight([rootWindow frame]));
+    position_menu_window(rootWindow,origin,output);
+  }
   [pool drain];return 1;
 }
 int nxs_gnustep_menu_lifecycle(NXSMenu *menu,NXSMenuLifecycle callback,void *context)
@@ -530,28 +841,67 @@ int nxs_gnustep_menu_cancel(NXSMenu *menu)
 static void popup_action(NSView *view,void *context)
 {
   NXSMenu *menu=context;
+  if(menu->cancelled)return;
   NSEvent *event=[NSEvent mouseEventWithType:NSRightMouseDown
     location:NSMakePoint(0,[view frame].size.height) modifierFlags:0
     timestamp:[NSDate timeIntervalSinceReferenceDate] windowNumber:[[view window] windowNumber]
     context:nil eventNumber:0 clickCount:1 pressure:1];
   [NSMenu popUpContextMenu:menu->root withEvent:event forView:view];
 }
-int nxs_gnustep_menu_popup(NXSMenu *menu,double x,double y)
+static void choice_action(NSView *view,void *context)
 {
-  if(!owns(menu)||busy(menu)||!isfinite(x)||!isfinite(y))return 0;
+  NXSMenu *menu=context;
+  if(menu->cancelled)return;
+  NSPopUpButtonCell *cell=[[[NSPopUpButtonCell alloc] initTextCell:@"" pullsDown:NO] autorelease];
+  /* A menu row with an accelerator needs its native key-equivalent column.
+   * Keep the cell's indicator on its own item for these action menus. */
+  for (NSMenuItem *item in [menu->root itemArray])
+    if ([[item keyEquivalent] length]) {[cell setUsesItemFromMenu:NO];break;}
+  [cell setMenu:menu->root];
+  [cell selectItemAtIndex:menu->choice_index];
+  [cell synchronizeTitleAndSelectedItem];
+  NSRect frame=[view bounds];
+  NSEvent *event=[NSEvent mouseEventWithType:NSLeftMouseDown
+    location:[view convertPoint:NSMakePoint(NSMidX(frame),NSMidY(frame)) toView:nil] modifierFlags:0
+    timestamp:[NSDate timeIntervalSinceReferenceDate] windowNumber:[[view window] windowNumber]
+    context:nil eventNumber:0 clickCount:1 pressure:1];
+  @try {[cell trackMouse:event inRect:frame ofView:view untilMouseUp:YES];}
+  @finally {[cell dismissPopUp];[cell setMenu:nil];}
+}
+
+static int present_menu(NXSMenu *menu,NXSRect bounds,BOOL choice,int selected)
+{
+  if(!owns(menu)||busy(menu)||!isfinite(bounds.x)||!isfinite(bounds.y)||
+     !isfinite(bounds.width)||!isfinite(bounds.height)||bounds.width<=0||bounds.height<=0||
+     bounds.width>32768||bounds.height>32768)return 0;
+  if(choice&&(selected< -1||selected>=[menu->root numberOfItems]))return 0;
   NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  menu->cancelled=NO;
   if(!menu->popup_host) {
     NSView *view=[[[NSView alloc] initWithFrame:NSMakeRect(0,0,1,1)] autorelease];
     menu->popup_host=nxs_host_create(view,menu->loop.pump,menu->loop.context);
   }
+  /* Embedded toolkits can receive the new scale before the native AppKit
+   * connection services its queued work-area and output changes. */
+  if(menu->popup_host) {
+    menu->depth++;
+    @try {nxs_host_dispatch_events(0);}
+    @finally {menu->depth--;}
+  }
   int accepted=0;
-  if(menu->popup_host&&nxs_host_set_screen_origin(menu->popup_host,x,y)) {
-    menu->cancelled=NO;menu->popup_running=YES;
-    @try {accepted=nxs_host_action(menu->popup_host,popup_action,menu);}
-    @finally {menu->popup_running=NO;nxs_host_unbind_input_windows(menu->popup_host);}
+  if(menu->popup_host)nxs_host_resize(menu->popup_host,NSMakeSize(bounds.width,bounds.height));
+  if(menu->popup_host&&nxs_host_set_screen_origin(menu->popup_host,bounds.x,bounds.y)&&!menu->cancelled) {
+    menu->choice_index=selected;menu->choice_popup=choice;
+    menu->popup_running=YES;
+    @try {accepted=nxs_host_action(menu->popup_host,choice?choice_action:popup_action,menu);}
+    @finally {menu->popup_running=NO;menu->choice_popup=NO;nxs_host_unbind_input_windows(menu->popup_host);}
   }
   [pool drain];return accepted;
 }
+int nxs_gnustep_menu_popup(NXSMenu *menu,double x,double y)
+{return present_menu(menu,(NXSRect){x,y,1,1},NO,-1);}
+int nxs_gnustep_menu_popup_choice(NXSMenu *menu,NXSRect bounds,int selected)
+{return present_menu(menu,bounds,YES,selected);}
 int nxs_gnustep_menu_auxiliary_parent(NXSMenu *menu,const char *parent)
 {
   if(!owns(menu)||!menu->popup_running)return 0;

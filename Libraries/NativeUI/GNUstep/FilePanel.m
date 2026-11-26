@@ -23,6 +23,8 @@ struct NXSFilePanel {
   void *context;
   pthread_t owner;
   unsigned depth,filter;
+  CGFloat preferredHeight;
+  BOOL fitting;
   int mode,running,cancelled,configured,result;
 };
 static NXSFilePanel *current_panel,*running_panel;
@@ -32,6 +34,7 @@ static NSString *text(const char *value)
 {return value&&strnlen(value,65537)<=65536?[NSString stringWithUTF8String:value]:nil;}
 @interface NXSFileDelegate : NSObject { @public NXSFilePanel *owner; }
 - (void)filterChanged:(id)sender;
+- (void)fitPanel:(NSNotification *)notification;
 - (void)continueCancellation;
 @end
 @implementation NXSFileDelegate
@@ -52,6 +55,29 @@ static NSString *text(const char *value)
 {
   owner->filter=(unsigned)[sender indexOfSelectedItem];
   [owner->panel validateVisibleColumns];
+}
+- (void)fitPanel:(NSNotification *)notification
+{
+  if(!owner->running||owner->fitting)return;
+  NSSavePanel *panel=owner->panel;
+  NSScreen *screen=[panel screen] ?: [NSScreen mainScreen];
+  if(NSIsEmptyRect([screen visibleFrame]))return;
+
+  NSRect frame=[panel frame];
+  NSRect proposed=frame;
+  if(owner->preferredHeight>NSHeight(proposed)) {
+    proposed.size.height=owner->preferredHeight;
+    proposed.origin.y=NSMaxY(frame)-NSHeight(proposed);
+  }
+  NSRect fitted=[panel constrainFrameRect:proposed toScreen:screen];
+  owner->preferredHeight=NSHeight(fitted)<NSHeight(proposed)?NSHeight(proposed):0;
+  if(NSEqualRects(frame,fitted))return;
+
+  /* The original panel resizes its browser and keeps its footer attached.
+   * Use this layout before presentation and when the output changes. */
+  owner->fitting=YES;
+  @try {[panel setFrame:fitted display:[panel isVisible]];}
+  @finally {owner->fitting=NO;}
 }
 - (void)continueCancellation
 {
@@ -186,7 +212,13 @@ int nxs_gnustep_file_panel_run(NXSFilePanel *p)
 {
   if(!owned(p)||!p->configured||p->running||p->depth||running_panel)return 2;
   NSAutoreleasePool *pool=[NSAutoreleasePool new];p->running=1;p->cancelled=0;running_panel=p;
+  NSNotificationCenter *center=[NSNotificationCenter defaultCenter];
   @try {
+    [center addObserver:p->delegate selector:@selector(fitPanel:)
+        name:NSApplicationDidChangeScreenParametersNotification object:NSApp];
+    [center addObserver:p->delegate selector:@selector(fitPanel:)
+        name:NSWindowDidChangeScreenNotification object:p->panel];
+    [p->delegate fitPanel:nil];
     /* A portal backend runs outside the requesting application's process.
      * Re-enter native application activation for each user-requested panel,
      * including after the previous panel returned focus to its caller. */
@@ -214,10 +246,12 @@ int nxs_gnustep_file_panel_run(NXSFilePanel *p)
     }
   } @catch(NSException *exception){p->result=2;}
   @finally {
+    [center removeObserver:p->delegate];
     [NSObject cancelPreviousPerformRequestsWithTarget:p->delegate selector:@selector(continueCancellation) object:nil];
     running_panel=NULL;p->running=0;
     if([p->panel isKeyWindow])[p->panel resignKeyWindow];
     [p->panel orderOut:nil];
+    p->preferredHeight=0;
   }
   int result=p->result;[pool drain];return result;
 }

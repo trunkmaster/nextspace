@@ -9,6 +9,10 @@
 @interface NSObject (NXSWindowActivation)
 - (BOOL)activatewindow:(int)number withToken:(NSString *)token;
 - (BOOL)setforeignparent:(NSString *)handle forwindow:(int)number;
+- (void)setOffscreenBackingScale:(CGFloat)scale forWindow:(int)window;
+@end
+@interface NSWindow (NXSDeferredNativeWindow)
+- (void)_initBackendWindow;
 @end
 @interface NSGraphicsContext (NXSBackingReadback)
 - (NSDictionary *)GSReadRectAtBackingScale:(NSRect)rect;
@@ -20,6 +24,7 @@ struct NXSViewHost {
   unsigned char *pixels;
   NSSize drawn_size;
   double drawn_scale;
+  BOOL placed_backing;
   NXSPump pump;
   void *context;
   BOOL tracking;
@@ -33,6 +38,7 @@ struct NXSViewHost {
   BOOL injected_pointer;
   BOOL release_queued;
   BOOL pointer_events;
+  BOOL external_text_selection;
   NSResponder *pointer_target;
   NSWindow *tracking_popup_window;
   unsigned dispatch_depth;
@@ -87,7 +93,11 @@ static void end_draw_density(struct NXSDrawDensity *scope)
   if(scope->window){object_setClass(scope->window,scope->original);draw_density=scope->previous;[scope->window release];}
 }
 static BOOL native_backing(NSView *view)
-{return [view isKindOfClass:[NSTextField class]]||[view isKindOfClass:[NSScrollView class]]||[view isKindOfClass:[NSPopUpButton class]]||[view isKindOfClass:[NSMatrix class]]||[view isKindOfClass:[NSBrowser class]]||[view isKindOfClass:[NSStepper class]]||[view isKindOfClass:[NSColorWell class]]||[view isKindOfClass:[NSDatePicker class]]||[view isKindOfClass:NSClassFromString(@"GSToolbarView")];}
+{
+  /* The popover uses AppKit's unflipped window coordinates for its lit edges. */
+  return [view isKindOfClass:NSClassFromString(@"GSPopoverView")]||[view isKindOfClass:[NSPathControl class]]||
+    [view isKindOfClass:[NSTextField class]]||[view isKindOfClass:[NSScrollView class]]||[view isKindOfClass:[NSPopUpButton class]]||[view isKindOfClass:[NSMatrix class]]||[view isKindOfClass:[NSBrowser class]]||[view isKindOfClass:[NSStepper class]]||[view isKindOfClass:[NSColorWell class]]||[view isKindOfClass:[NSDatePicker class]]||[view isKindOfClass:NSClassFromString(@"GSToolbarView")];
+}
 static NSView *focus_view(NXSViewHost *host)
 {return [host->view isKindOfClass:[NSScrollView class]]?[(NSScrollView *)host->view documentView]:host->view;}
 static NXSMenuLoop *menu_loop;
@@ -124,6 +134,12 @@ unsigned nxs_host_auxiliary_capabilities(void)
 int nxs_host_window_parent(NSWindow *window,const char *handle)
 {
   if(!window||(handle&&(!*handle||strlen(handle)>4096))||!(nxs_host_auxiliary_capabilities()&2))return 0;
+  if ([window windowNumber]<=0) {
+    /* Original AppKit panels can defer creation of their backend window.
+     * Associate it with the foreign parent before it is first presented. */
+    if (!handle || ![window respondsToSelector:@selector(_initBackendWindow)]) return 0;
+    [window _initBackendWindow];
+  }
   return [(id)GSCurrentServer() setforeignparent:handle?[NSString stringWithUTF8String:handle]:nil
     forwindow:(int)[window windowNumber]];
 }
@@ -268,6 +284,38 @@ int nxs_host_owns_input_window(NXSViewHost *host,NSWindow *window)
 - (BOOL)dispatchNativeEvent:(NSEvent *)event toMenu:(NSMenu *)menu;
 @end
 @implementation NXSApplication
+- (void)sendEvent:(NSEvent *)event
+{
+  if (nxs_gnustep_alert_key(event)) return;
+  NSWindow *panel = [event window];
+  if ([event type] == NSKeyDown && ([event modifierFlags] & NSCommandKeyMask) && panel &&
+      (panel == nxs_gnustep_color_dialog_window() ||
+       (nxs_gnustep_file_panel_active() && panel == [self modalWindow] &&
+        [panel isKindOfClass:[NSSavePanel class]]))) {
+    /* The file portal has no application Edit menu. Let the active field
+     * editor resolve its own GNUstep command equivalents. */
+    NSResponder *editor = [panel firstResponder];
+    if ([editor isKindOfClass:[NSTextView class]] &&
+        [[(NSTextView *)editor menu] performKeyEquivalent:event]) return;
+  }
+  [super sendEvent:event];
+}
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender
+{
+  if (action == @selector(changeFont:) && !target && nxs_gnustep_font_dialog_action(sender))
+    return YES;
+  /* A transactional chooser edits its own draft. NSColorPanel normally
+   * broadcasts changeColor: to the document's first responder. In this
+   * panel that responder can be the hex field editor itself. */
+  if (action == @selector(changeColor:) && !target && sender &&
+      sender == nxs_gnustep_color_dialog_window()) return YES;
+  return [super sendAction:action to:target from:sender];
+}
+- (void)orderFrontCharacterPalette:(id)sender
+{
+  if (!nxs_gnustep_font_dialog_show_characters(sender))
+    [super orderFrontCharacterPalette:sender];
+}
 - (void)deactivate
 {
   [super deactivate];
@@ -286,6 +334,12 @@ int nxs_host_owns_input_window(NXSViewHost *host,NSWindow *window)
 - (NSWindow *)keyWindow
 {
   NSWindow *native=[super keyWindow];
+  NSWindow *chooser=nxs_gnustep_color_dialog_window();
+  if ([chooser isKeyWindow]) return chooser;
+  NSWindow *fontWindow=nxs_gnustep_font_dialog_key_window();
+  if (fontWindow) return fontWindow;
+  NSWindow *alert=nxs_gnustep_alert_key_window();
+  if (alert) return alert;
   /* This component host does not run a separate application's launch/services
    * lifecycle. Resolve the original AppKit modal key window directly, just
    * as embedded controls below resolve their logical key window. AppKit still
@@ -373,13 +427,21 @@ int nxs_host_owns_input_window(NXSViewHost *host,NSWindow *window)
 - (NSEvent *)nextEventMatchingMask:(NSUInteger)mask untilDate:(NSDate *)limit
                            inMode:(NSString *)mode dequeue:(BOOL)dequeue
 {
-  if (!active&&!menu_loop) return [super nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:dequeue];
+  BOOL menuTracksWheel=dequeue && !(mask&NSScrollWheelMask) &&
+    [mode isEqualToString:NSEventTrackingRunLoopMode] && nxs_menu_tracks_wheel();
+  if (!active&&!menu_loop&&!menuTracksWheel)
+    return [super nextEventMatchingMask:mask untilDate:limit inMode:mode dequeue:dequeue];
   do {
     if(menu_loop&&menu_loop->pump)menu_loop->pump(menu_loop->context);
     else if(active&&active->pump)active->pump(active->context);
-    NSDate *slice = [NSDate dateWithTimeIntervalSinceNow:.005];
+    NSDate *slice = active||menu_loop ? [NSDate dateWithTimeIntervalSinceNow:.005] : limit;
     if ([limit compare:slice] == NSOrderedAscending) slice = limit;
-    NSEvent *event = [super nextEventMatchingMask:mask untilDate:slice inMode:mode dequeue:dequeue];
+    NSUInteger requested=menuTracksWheel ? mask|NSScrollWheelMask : mask;
+    NSEvent *event = [super nextEventMatchingMask:requested untilDate:slice inMode:mode dequeue:dequeue];
+    if ([event type]==NSScrollWheel && menuTracksWheel) {
+      nxs_menu_dispatch_wheel(event);
+      continue;
+    }
     if (event) return event;
     /* Wayland can unmap the menu during its initial mouse-down. The release
      * then goes to the window underneath. Unwind AppKit's original tracking
@@ -387,7 +449,7 @@ int nxs_host_owns_input_window(NXSViewHost *host,NSWindow *window)
     if ((mask&NSLeftMouseUpMask) && active && active->tracking_popup_window &&
         ![active->tracking_popup_window isVisible])
       nxs_host_send(active,NXS_RELEASE,-10000,-10000,0);
-  } while ((active||menu_loop) && [limit timeIntervalSinceNow] > 0);
+  } while ((active||menu_loop||menuTracksWheel) && [limit timeIntervalSinceNow] > 0);
   return nil;
 }
 @end
@@ -402,9 +464,35 @@ int nxs_host_owns_input_window(NXSViewHost *host,NSWindow *window)
 - (void)flagsChanged:(NSEvent *)event {control->key_result=NXS_INPUT_UNHANDLED;}
 @end
 
-@interface NXSBackingWindow : NSWindow { @public NXSViewHost *control; }
+/* GNUstep calls copySelection when the field editor highlights text. The
+ * toolkit that owns this buffer already maintains the primary selection. */
+@interface NXSMirroredFieldEditor : NSTextView
+@end
+@implementation NXSMirroredFieldEditor
+- (void)copySelection {}
+@end
+
+@interface NXSBackingWindow : NSWindow {
+  NXSMirroredFieldEditor *mirroredEditor;
+  @public NXSViewHost *control;
+}
 @end
 @implementation NXSBackingWindow
+- (NSText *)fieldEditor:(BOOL)create forObject:(id)object
+{
+  if (!control || !control->external_text_selection)
+    return [super fieldEditor:create forObject:object];
+  if (!mirroredEditor && create) {
+    mirroredEditor=[NXSMirroredFieldEditor new];
+    [mirroredEditor setFieldEditor:YES];
+  }
+  return mirroredEditor;
+}
+- (void)dealloc
+{
+  [mirroredEditor release];
+  [super dealloc];
+}
 - (NSAffineTransform *)screenProjection
 {
   if(!control||!control->screen_bounds_valid)return nil;
@@ -522,6 +610,9 @@ int nxs_host_initialize(void)
   if (NSApp && ![NSApp isKindOfClass:[NXSApplication class]]) return 0;
   if(!NSApp) {
     NSUserDefaults *defaults=[NSUserDefaults standardUserDefaults];
+    /* Embedded GTK/Qt processes have no Workspace command-line theme.
+     * Use the desktop theme by default while honoring explicit user choices. */
+    [defaults registerDefaults:@{@"GSTheme": @"NextSpace"}];
     NSMutableDictionary *arguments=[NSMutableDictionary dictionaryWithDictionary:
       [defaults volatileDomainForName:NSArgumentDomain] ?: @{}];
     [arguments setObject:@YES forKey:@"GSSuppressAppIcon"];
@@ -617,6 +708,8 @@ void nxs_host_restore_document_positions(NXSViewHost *host,NSArray *positions)
 void nxs_host_resize(NXSViewHost *host,NSSize size)
 {
   if(!host)return;
+  if(host->placed_backing && NSEqualSizes([host->view frame].size,size))return;
+  host->placed_backing=NO;
   /* The backing covers complete device pixels; the actual native view keeps
    * its logical fractional bounds. Its parent must cover the antialiased edge. */
   NSSize backing=NSMakeSize(ceil(size.width),ceil(size.height));
@@ -710,12 +803,19 @@ int nxs_host_needs_display(NXSViewHost *host)
    * visible; it must not create an embedding repaint loop. */
   return native_backing(host->view)?([host->window viewsNeedDisplay]||[host->view needsDisplay]):view_needs_display(host->view);
 }
-NXSBitmap nxs_host_draw(NXSViewHost *control, double scale)
+static NXSBitmap draw_backing(NXSViewHost *control, double scale)
 {
   NXSBitmap result = {0};
   if (!control || !isfinite(scale) || scale < .125 || scale > 8) return result;
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   NSSize size = [control->view frame].size;
+  BOOL pathControl=[control->view isKindOfClass:[NSPathControl class]];
+  if (([control->view isKindOfClass:[NSTextField class]] || pathControl) &&
+      fabs(scale - [control->window backingScaleFactor]) > .000001) {
+    GSDisplayServer *server = GSServerForWindow(control->window);
+    if ([server respondsToSelector:@selector(setOffscreenBackingScale:forWindow:)])
+      [server setOffscreenBackingScale:scale forWindow:[control->window windowNumber]];
+  }
   if(control->bitmap&&control->pixels&&control->drawn_scale==scale&&
      NSEqualSizes(control->drawn_size,size)&&!nxs_host_needs_display(control)) {
     result=(NXSBitmap){[control->bitmap pixelsWide],[control->bitmap pixelsHigh],
@@ -737,14 +837,21 @@ NXSBitmap nxs_host_draw(NXSViewHost *control, double scale)
     int requestedWidth=width,requestedHeight=height;
     NSView *backing=[control->window contentView];
     [backing lockFocus];
-    [[NSColor controlBackgroundColor] set];
-    NSRectFill(NSIntegralRect([control->view frame]));
+    if (control->placed_backing || pathControl) {
+      /* The embedding window supplies the canvas beneath fractional edge
+       * pixels. Keep their native alpha until the toolkit composites them. */
+      NSRectFillUsingOperation([backing bounds],NSCompositeClear);
+    } else {
+      [[NSColor controlBackgroundColor] set];
+      NSRectFill(NSIntegralRect([control->view frame]));
+    }
     [backing unlockFocus];
     [control->view displayRectIgnoringOpacity:[control->view bounds]];
-    [control->view lockFocus];
+    NSView *sample=control->placed_backing?backing:control->view;
+    [sample lockFocus];
     NSGraphicsContext *context=[NSGraphicsContext currentContext];
     if([context respondsToSelector:@selector(GSReadRectAtBackingScale:)]) {
-      NSDictionary *readback=[context GSReadRectAtBackingScale:[control->view bounds]];
+      NSDictionary *readback=[context GSReadRectAtBackingScale:[sample bounds]];
       NSSize dimensions=[[readback objectForKey:@"Size"] sizeValue];
       NSData *data=[readback objectForKey:@"Data"];
       bitmap=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:NULL pixelsWide:dimensions.width pixelsHigh:dimensions.height
@@ -752,8 +859,8 @@ NXSBitmap nxs_host_draw(NXSViewHost *control, double scale)
         bytesPerRow:dimensions.width*4 bitsPerPixel:32];
       if(bitmap&&[data length]==[bitmap bytesPerRow]*[bitmap pixelsHigh])memcpy([bitmap bitmapData],[data bytes],[data length]);
       else { [bitmap release];bitmap=nil; }
-    } else bitmap=[[NSBitmapImageRep alloc] initWithFocusedViewRect:[control->view bounds]];
-    [control->view unlockFocus];[control->view setNeedsDisplay:NO];
+    } else bitmap=[[NSBitmapImageRep alloc] initWithFocusedViewRect:[sample bounds]];
+    [sample unlockFocus];[control->view setNeedsDisplay:NO];
     /* These private windows remain unmapped, so NSWindow::displayIfNeeded
      * cannot acknowledge the completed native display for us. */
     [control->window setViewsNeedDisplay:NO];
@@ -791,7 +898,17 @@ NXSBitmap nxs_host_draw(NXSViewHost *control, double scale)
     [context unlockFocusView:control->view needsFlush:NO];[NSGraphicsContext restoreGraphicsState];[image unlockFocus];[image release];[pool drain];return result;
   }
   @try {
-    [[NSColor controlBackgroundColor] set]; NSRectFill(NSMakeRect(0,0,size.width,size.height));
+    /* An unbordered switch or radio shares the background of its enclosing
+     * view. Preserve that transparency when embedding its native glyph and
+     * label in a foreign toolkit. */
+    NSRect bounds = NSMakeRect(0, 0, size.width, size.height);
+    if ([control->view isKindOfClass:[NSButton class]] && ![(NSButton *)control->view isBordered]) {
+      [[NSColor clearColor] set];
+      NSRectFillUsingOperation(bounds, NSCompositeCopy);
+    } else {
+      [[NSColor controlBackgroundColor] set];
+      NSRectFill(bounds);
+    }
     [control->view drawRect:[control->view bounds]];
   } @finally {end_draw_density(&density);}
   [context unlockFocusView:control->view needsFlush:NO];
@@ -825,6 +942,57 @@ NXSBitmap nxs_host_draw(NXSViewHost *control, double scale)
   } else control->drawn_scale=0;
   [pool drain];
   return result;
+}
+NXSBitmap nxs_host_draw(NXSViewHost *host,double scale)
+{
+  if(host && host->placed_backing) {
+    NSSize size=[host->view frame].size;
+    host->placed_backing=NO;
+    [host->view setFrameOrigin:NSZeroPoint];
+    nxs_host_resize(host,size);
+    host->drawn_scale=0;
+  }
+  return draw_backing(host,scale);
+}
+
+static double remainder_above_zero(double value,int period)
+{
+  return value-floor(value/period)*period;
+}
+
+NXSBitmap nxs_host_draw_placed(NXSViewHost *host,double scale,NXSPoint position,NXSSize client,NXSPoint *offset)
+{
+  if(!host || !offset)return (NXSBitmap){0};
+  *offset=(NXSPoint){0,0};
+  if(!isfinite(scale) || scale<.125 || scale>8)return (NXSBitmap){0};
+  if(![host->view isKindOfClass:[NSTextField class]] || scale==round(scale) ||
+     !isfinite(position.x) || !isfinite(position.y) || !isfinite(client.width) || !isfinite(client.height) ||
+     client.width<=0 || client.height<=0)return nxs_host_draw(host,scale);
+  /* Whole logical periods are also whole device pixels. Removing those
+     periods from each side reproduces the native window's coordinate grid
+     in a small offscreen window, including AppKit's bottom-left origin. */
+  int ticks=(int)lround(scale*120), divisor=120, b=ticks;
+  if(fabs(scale-ticks/120.)>.000001)return nxs_host_draw(host,scale);
+  while(b) {int rem=divisor%b;divisor=b;b=rem;}
+  int period=120/divisor;
+  NSSize size=[host->view frame].size;
+  double left=remainder_above_zero(position.x,period)+period;
+  double top=remainder_above_zero(position.y,period)+period;
+  double right=remainder_above_zero(client.width-position.x-size.width,period)+period;
+  double bottom=remainder_above_zero(client.height-position.y-size.height,period)+period;
+  NSSize backing=NSMakeSize(left+size.width+right,top+size.height+bottom);
+  if(backing.width*backing.height*scale*scale>8*1024*1024)return (NXSBitmap){0};
+  NSRect frame=NSMakeRect(left,bottom,size.width,size.height);
+  if(!host->placed_backing || !NSEqualSizes([[host->window contentView] bounds].size,backing) ||
+     !NSEqualRects([host->view frame],frame)) {
+    [host->window setContentSize:backing];
+    [host->view setFrame:frame];
+    [host->view setNeedsDisplay:YES];
+    host->drawn_scale=0;
+    host->placed_backing=YES;
+  }
+  *offset=(NXSPoint){-left,-top};
+  return draw_backing(host,scale);
 }
 
 void nxs_host_track(NXSViewHost *control, double x, double y, unsigned modifiers)
@@ -901,6 +1069,10 @@ int nxs_host_focused(NXSViewHost *host)
   NSResponder *responder=[host->window firstResponder];
   return responder==focus_view(host)||([responder isKindOfClass:[NSView class]]&&[(NSView *)responder isDescendantOf:host->view])||([host->view isKindOfClass:[NSControl class]]&&
     [(NSControl *)host->view currentEditor]==responder);
+}
+void nxs_host_external_text_selection(NXSViewHost *host,BOOL external)
+{
+  host->external_text_selection=external;
 }
 int nxs_host_focus(NXSViewHost *host,int focus)
 {

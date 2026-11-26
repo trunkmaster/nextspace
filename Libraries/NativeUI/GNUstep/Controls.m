@@ -1,8 +1,10 @@
 /* Instantiate native controls; drawing and interaction remain in AppKit.
  * GPL-2.0-or-later. */
 #import "ViewHost.h"
+#import <GNUstepGUI/GSTheme.h>
 #include "Provider.h"
 #include <math.h>
+#include <stddef.h>
 #include <float.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,16 +26,83 @@ struct NXSControl {
   unsigned date_flags;
   BOOL text_selection_pending,text_editable,text_reveal_pending,destroying,tab_syncing;
   BOOL color_close_deferred,color_close_pending;
+  BOOL toggle_button;
 };
 static void date_panel_model_changed(NXSControl *);
+
+/* Mirror a toolkit-owned press into the same cell flags GNUstep sets while
+ * tracking its own mouse. The original NSStepperCell draws both states. */
+@interface NSStepperCell (NXSExternalPress)
+- (BOOL)nxsSetExternalPress:(NSInteger)direction;
+@end
+@implementation NSStepperCell (NXSExternalPress)
+- (BOOL)nxsSetExternalPress:(NSInteger)direction
+{
+  BOOL up=direction>0,down=direction<0;
+  if (highlightUp==up && highlightDown==down) return NO;
+  highlightUp=up;
+  highlightDown=down;
+  return YES;
+}
+@end
+NXSRect nxs_gnustep_control_stepper_part(NXSControl *control,int direction)
+{
+  if (!control || control->destroying || control->kind!=NXS_STEPPER ||
+      (direction!=1 && direction!=-1)) return (NXSRect){0};
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  NSView *view=control->view;
+  NSRect part=direction>0 ? [[GSTheme theme] stepperUpButtonRectWithFrame:[view bounds]] :
+                            [[GSTheme theme] stepperDownButtonRectWithFrame:[view bounds]];
+  NXSRect rect=nxs_host_rect_from_view(control->host,view,part);
+  [pool drain];
+  return rect;
+}
 double nxs_gnustep_control_backing_scale(NXSControl *control)
 {return control&&!control->destroying?[[control->view window] backingScaleFactor]:0;}
+NXSSize nxs_gnustep_control_slider_minimum(NXSControl *control,int vertical)
+{
+  if (!control || control->destroying || control->kind!=NXS_SLIDER) return (NXSSize){0};
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  /* NSSliderCell selects these theme images when it determines orientation. */
+  NSSize knob=[[NSImage imageNamed:vertical?@"common_SliderVert":@"common_SliderHoriz"] size];
+  NSRect inside=[[(NSSlider *)control->view cell] drawingRectForBounds:(NSRect){NSZeroPoint,knob}];
+  NXSSize size={0};
+  if (knob.width>0 && knob.height>0)
+    size=(NXSSize){knob.width+2*NSMinX(inside),knob.height+2*NSMinY(inside)};
+  [pool drain];
+  return size;
+}
 static int text_control(NXSControl *control)
 {return control&&(control->kind==NXS_TEXTFIELD||control->kind==NXS_PASSWORD||control->kind==NXS_TEXTAREA||control->kind==NXS_SEARCHFIELD);}
 static NSTextView *text_editor(NXSControl *control)
 {return control->kind==NXS_TEXTAREA?(NSTextView *)[(NSScrollView *)control->view documentView]:
   (NSTextView *)[(NSTextField *)control->view currentEditor];}
 unsigned nxs_gnustep_control_text_capabilities(void){return NXS_TEXT_MULTILINE|NXS_TEXT_SEARCH|NXS_TEXT_SEARCH_ACTION|NXS_TEXT_SEARCH_CLEAR_COMMAND|NXS_TEXT_PLACEHOLDER;}
+/* Use the same glyph hit test as GNUstep NSTextView's mouseDown:. */
+@interface NSTextView (NXSInsertionHit)
+- (NSUInteger)_characterIndexForPoint:(NSPoint)point respectFraction:(BOOL)fraction;
+@end
+int nxs_gnustep_control_text_index_at_point(NXSControl *control,double x,double y,uint64_t *index)
+{
+  if(!text_control(control)||control->destroying||!index||!isfinite(x)||!isfinite(y))return 0;
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  NSTextView *editor=text_editor(control);
+  BOOL supported=[editor respondsToSelector:@selector(_characterIndexForPoint:respectFraction:)];
+  if(supported) {
+    NSPoint point=nxs_host_point_to_view(control->host,editor,x,y);
+    if (control->kind!=NXS_TEXTAREA) {
+      /* A single-line field can be taller than its text. Hit the displayed
+       * line throughout the field, including the space below its glyphs. */
+      NSRect caret=[[editor layoutManager] insertionPointRectForCharacterIndex:0
+                                                               inTextContainer:[editor textContainer]];
+      if (NSHeight(caret)>0) point.y=[editor textContainerOrigin].y+NSMidY(caret);
+    }
+    NSUInteger position=[editor _characterIndexForPoint:point respectFraction:YES];
+    supported=position<=[[editor string] length];
+    if(supported)*index=position;
+  }
+  [pool drain];return supported;
+}
 NXSRect nxs_gnustep_control_search_part(NXSControl *control,int part) {
   if(!control||control->kind!=NXS_SEARCHFIELD||control->destroying)return (NXSRect){0};
   NSAutoreleasePool *pool=[NSAutoreleasePool new];
@@ -278,15 +347,95 @@ static void slider_model(NXSControl *control)
 #include "Specialized.inc"
 #include "DatePanel.inc"
 
+/* The theme's switch and radio images have transparent interiors. Give the
+ * glyph its native backing even when the button label sits on another surface. */
+@interface NXSIndicatorCell : NSButtonCell
+@end
+@implementation NXSIndicatorCell
+- (void)drawImage:(NSImage *)image withFrame:(NSRect)frame inView:(NSView *)view
+{
+  if (image) {
+    NSSize size = [image size];
+    NSRect backing = NSMakeRect(NSMidX(frame)-size.width/2, NSMidY(frame)-size.height/2,
+                                size.width, size.height);
+    [[NSColor controlColor] set];
+    NSRectFill(NSIntersectionRect(frame,[view centerScanRect:backing]));
+  }
+  [super drawImage:image withFrame:frame inView:view];
+}
+@end
+
+@interface NXSIndicatorButton : NSButton
+@end
+@implementation NXSIndicatorButton
++ (Class)cellClass { return [NXSIndicatorCell class]; }
+@end
+
+/* Native path cells are embedded individually so the toolkit keeps its
+ * directory model, drag source, keyboard focus and overflow layout. */
+@interface NXSPathComponentView : NSPathControl
+{
+  NSPathComponentCell *component;
+  BOOL last, focused, pressed;
+}
+- (void)configureTitle:(NSString *)title image:(NSImage *)image last:(BOOL)isLast
+              selected:(BOOL)selected focused:(BOOL)hasFocus pressed:(BOOL)isPressed;
+- (NSSize)componentSize;
+- (NSInteger)componentState;
+@end
+
+@implementation NXSPathComponentView
+- (void)dealloc { [component release]; [super dealloc]; }
+- (void)configureTitle:(NSString *)title image:(NSImage *)image last:(BOOL)isLast
+              selected:(BOOL)selected focused:(BOOL)hasFocus pressed:(BOOL)isPressed
+{
+  if (!component) component=[[NSPathComponentCell alloc] initTextCell:@""];
+  BOOL titleChanged=![[component stringValue] isEqual:title] || ![component URL];
+  if (!titleChanged && [component image]==image && [component state]==selected &&
+      isLast==last && hasFocus==focused && isPressed==pressed) return;
+  if (titleChanged) {
+    [component setStringValue:title];
+    [component setURL:[NSURL fileURLWithPath:[@"/" stringByAppendingPathComponent:title]]];
+  }
+  if ([component image]!=image) [component setImage:image];
+  [component setState:selected ? NSOnState : NSOffState];
+  last=isLast; focused=hasFocus; pressed=isPressed;
+  [self setNeedsDisplay:YES];
+}
+- (NSSize)componentSize
+{
+  /* Reserve the native theme's image and disclosure slots even when the
+   * component becomes the last visible item after a resize. */
+  return NSMakeSize(ceil([[component stringValue] sizeWithAttributes:nil].width)+42,22);
+}
+- (NSInteger)componentState { return [component state]; }
+- (void)drawRect:(NSRect)dirty
+{
+  NSRect frame=[self bounds];
+  if (pressed || [component state]==NSOnState) {
+    [(pressed ? [NSColor controlShadowColor] : [NSColor controlColor]) set];
+    NSRectFill(frame);
+    /* The enclosing toolbar can have the very same gray as the selected cell. */
+    [[NSColor controlDarkShadowColor] set];
+    NSFrameRectWithWidth(frame,1);
+  }
+  [[GSTheme theme] drawPathComponentCellWithFrame:frame inView:self
+                                         withCell:component isLastComponent:last];
+  if (focused) [[GSTheme theme] drawFocusFrame:frame view:self];
+}
+@end
+
 NXSControl *nxs_gnustep_control_create(int kind,NXSControlChanged changed,NXSPump pump,void *context)
 {
-  if(kind<NXS_BUTTON||kind>NXS_OUTLINE)return NULL;
+  if(kind<NXS_BUTTON||kind>NXS_PATH_COMPONENT)return NULL;
   NSAutoreleasePool *pool=[NSAutoreleasePool new];
   if(!nxs_host_initialize()){[pool drain];return NULL;}
   NXSControl *control=calloc(1,sizeof(*control));
   if(!control){[pool drain];return NULL;}
   NSView *view=nil;
-  if(kind==NXS_OUTLINE) {
+  if(kind==NXS_PATH_COMPONENT) {
+    view=[[NXSPathComponentView alloc] initWithFrame:NSMakeRect(0,0,100,22)];
+  } else if(kind==NXS_OUTLINE) {
     view=outline_create(control);
   } else if(kind==NXS_STEPPER) {
     view=[[NSStepper alloc] initWithFrame:NSMakeRect(0,0,24,24)];
@@ -329,7 +478,8 @@ NXSControl *nxs_gnustep_control_create(int kind,NXSControlChanged changed,NXSPum
     [progress setStyle:NSProgressIndicatorBarStyle];[progress setIndeterminate:NO];
     [progress setDisplayedWhenStopped:YES];view=progress;
   } else {
-    NSButton *button=[[NSButton alloc] initWithFrame:NSMakeRect(0,0,120,24)];
+    Class buttonClass=kind==NXS_BUTTON ? [NSButton class] : [NXSIndicatorButton class];
+    NSButton *button=[[buttonClass alloc] initWithFrame:NSMakeRect(0,0,120,24)];
     [button setButtonType:kind==NXS_CHECKBOX?NSSwitchButton:kind==NXS_RADIO?NSRadioButton:NSMomentaryPushInButton];
     if(kind!=NXS_BUTTON)[button setBordered:NO];
     view=button;
@@ -339,7 +489,7 @@ NXSControl *nxs_gnustep_control_create(int kind,NXSControlChanged changed,NXSPum
   control->kind=kind;control->enabled=1;control->text_editable=YES;control->changed=changed;control->context=context;
   if(kind==NXS_COLORWELL)nxs_host_pointer_events(control->host,1);
   control->text_selection=NSMakeRange(NSNotFound,0);
-  if(kind!=NXS_PROGRESS&&kind!=NXS_TOOLBAR&&kind!=NXS_RADIOGROUP&&kind!=NXS_LISTBOX&&kind!=NXS_OUTLINE) {
+  if(kind!=NXS_PROGRESS&&kind!=NXS_TOOLBAR&&kind!=NXS_RADIOGROUP&&kind!=NXS_LISTBOX&&kind!=NXS_OUTLINE&&kind!=NXS_PATH_COMPONENT) {
     NXSControlAction *target=[NXSControlAction new];target->control=control;control->target=target;
     if(kind==NXS_TABVIEW)[(NSTabView *)view setDelegate:(id)target];
     else if(kind!=NXS_TEXTAREA){[(NSControl *)view setTarget:target];[(NSControl *)view setAction:@selector(changed:)];}
@@ -388,17 +538,38 @@ int nxs_gnustep_control_destroy(NXSControl *control)
 int nxs_gnustep_control_sync(NXSControl *control,const NXSControlConfig *config)
 {
   if(control&&(control->specialized_callback||((control->kind==NXS_RADIOGROUP||control->kind==NXS_LISTBOX||control->kind>=NXS_STEPPER)&&nxs_host_tracking(control->host))))return 0;
-  if(!control||!config||config->size<sizeof(*config)||!isfinite(config->width)||!isfinite(config->height)||
+  if(!control||!config||config->size<offsetof(NXSControlConfig,press)||!isfinite(config->width)||!isfinite(config->height)||
      config->width<1||config->height<1||config->width>32768||config->height>32768||
      !isfinite(config->minimum)||!isfinite(config->maximum)||!isfinite(config->value)||config->minimum>config->maximum||
      config->state<-1||config->state>1)return 0;
   NSAutoreleasePool *pool=[NSAutoreleasePool new];
   NSString *title=nil;
-  if(control->kind==NXS_BUTTON||control->kind==NXS_CHECKBOX||control->kind==NXS_RADIO) {
+  BOOL configuresImage=(control->kind==NXS_BUTTON || control->kind==NXS_PATH_COMPONENT) &&
+    config->size>=offsetof(NXSControlConfig,image_name)+sizeof(config->image_name);
+  NSImage *image=nil;
+  if (configuresImage && config->image_name) {
+    NSString *name=[NSString stringWithUTF8String:config->image_name];
+    image=name?[NSImage imageNamed:name]:nil;
+    if (!image) { [pool drain]; return 0; }
+  }
+  if(control->kind==NXS_PATH_COMPONENT||control->kind==NXS_BUTTON||control->kind==NXS_CHECKBOX||control->kind==NXS_RADIO) {
     title=config->title?[NSString stringWithUTF8String:config->title]:@"";
     if(!title){[pool drain];return 0;}
   }
   NSScrollView *textScroll=control->kind==NXS_TEXTAREA?(NSScrollView *)control->view:nil;
+  unsigned flags=config->size>=offsetof(NXSControlConfig,flags)+sizeof(config->flags)?config->flags:0;
+  if(control->kind==NXS_TEXTFIELD || control->kind==NXS_SEARCHFIELD)
+    nxs_host_external_text_selection(control->host,(flags&NXS_CONTROL_EXTERNAL_SELECTION)!=0);
+  if ((flags&NXS_CONTROL_EXTERNAL_SELECTION) && text_control(control) && control->kind!=NXS_TEXTAREA) {
+    NSTextField *field=(NSTextField *)control->view;
+    NSTextAlignment alignment=(flags&NXS_CONTROL_TEXT_CENTER)?NSCenterTextAlignment:
+      (flags&NXS_CONTROL_TEXT_RIGHT)?NSRightTextAlignment:NSLeftTextAlignment;
+    NSWritingDirection direction=(flags&NXS_CONTROL_TEXT_RTL)?NSWritingDirectionRightToLeft:NSWritingDirectionLeftToRight;
+    if ([field alignment]!=alignment) [field setAlignment:alignment];
+    if ([field baseWritingDirection]!=direction) [field setBaseWritingDirection:direction];
+    BOOL framed=(flags&NXS_CONTROL_TEXT_FRAMELESS)==0;
+    if ([field isBezeled]!=framed) [field setBezeled:framed];
+  }
   BOOL resized=!NSEqualSizes([control->view frame].size,NSMakeSize(config->width,config->height));
   NSArray *positions=resized?nxs_host_document_positions(control->host):nil;
   BOOL autohide=resized&&[textScroll autohidesScrollers];
@@ -424,6 +595,10 @@ int nxs_gnustep_control_sync(NXSControl *control,const NXSControlConfig *config)
     if([view isIndeterminate]!=!!config->indeterminate)[view setIndeterminate:!!config->indeterminate];
     if(config->indeterminate&&control->enabled)[view startAnimation:nil];
     else [view stopAnimation:nil];
+  } else if(control->kind==NXS_PATH_COMPONENT) {
+    [(NXSPathComponentView *)control->view configureTitle:title image:image
+      last:(flags & NXS_CONTROL_PATH_LAST)!=0 selected:config->state==1
+      focused:(flags & NXS_CONTROL_PATH_FOCUS)!=0 pressed:config->size>=sizeof(*config) && config->press==NXS_PRESS_HELD];
   } else if(control->kind==NXS_OUTLINE) {
     if(resized)[outline_view(control) sizeToFit];
     [control->view setNeedsDisplay:YES];
@@ -441,6 +616,10 @@ int nxs_gnustep_control_sync(NXSControl *control,const NXSControlConfig *config)
       [(NSControl *)control->view setEnabled:control->enabled];
     if(control->kind==NXS_STEPPER) {
       NSStepper *view=(NSStepper *)control->view;
+      if (config->size>=offsetof(NXSControlConfig,press)+sizeof(config->press) &&
+          config->press!=NXS_PRESS_NATIVE &&
+          [[view cell] nxsSetExternalPress:config->press==NXS_PRESS_HELD?config->state:0])
+        [view setNeedsDisplay:YES];
       if([view minValue]!=config->minimum)[view setMinValue:config->minimum];
       if([view maxValue]!=config->maximum)[view setMaxValue:config->maximum];
       if([view doubleValue]!=config->value)[view setDoubleValue:config->value];
@@ -462,9 +641,39 @@ int nxs_gnustep_control_sync(NXSControl *control,const NXSControlConfig *config)
     } else if(!text_control(control)&&control->kind!=NXS_COLORWELL&&control->kind!=NXS_DATEPICKER) {
       NSButton *view=(NSButton *)control->view;
       if(![[view title] isEqual:title])[view setTitle:title];
+      if (control->kind==NXS_BUTTON) {
+        BOOL toggle=(flags&NXS_CONTROL_TOGGLE_BUTTON)!=0;
+        if (control->toggle_button!=toggle) {
+          control->toggle_button=toggle;
+          [view setButtonType:toggle?NSPushOnPushOffButton:NSMomentaryPushInButton];
+        }
+        BOOL bordered=(flags&NXS_CONTROL_BORDERLESS_BUTTON)==0;
+        if ([view isBordered]!=bordered) [view setBordered:bordered];
+        NSWindow *window=[view window];
+        if ((flags&NXS_CONTROL_DEFAULT_BUTTON) && [window defaultButtonCell]!=[view cell])
+          [window setDefaultButtonCell:[view cell]];
+        else if (!(flags&NXS_CONTROL_DEFAULT_BUTTON) && [window defaultButtonCell]==[view cell]) {
+          [window setDefaultButtonCell:nil];
+          [view setKeyEquivalent:@""];
+        }
+      }
+      if (configuresImage && [view image]!=image) {
+        [view setImage:image];
+        [view setImagePosition:image ? NSImageOnly : NSNoImage];
+      }
       BOOL mixed=control->kind==NXS_CHECKBOX&&config->state==-1;
       if([view allowsMixedState]!=mixed)[view setAllowsMixedState:mixed];
       if([view state]!=config->state)[view setState:config->state];
+    }
+  }
+  if (config->size >= offsetof(NXSControlConfig,press)+sizeof(config->press) &&
+      (config->press==NXS_PRESS_RELEASED || config->press==NXS_PRESS_HELD) &&
+      ([control->view isKindOfClass:[NSButton class]] || control->kind==NXS_COLORWELL)) {
+    NSCell *cell=[(NSControl *)control->view cell];
+    BOOL highlighted=control->enabled && config->press==NXS_PRESS_HELD;
+    if ([cell isHighlighted]!=highlighted) {
+      [cell setHighlighted:highlighted];
+      [control->view setNeedsDisplay:YES];
     }
   }
   nxs_host_restore_document_positions(control->host,positions);
@@ -476,7 +685,9 @@ NXSControlState nxs_gnustep_control_state(NXSControl *control)
   NXSControlState state={.size=sizeof(state)};
   if(!control)return state;
   state.enabled=control->enabled;state.tracking=nxs_host_tracking(control->host)||control->specialized_callback;
-  if(control->kind==NXS_OUTLINE) {
+  if(control->kind==NXS_PATH_COMPONENT) {
+    state.state=[(NXSPathComponentView *)control->view componentState];
+  } else if(control->kind==NXS_OUTLINE) {
     NXSOutlineAction *target=control->target;state.value=target->actionIndex;state.state=target->actionState;
   } else if(control->kind==NXS_LISTBOX) {
     state.value=[list_matrix(control) selectedRow];state.state=[[list_matrix(control) selectedCells] count]>0;
@@ -499,9 +710,94 @@ NXSControlState nxs_gnustep_control_state(NXSControl *control)
   }
   return state;
 }
+static uint32_t field_rgb(NSColor *color)
+{
+  NSColor *rgb=[color colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+  return ((uint32_t)lround([rgb redComponent]*255)<<16) |
+         ((uint32_t)lround([rgb greenComponent]*255)<<8) | (uint32_t)lround([rgb blueComponent]*255);
+}
+
+static int row_appearance(NXSListAppearance *appearance, BOOL outline)
+{
+  if (!appearance || appearance->size<sizeof(*appearance) || ![NSThread isMainThread]) return 0;
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  BOOL ready=nxs_host_initialize();
+  if (ready) {
+    NSRect frame=NSMakeRect(0,0,180,96);
+    if (outline) {
+      NSOutlineView *view=[[NSOutlineView alloc] initWithFrame:frame];
+      // GSTheme uses white when its table-row selection color is unspecified.
+      NSColor *selected=[[GSTheme theme] colorNamed:@"highlightedTableRowBackgroundColor"
+                                              state:GSThemeNormalState];
+      appearance->background=field_rgb([view backgroundColor]);
+      appearance->selection=field_rgb(selected ?: [NSColor whiteColor]);
+      [view release];
+    } else {
+      NSBrowser *browser=[[NSBrowser alloc] initWithFrame:frame];
+      appearance->background=field_rgb([browser backgroundColor]);
+      appearance->selection=field_rgb([[browser cellPrototype] highlightColorInView:browser]);
+      [browser release];
+    }
+    appearance->text=field_rgb([NSColor controlTextColor]);
+    appearance->disabled_text=field_rgb([NSColor disabledControlTextColor]);
+  }
+  [pool drain];
+  return ready;
+}
+
+int nxs_gnustep_control_list_appearance(NXSListAppearance *appearance)
+{
+  return row_appearance(appearance,NO);
+}
+
+int nxs_gnustep_control_outline_appearance(NXSListAppearance *appearance)
+{
+  return row_appearance(appearance,YES);
+}
+
+int nxs_gnustep_control_label_colors(uint32_t *normal,uint32_t *disabled)
+{
+  if (!normal || !disabled || ![NSThread isMainThread]) return 0;
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  BOOL ready=nxs_host_initialize();
+  if (ready) {
+    *normal=field_rgb([NSColor controlTextColor]);
+    *disabled=field_rgb([NSColor disabledControlTextColor]);
+  }
+  [pool drain];
+  return ready;
+}
+
+int nxs_gnustep_control_field_appearance(NXSControl *control,NXSFieldAppearance *appearance)
+{
+  if (!control || !appearance || appearance->size<sizeof(*appearance)) return 0;
+  NSTextField *field=[control->view isKindOfClass:[NSTextField class]]?(NSTextField *)control->view:nil;
+  if (!field && control->kind!=NXS_TEXTAREA) return 0;
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  NSTextView *editor=field?(NSTextView *)[[field window] fieldEditor:YES forObject:field]:text_editor(control);
+  NSFont *font=field?[field font]:[editor font];
+  NSDictionary *selection=[editor selectedTextAttributes];
+  appearance->height=field?[[field cell] cellSize].height:[font defaultLineHeightForFont];
+  appearance->font_size=[font pointSize];
+  appearance->text=field_rgb(field?[field textColor]:[editor textColor]);
+  appearance->disabled_text=field_rgb([NSColor disabledControlTextColor]);
+  appearance->selected_text=field_rgb([selection objectForKey:NSForegroundColorAttributeName] ?: [NSColor selectedTextColor]);
+  appearance->selection=field_rgb([selection objectForKey:NSBackgroundColorAttributeName] ?: [NSColor selectedTextBackgroundColor]);
+  BOOL valid=[[font familyName] getCString:appearance->font_family maxLength:sizeof(appearance->font_family)
+                                  encoding:NSUTF8StringEncoding] && appearance->font_size>0 && appearance->height>0;
+  [pool drain];
+  return valid;
+}
+
 NXSSize nxs_gnustep_control_size(NXSControl *control)
 {
   if(!control)return (NXSSize){0};
+  if(control->kind==NXS_PATH_COMPONENT) {
+    @autoreleasepool {
+      NSSize size=[(NXSPathComponentView *)control->view componentSize];
+      return (NXSSize){size.width,size.height};
+    }
+  }
   NSSize size=control->kind==NXS_RADIOGROUP?((NXSRadioAction *)control->target)->preferred:
     control->kind==NXS_TOOLBAR?NSMakeSize([control->view frame].size.width,[control->view _heightFromLayout]):control->kind==NXS_TABVIEW?[(NSTabView *)control->view minimumSize]:
     (control->kind==NXS_PROGRESS||control->kind==NXS_TEXTAREA||control->kind==NXS_LISTBOX||control->kind==NXS_OUTLINE||control->kind==NXS_COLORWELL)?[control->view frame].size:[[(NSControl *)control->view cell] cellSize];
@@ -509,6 +805,35 @@ NXSSize nxs_gnustep_control_size(NXSControl *control)
 }
 NXSBitmap nxs_gnustep_control_draw(NXSControl *control,double scale)
 {return control?nxs_host_draw(control->host,scale):(NXSBitmap){0};}
+NXSBitmap nxs_gnustep_control_draw_placed(NXSControl *control,double scale,NXSPoint position,NXSSize client,NXSPoint *offset)
+{
+  @autoreleasepool {
+    return control?nxs_host_draw_placed(control->host,scale,position,client,offset):(NXSBitmap){0};
+  }
+}
+
+NXSBitmap nxs_gnustep_popover_frame(NXSSize size,double scale)
+{
+  static NXSViewHost *host;
+  NXSBitmap result={0};
+  if (![NSThread isMainThread] || !isfinite(size.width) || !isfinite(size.height) ||
+      !isfinite(scale) || scale<.125 || scale>8 || size.width<1 || size.height<1 ||
+      size.width*size.height*scale*scale>8*1024*1024) return result;
+  NSAutoreleasePool *pool=[NSAutoreleasePool new];
+  NSSize dimensions=NSMakeSize(size.width,size.height);
+  if (!host && nxs_host_initialize()) {
+    /* Use the same content frame GNUstep installs in its NSPopover panel. */
+    NSView *frame=[[NSClassFromString(@"GSPopoverView") alloc] initWithFrame:(NSRect){NSZeroPoint,dimensions}];
+    host=nxs_host_create(frame,NULL,NULL);
+    [frame release];
+  }
+  if (host) {
+    nxs_host_resize(host,dimensions);
+    result=nxs_host_draw(host,scale);
+  }
+  [pool drain];
+  return result;
+}
 void nxs_gnustep_control_track(NXSControl *control,double x,double y,unsigned modifiers)
 {if(control&&(control->enabled||control->kind==NXS_LISTBOX)&&control->kind!=NXS_PROGRESS)nxs_host_track(control->host,x,y,modifiers);}
 int nxs_gnustep_control_track_clicks(NXSControl *control,double x,double y,unsigned modifiers,unsigned clicks)

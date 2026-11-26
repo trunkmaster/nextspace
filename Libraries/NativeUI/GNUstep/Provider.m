@@ -94,7 +94,31 @@ __attribute__((visibility("default"))) const NXSNativeUIAPI *nxs_native_ui_provi
     .edit_bindings_destroy=nxs_host_edit_bindings_destroy,
     .edit_bindings_reset=nxs_host_edit_bindings_reset,
     .edit_bindings_resolve=nxs_host_edit_bindings_resolve,
-    .physical_modifier=nxs_host_physical_modifier
+    .physical_modifier=nxs_host_physical_modifier,
+    .color_dialog_open=nxs_gnustep_color_dialog_open,
+    .color_dialog_result=nxs_gnustep_color_dialog_result,
+    .color_dialog_destroy=nxs_gnustep_color_dialog_destroy,
+    .color_dialog_activate=nxs_gnustep_color_dialog_activate,
+    .menu_popup_choice=nxs_gnustep_menu_popup_choice,
+    .control_text_index_at_point=nxs_gnustep_control_text_index_at_point,
+    .control_stepper_part=nxs_gnustep_control_stepper_part,
+    .control_field_appearance=nxs_gnustep_control_field_appearance,
+    .popover_frame=nxs_gnustep_popover_frame,
+    .control_label_colors=nxs_gnustep_control_label_colors,
+    .control_slider_minimum=nxs_gnustep_control_slider_minimum,
+    .control_list_appearance=nxs_gnustep_control_list_appearance,
+    .control_outline_appearance=nxs_gnustep_control_outline_appearance,
+    .control_draw_placed=nxs_gnustep_control_draw_placed,
+    .font_dialog_open=nxs_gnustep_font_dialog_open,
+    .font_dialog_result=nxs_gnustep_font_dialog_result,
+    .font_dialog_destroy=nxs_gnustep_font_dialog_destroy,
+    .font_dialog_activate=nxs_gnustep_font_dialog_activate,
+    .alert_open=nxs_gnustep_alert_open,
+    .alert_destroy=nxs_gnustep_alert_destroy,
+    .alert_take_response=nxs_gnustep_alert_take_response,
+    .alert_activate=nxs_gnustep_alert_activate,
+    .alert_enable_button=nxs_gnustep_alert_enable_button,
+    .color_dialog_sync=nxs_gnustep_color_dialog_sync
   };
   return version==NXS_NATIVE_UI_ABI?&api:0;
 }
