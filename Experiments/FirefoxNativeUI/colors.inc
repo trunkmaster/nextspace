@@ -60,6 +60,7 @@ static int prepare_color_image(void *frame)
 }
 static int color_display(void *frame,void *builder,const void *lists)
 {
+  if(browser_form_paint)return 0;
   if(color_display_owner&&frame!=color_display_owner)return 1;
   if(!prepare_color_image(frame))return 0;
   void *previous=color_display_owner;color_display_owner=frame;

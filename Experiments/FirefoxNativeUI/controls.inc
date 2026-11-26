@@ -46,7 +46,7 @@ struct Widget {
 struct PointI {int x,y;};
 struct RelativeTo {void *frame;int viewport;};
 static int widgets_enabled,buttons_enabled,sliders_enabled,texts_enabled,widget_notifier=-1;
-static int paint_forms_only;
+static int browser_form_paint,browser_form_input;
 static int browser_editor_keys;
 static int gecko_browser_editor_key(void *,void *);
 static int edit_keys_requested;
@@ -167,6 +167,7 @@ static int node_kind(const void *node) {
   if(node&&multiline_enabled&&*(const uintptr_t *)node==base+NXS_GECKO_TEXTAREA_VTABLE_OFFSET+16)return NXS_TEXTAREA;
   if(!node||*(const uintptr_t *)node!=base+0xa00fc30+16)return 0;
   unsigned type=*((const unsigned char *)node+144);
+  if(browser_form_paint)return colors_enabled&&type==131?NXS_COLORWELL:0;
   return type==130?NXS_CHECKBOX:type==141?NXS_RADIO:
     (native_web_process()||native_component_node(node))&&buttons_enabled&&(type==129||type==136||type==143)?NXS_BUTTON:
     sliders_enabled&&type==148?NXS_SLIDER:
@@ -354,6 +355,7 @@ static int draw_text_image(void *target,void *frame,const struct RectF *area) {
   return 1;
 }
 static int draw_widget(void *self,void *target,void *frame,unsigned appearance,const void *rect,int overflow) {
+  if(browser_form_paint)return original_draw_target(self,target,frame,appearance,rect,overflow);
   int kind=frame_kind(frame);
   if(kind==NXS_DATEPICKER) {
     const void *context=*(void *const *)((const char *)frame+40);
@@ -462,13 +464,13 @@ static uint32_t post_event(void *self,void *context,void *event,void *frame,int 
   int trusted=*(const uint8_t *)((const char *)event+48)&1;
   /* Menu clicks belong to the native surface. A press or wheel delivered
    * to Gecko belongs to the browser underneath, including its scrollers. */
-  if(paint_forms_only&&trusted&&(message==15||message==220))native_popup_dismiss();
+  if(browser_form_input&&trusted&&(message==15||message==220))native_popup_dismiss();
   if(document_scroller_pointer_post(frame,event,status))
     return original_post_event(self,context,event,frame,status,override);
   uint64_t tab_target=tabs_pointer_target(frame,event);
   if(trusted&&message==15)native_activation_clear(&native_search_activation);
   if(trusted){native_popup_pointer_post(event);native_list_pointer_post(event);}
-  if(paint_forms_only)return original_post_event(self,context,event,frame,status,override);
+  if(browser_form_input)return original_post_event(self,context,event,frame,status,override);
   if(native_wheel_post(event,frame,status))return original_post_event(self,context,event,frame,status,override);
   uint32_t number_result;
   if(date_pointer_post(self,context,event,frame,status,override,&number_result))return number_result;
@@ -631,7 +633,7 @@ static void text_post_keyboard(void *node,void *visitor) {
     }
 }
 static uint32_t widget_post(void *node,void *visitor,uint32_t (*original)(void *,void *)) {
-  if(paint_forms_only)return original(node,visitor);
+  if(browser_form_input)return original(node,visitor);
   if(date_node(node))return date_widget_post(node,visitor,original);
   if(text_kind(node_kind(node))) {
     if(number_default_pointer(node,visitor))return 0;
@@ -751,19 +753,17 @@ static void prepare_widget_metrics(void) {
     preferred_width[kind]=ceil(width);preferred_height[kind]=ceil(height);
   }
   widgets_enabled=1;
-  const char *paint_only=getenv("NEXTSPACE_FIREFOX_PAINT_ONLY");
-  paint_forms_only=paint_only&&!strcmp(paint_only,"1");
   const char *colors=getenv("NEXTSPACE_FIREFOX_COLORS");
   colors_enabled=colors&&!strcmp(colors,"1")&&((unsigned)response->parts[1].x&NXS_SPECIAL_COLOR)&&((unsigned)response->parts[1].y&1)&&response->parts[0].y==1;
   const char *radio_groups=getenv("NEXTSPACE_FIREFOX_RADIO_GROUPS");
   widget_pointer_capabilities=response->parts[5].x==1?NXS_POINTER_CLICK_COUNT:0;
-  radio_groups_enabled=!paint_forms_only&&radio_groups&&!strcmp(radio_groups,"1")&&((unsigned)response->parts[4].y&3)==3&&(widget_pointer_capabilities&NXS_POINTER_CLICK_COUNT);
-  labels_enabled=!paint_forms_only&&((unsigned)response->parts[4].y&4);
-  if(!paint_forms_only)prepare_range_bindings(response);
+  radio_groups_enabled=!browser_form_input&&radio_groups&&!strcmp(radio_groups,"1")&&((unsigned)response->parts[4].y&3)==3&&(widget_pointer_capabilities&NXS_POINTER_CLICK_COUNT);
+  labels_enabled=!browser_form_input&&((unsigned)response->parts[4].y&4);
+  if(!browser_form_input)prepare_range_bindings(response);
   const char *popups=getenv("NEXTSPACE_FIREFOX_POPUPS");popups_requested=popups&&!strcmp(popups,"1")&&response->parts[6].width&&response->parts[6].height;
-  const char *lists=getenv("NEXTSPACE_FIREFOX_LISTS");lists_requested=!paint_forms_only&&popups_requested&&lists&&!strcmp(lists,"1")&&((unsigned)response->parts[3].x&1)&&((unsigned)response->parts[3].y&NXS_SCROLL_GEOMETRY)&&((unsigned)response->parts[2].y&NXS_LIST_ITEM_GEOMETRY)&&((unsigned)response->parts[2].x&1);
-  const char *buttons=getenv("NEXTSPACE_FIREFOX_BUTTONS");buttons_enabled=buttons&&!strcmp(buttons,"1");
-  const char *text=getenv("NEXTSPACE_FIREFOX_TEXT");texts_enabled=!paint_forms_only&&text&&!strcmp(text,"1")&&((unsigned)response->parts[6].y&3)==3;
+  const char *lists=getenv("NEXTSPACE_FIREFOX_LISTS");lists_requested=!browser_form_input&&popups_requested&&lists&&!strcmp(lists,"1")&&((unsigned)response->parts[3].x&1)&&((unsigned)response->parts[3].y&NXS_SCROLL_GEOMETRY)&&((unsigned)response->parts[2].y&NXS_LIST_ITEM_GEOMETRY)&&((unsigned)response->parts[2].x&1);
+  const char *buttons=getenv("NEXTSPACE_FIREFOX_BUTTONS");buttons_enabled=!browser_form_paint&&buttons&&!strcmp(buttons,"1");
+  const char *text=getenv("NEXTSPACE_FIREFOX_TEXT");texts_enabled=!browser_form_input&&text&&!strcmp(text,"1")&&((unsigned)response->parts[6].y&3)==3;
   const char *edit_keys=getenv("NEXTSPACE_FIREFOX_EDIT_KEYS");
   edit_keys_requested=!texts_enabled&&edit_keys&&!strcmp(edit_keys,"1")&&
     (response->width&NXS_BOOTSTRAP_EDIT_BINDINGS);

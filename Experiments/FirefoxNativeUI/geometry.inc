@@ -144,9 +144,75 @@ static struct GeckoWindowBounds geometry_compute(const void *window) {
   }
   return result;
 }
-static struct Detour geometry_detours[]={
- {NXS_GECKO_GEOMETRY_COMPUTE,gecko_geometry_compute_bytes,geometry_compute,(void **)&original_geometry_compute}
+struct GeckoPopupPlacement {
+  int32_t rect[4],anchor_gravity,popup_gravity,hints,offset[2];
+  uint8_t valid;
 };
+_Static_assert(sizeof(struct GeckoPopupPlacement)==40,"Pinned Gecko popup placement ABI");
+static struct GeckoPopupPlacement (*original_popup_placement)(void *);
+static int gravity_edge(int gravity)
+{
+  /* Public GdkGravity values for the north and south edges. */
+  if(gravity>=1&&gravity<=3)return -1;
+  if(gravity>=7&&gravity<=9)return 1;
+  return 0;
+}
+static struct GeckoPopupPlacement geometry_popup_placement(void *window)
+{
+  struct GeckoPopupPlacement placement=original_popup_placement(window);
+  enum { slide_y=1<<3, resize_y=1<<5 }; /* GdkAnchorHints */
+  int edge=gravity_edge(placement.anchor_gravity);
+  /* A panel attached above or below a control can flip or resize when space
+   * is scarce. Sliding through the anchor can hide the dismissal button. */
+  if(placement.valid&&placement.rect[3]>1&&edge&&
+     edge==-gravity_edge(placement.popup_gravity)&&(placement.hints&resize_y))
+    placement.hints&=~slide_y;
+  return placement;
+}
+static struct Detour geometry_detours[]={
+ {NXS_GECKO_GEOMETRY_COMPUTE,gecko_geometry_compute_bytes,geometry_compute,(void **)&original_geometry_compute},
+ {NXS_GECKO_POPUP_PLACEMENT,gecko_popup_placement_bytes,geometry_popup_placement,(void **)&original_popup_placement}
+};
+static const size_t geometry_detour_count=sizeof(geometry_detours)/sizeof(*geometry_detours);
+static uint64_t geometry_rollup_point(const void *window,double x,double y)
+{
+  double scale=((double (*)(const void *))(base+NXS_GECKO_GTK_FRACTIONAL_SCALE))(window);
+  void *gdk=((void *(*)(const void *))(base+NXS_GECKO_GEOMETRY_TOPLEVEL))(window);
+  NXSGtk3SurfaceGeometry geometry;
+  if(gdk&&gtk_surface_geometry(gdk,&geometry,NULL)&&geometry.mapped) {
+    x+=geometry.x;
+    y+=geometry.y;
+  }
+  /* Keep Gecko's original device-pixel rounding and LayoutDeviceIntPoint ABI. */
+  return (uint32_t)(int32_t)floorf((float)(x*scale)) |
+    ((uint64_t)(uint32_t)(int32_t)floorf((float)(y*scale))<<32);
+}
+static void activate_rollup_geometry(void)
+{
+  /* Convert only the coordinate passed to the popup manager. GTK's own
+   * popup hit tests still use its Wayland-relative coordinates. */
+  uint32_t code[]={
+    0xaa1303e0, /* mov x0, x19 (nsWindow) */
+    0x1e604120, /* fmov d0, d9 (x) */
+    0x1e604101, /* fmov d1, d8 (y) */
+    0x580000b0, /* ldr x16, callback */
+    0xd63f0200, /* blr x16 */
+    0x910003e8, /* mov x8, sp */
+    0xf9000be8, /* str x8, [sp, #16] (mPoint) */
+    0x14000004, /* b store */
+    0,0,        /* callback literal */
+    0xd503201f,
+    0xf90003e0, /* store: str x0, [sp] */
+  };
+  _Static_assert(sizeof(code)==sizeof(gecko_rollup_point_words),"Pinned popup point conversion");
+  uintptr_t callback=(uintptr_t)geometry_rollup_point;
+  memcpy(&code[8],&callback,sizeof(callback));
+  unsigned char *begin=(void *)(base+NXS_GECKO_ROLLUP_POINT);
+  writable(begin,sizeof(code),PROT_READ|PROT_WRITE|PROT_EXEC);
+  memcpy(begin,code,sizeof(code));
+  __builtin___clear_cache((char *)begin,(char *)begin+sizeof(code));
+  writable(begin,sizeof(code),PROT_READ|PROT_EXEC);
+}
 static void activate_popup_geometry(void)
 {
   /* Remove only the original zero-origin shortcuts. All parent discovery and
@@ -159,6 +225,7 @@ static void activate_popup_geometry(void)
   ((uint32_t *)(base+NXS_GECKO_POPUP_PARENT_POSITION))[2]=0xd503201f;
   __builtin___clear_cache((char *)begin,(char *)begin+size);
   writable(begin,size,PROT_READ|PROT_EXEC);
+  activate_rollup_geometry();
 }
 static int prepare_geometry(void) {
   const char *path=getenv("NEXTSPACE_GTK3_GEOMETRY_LIBRARY");if(!path||!*path)return 1;
@@ -182,5 +249,6 @@ static int prepare_geometry(void) {
     if(accepted&&ordered)note("original GTK activation input ordering enabled");
     if(accepted&&observe==requested_observe)note("original GTK activation tokens requested at presentation");
   }
-  return gtk_surface_geometry&&guard_geometry_calls()&&guard_popup_geometry_calls()&&prepare_detours(geometry_detours,1);
+  return gtk_surface_geometry&&guard_geometry_calls()&&guard_popup_geometry_calls()&&
+    prepare_detours(geometry_detours,geometry_detour_count);
 }

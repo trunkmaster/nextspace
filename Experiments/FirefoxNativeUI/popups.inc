@@ -1,5 +1,5 @@
-/* Gecko select models and command binding. Existing NSPopUpButton/NSMenu own
- * all control drawing, menu geometry, hit testing and keyboard behavior. */
+/* Gecko select models and command binding. NSPopUpButton and NSMenu own
+ * the open menu, plus the closed control in the native drawing mode. */
 #include "pinned-popups.h"
 struct GeckoPopupModel {
   struct NXSControlPopupRequest *packet;
@@ -191,7 +191,7 @@ static struct NXSResponse *popup_sync(struct GeckoPopup *p) {
     struct NXSControlInputRequest focus={.magic=NXS_CHROMIUM_CONTROL_MAGIC,.operation=7,.process=identity(),.kind=NXS_POPUP,.control=p->id,.focused=focused};
     if(!exchange_bytes(&focus,sizeof(focus)))return NULL;r=popup_request(p,1,0);
   }
-  if(!popup_cache(p,r))return NULL;
+  if(!browser_form_paint&&!popup_cache(p,r))return NULL;
   return r;
 }
 static struct GeckoPopup *popup_bind(void *frame) {
@@ -205,6 +205,7 @@ static struct GeckoPopup *popup_bind(void *frame) {
   return p;
 }
 static int popup_preferred(void *frame,struct LogicalSizeI *size) {
+  if(browser_form_paint)return 0;
   struct GeckoPopup *p=popup_bind(frame);if(!p||(*((const unsigned char *)frame+108)&1))return 0;
   /* The one-unit probe hosts only the native model before first reflow.
    * NSPopUpButtonCell::cellSize supplies all title/arrow/border metrics. */
@@ -230,7 +231,7 @@ static int popup_has_button(void *frame) {
   return p&&p->preferred_width>0&&channel>=0&&native_popup_frame(frame)?0:original_popup_has_button(frame);
 }
 static void popup_reflow(struct GeckoPopup *p) {
-  if(!p||!native_popup_frame(p->frame))return;
+  if(browser_form_paint||!p||!native_popup_frame(p->frame))return;
   void *context=*(void **)((char *)p->frame+40),*shell=*(void **)((char *)context+32);
   if(shell)((void (*)(void *,void *,unsigned,uint64_t,unsigned))(base+NXS_GECKO_HTML_BUTTON_REFLOW_OFFSET))(shell,p->frame,2,0x400,2);
 }
@@ -273,7 +274,7 @@ static int prepare_popup_image(void *frame) {
   if(!native_frame_viewport(frame,&viewport))return 0;
   p->width=viewport.width;p->height=viewport.height;
   struct NXSResponse *r=popup_sync(p);p->owned=r!=NULL;
-  if(r&&(p->preferred_width!=r->parts[1].width||p->preferred_height!=r->parts[1].height)) {
+  if(!browser_form_paint&&r&&(p->preferred_width!=r->parts[1].width||p->preferred_height!=r->parts[1].height)) {
     p->preferred_width=r->parts[1].width;p->preferred_height=r->parts[1].height;
     popup_reflow(p);
   }
@@ -281,7 +282,7 @@ static int prepare_popup_image(void *frame) {
 }
 static int native_popup_owned(const void *frame) {struct GeckoPopup *p=popup_find(frame);return p&&p->owned;}
 static int native_popup_display(void *frame,void *builder,const void *lists) {
-  if(!native_popup_frame(frame)||!prepare_popup_image(frame))return 0;
+  if(browser_form_paint||!native_popup_frame(frame)||!prepare_popup_image(frame))return 0;
   void *previous=frontend_background_frame;frontend_background_frame=frame;
   ((void (*)(void *,void *,const void *))(base+NXS_GECKO_TEXT_DISPLAY_BACKGROUND_OFFSET))(frame,builder,lists);
   frontend_background_frame=previous;return 1;
@@ -368,7 +369,7 @@ static uint32_t popup_chrome_event(void *document,void *target,const void *name,
       /* A native empty model has no menu to open. Keep the original engine
        * lifecycle closed instead of creating a second, empty actor window. */
       if(show&&p->model.packet&&!p->model.packet->count){popup_engine_open(target,0);if(result)*result=1;return 0;}
-      if(show&&paint_forms_only&&popup_mouse_event) {
+      if(show&&browser_form_input&&popup_mouse_event) {
         /* Finish Gecko's opening click before the native menu can receive it. */
         popup_pending_press=id;
         if(result)*result=1;
@@ -387,7 +388,8 @@ static uint32_t popup_chrome_event(void *document,void *target,const void *name,
 }
 static uint32_t popup_post(void *node,void *visitor) {
   if(lists_requested&&native_list_post(node,visitor))return 0;
-  struct GeckoPopup *p=popup_find(*(void **)((char *)node+96));
+  void *frame=*(void **)((char *)node+96);
+  struct GeckoPopup *p=popup_find(frame);
   void *event=*(void **)((char *)visitor+8);int *status=(int *)((char *)visitor+24);unsigned message=*(const uint16_t *)((char *)event+18);
   if(p&&p->owned&&*status!=1&&(*(const uint8_t *)((char *)event+48)&1)&&!(*((const uint8_t *)event+49)&2)&&
       (message==2||message==4)&&prepare_popup_image(p->frame)) {
@@ -409,7 +411,7 @@ static uint32_t popup_post(void *node,void *visitor) {
   const void *previous=popup_mouse_event;
   int primary=(message==14||message==15)&&(*(const uint8_t *)((char *)event+48)&1)&&
       *(const int16_t *)((const char *)event+152)==0;
-  if(primary&&message==15&&p&&p->owned) {
+  if(primary&&message==15&&((p&&p->owned)||(browser_form_paint&&native_popup_frame(frame)))) {
     popup_pending_press=0;
     popup_mouse_event=event;
   }

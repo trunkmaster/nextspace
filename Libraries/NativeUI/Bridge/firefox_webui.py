@@ -17,9 +17,13 @@ BASE_PATH = 'chrome/toolkit/content/global/lit-utils.mjs'
 BASE_SHA256 = '63641b89498add8324af22ab7d7357fd5ec95e8f3a8072d0ec11a0a94df269f8'
 PANEL_PATH = 'chrome/toolkit/content/global/elements/panel-list.mjs'
 PANEL_SHA256 = '65c5077cf499ee1ffb5b30696bac895f37243d26ba849c4236f2c181d000f100'
+PANEL_VIEWS_PATH = 'moz-src/browser/components/customizableui/PanelMultiView.sys.mjs'
+PANEL_VIEWS_SHA256 = '806b2f9b38749f4ac7aaa82854364b89698b00de8f5ef716d0dd9bc777d5323d'
 ADAPTER_PATH = 'chrome/toolkit/content/global/nextspace-native-controls.mjs'
 CLASSIC_PATH = 'chrome/toolkit/content/global/nextspace-native-controls.js'
 BROWSER_PACK_SHA256 = '00586f758b510c8105f5711804ed5fb244b4f65f8c69fc366e84d8081bd4adac'
+PANEL_VIEW_STYLE = 'chrome/browser/skin/classic/browser/customizableui/panelUI-shared.css'
+PANEL_VIEW_STYLE_SHA256 = '33cfe5716310b40e84e2f610713c0e14d1aeb9d7691c54f632976ac1443b2d35'
 DEVTOOLS_ROOT = 'chrome/devtools/modules/devtools/client/'
 RENDERER_PATH = DEVTOOLS_ROOT + 'shared/vendor/react-dom.mjs'
 RENDERER_SHA256 = 'da5bc67e755d89230f2b52d2ae40c275f30a71b875dc813056e5a2d36a62ef45'
@@ -30,6 +34,51 @@ EDITOR_SHA256 = 'cdb60a1fd55f400ec65dd58a5316eeffde48de141856dedfba2f968c1061386
 DEVTOOLS_ADAPTER_PATH = DEVTOOLS_ROOT + 'shared/nextspace-native-controls.js'
 
 
+def fit_panel_viewport(value):
+    if hashlib.sha256(value).hexdigest() != PANEL_VIEWS_SHA256:
+        raise ValueError('Shared Firefox panel views differ from audited source')
+    text = value.decode()
+    changes = {
+        '    this.#panel.addEventListener("popupshown", this);':
+            '    this.#panel.addEventListener("popuppositioned", this);',
+        '    this.#panel.removeEventListener("popupshown", this);':
+            '    this.#panel.removeEventListener("popuppositioned", this);',
+        '      case "popupshown": {':
+            '        this.#fitNativeViewport();',
+        '      case "popuphidden": {':
+            '        this._viewContainer.style.removeProperty("max-height");',
+    }
+    for anchor, line in changes.items():
+        assert text.count(anchor) == 1
+        text = text.replace(anchor, anchor + '\n' + line, 1)
+    shown = '      case "popupshown": {'
+    text = text.replace(shown, '''      case "popuppositioned":
+        this.#fitNativeViewport();
+        break;
+''' + shown, 1)
+    handler = '  handleEvent(aEvent) {'
+    assert text.count(handler) == 1
+    text = text.replace(handler, '''  #fitNativeViewport() {
+    const panel = this.#panel;
+    if (!panel.isWaylandPopup || panel.state !== "open") {
+      return;
+    }
+    const viewport = panel.getOuterScreenRect().height;
+    const view = this._viewContainer;
+    const bounds = view.getBoundingClientRect();
+    const chromeTop = Math.max(0, bounds.top - panel.getBoundingClientRect().top);
+    const style = panel.ownerGlobal.getComputedStyle(panel);
+    const chromeBottom = parseFloat(style.paddingBottom) + parseFloat(style.borderBottomWidth);
+    const available = Math.floor(viewport - chromeTop - chromeBottom);
+    if (available > 0 && bounds.height > available + 1) {
+      view.style.maxHeight = available + "px";
+    }
+  }
+
+''' + handler, 1)
+    return text.encode()
+
+
 def patch_pack(data, adapter, *, replace_controls=True):
     if hashlib.sha256(data).hexdigest() != PACK_SHA256:
         raise ValueError('Unsupported Firefox shared-component archive')
@@ -37,7 +86,9 @@ def patch_pack(data, adapter, *, replace_controls=True):
     with zipfile.ZipFile(io.BytesIO(data)) as original, zipfile.ZipFile(output, 'w') as patched:
         for item in original.infolist():
             value = original.read(item.filename)
-            if replace_controls and item.filename == BASE_PATH:
+            if item.filename == PANEL_VIEWS_PATH:
+                value = fit_panel_viewport(value)
+            elif replace_controls and item.filename == BASE_PATH:
                 if hashlib.sha256(value).hexdigest() != BASE_SHA256:
                     raise ValueError('Shared Firefox base differs from audited source')
                 text = value.decode()
@@ -70,7 +121,18 @@ def patch_browser_pack(data, adapter, *, replace_controls=True):
     with zipfile.ZipFile(io.BytesIO(data)) as original, zipfile.ZipFile(output, 'w') as patched:
         for item in original.infolist():
             value = original.read(item.filename)
-            if replace_controls and item.filename == RENDERER_PATH:
+            if item.filename == PANEL_VIEW_STYLE:
+                if hashlib.sha256(value).hexdigest() != PANEL_VIEW_STYLE_SHA256:
+                    raise ValueError('Shared Firefox panel style differs from audited source')
+                # Gecko already constrains the popup. Let its original view
+                # scroll when that viewport is shorter than the active view.
+                value += b'''
+.panel-viewcontainer:not(.offscreen) {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+'''
+            elif replace_controls and item.filename == RENDERER_PATH:
                 if hashlib.sha256(value).hexdigest() != RENDERER_SHA256:
                     raise ValueError('Shared Firefox renderer differs from audited source')
                 text = value.decode()
@@ -153,8 +215,9 @@ def prepare_native_webui(executable, profile, lifetime, environment, *, replace_
         original_pack_sha256=PACK_SHA256, private_pack_sha256=hashlib.sha256(pack).hexdigest(),
         original_browser_pack_sha256=BROWSER_PACK_SHA256,
         private_browser_pack_sha256=hashlib.sha256(browser_pack).hexdigest(),
-        shared_base_resources=[BASE_PATH, PANEL_PATH, RENDERER_PATH, TOOLTIP_PATH] if replace_controls
-                              else [PANEL_PATH, TOOLTIP_PATH, EDITOR_PATH],
+        shared_base_resources=[BASE_PATH, PANEL_PATH, PANEL_VIEWS_PATH, PANEL_VIEW_STYLE,
+                               RENDERER_PATH, TOOLTIP_PATH] if replace_controls else
+                              [PANEL_PATH, PANEL_VIEWS_PATH, PANEL_VIEW_STYLE, TOOLTIP_PATH, EDITOR_PATH],
         adapter_sha256=hashlib.sha256(adapter.encode()).hexdigest(),
         adapter_prefix=prefix if replace_controls else None,
         devtools_adapter_sha256=hashlib.sha256(devtools_adapter.encode()).hexdigest()), indent=2) + '\n'

@@ -68,10 +68,26 @@ static const uint32_t gecko_popup_anchor_parent_words[]={
 static const uint32_t gecko_popup_parent_position_words[]={
   0xaa0003f4,0x97ff899e,0x360002c0,0xaa1403e0,0x97376726,0xaa0003f5
 };
+/* nsWindow::CheckForRollup inlines GdkEventCoordsToDevicePixels when setting
+ * RollupOptions::mPoint, after the GDK-relative popup hit tests. */
+#define NXS_GECKO_ROLLUP_POINT 0x6aabe90ul
+#define NXS_GECKO_GTK_FRACTIONAL_SCALE 0x6a9fae4ul
+static const uint32_t gecko_rollup_point_words[]={
+  0xaa1303e0,0x97ffcf14,0x1e690801,0x1e680800,0x910003e8,0xf9000be8,
+  0x1e624021,0x1e624000,0x1e300029,0x1e30000a,0xaa0a8129,0xf90003e9
+};
+#define NXS_GECKO_POPUP_PLACEMENT 0x6abb70cul
+static const unsigned char gecko_popup_placement_bytes[20]={
+  0x3f,0x23,0x03,0xd5,0xff,0x03,0x06,0xd1,0xfd,0x7b,0x12,0xa9,0xfc,0x6f,0x13,0xa9,0xfa,0x67,0x14,0xa9
+};
+static const uint32_t gecko_popup_placement_fields[]={0x29025e76,0xb9001a68,0x1e620140};
 static int guard_popup_geometry_calls(void)
 {
   return !memcmp((void *)(base+NXS_GECKO_POPUP_ANCHOR_PARENT),
     gecko_popup_anchor_parent_words,sizeof(gecko_popup_anchor_parent_words))&&
     !memcmp((void *)(base+NXS_GECKO_POPUP_PARENT_POSITION),
-    gecko_popup_parent_position_words,sizeof(gecko_popup_parent_position_words));
+    gecko_popup_parent_position_words,sizeof(gecko_popup_parent_position_words))&&
+    !memcmp((void *)(base+NXS_GECKO_ROLLUP_POINT),
+    gecko_rollup_point_words,sizeof(gecko_rollup_point_words))&&
+    !memcmp((void *)(base+0x6abbe9c),gecko_popup_placement_fields,sizeof(gecko_popup_placement_fields));
 }

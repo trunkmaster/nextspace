@@ -28,6 +28,7 @@ static int frontend_item_owned(void *frame) {
 static int frontend_webrender(void *item,void *builder,void *resources,void *stacking,void *manager,void *display_builder) {
   void *frame=frontend_item_frame(item);
   if(document_scroller_owned(frame,*((const unsigned char *)item+156)))return 0;
+  if(browser_form_paint)return original_frontend_webrender(item,builder,resources,stacking,manager,display_builder);
   if(frame_kind(frame)==NXS_BUTTON)prepare_button_image(frame);
   if(frame_kind(frame)==NXS_COLORWELL)prepare_color_image(frame);
   if(frame_kind(frame)==NXS_DATEPICKER)prepare_date_image(frame);
@@ -46,6 +47,7 @@ static void frontend_paint(void *item,void *builder,void *context) {
       (char *)item+120,frame_units(frame),target);
     if(document_scroller_draw(target,frame,*((const unsigned char *)item+156),&area))return;
   }
+  if(browser_form_paint){original_frontend_paint(item,builder,context);return;}
   if(frame_kind(frame)==NXS_BUTTON)prepare_button_image(frame);
   if(frame_kind(frame)==NXS_COLORWELL)prepare_color_image(frame);
   if(frame_kind(frame)==NXS_DATEPICKER)prepare_date_image(frame);

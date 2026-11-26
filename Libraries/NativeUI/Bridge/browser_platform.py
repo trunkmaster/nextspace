@@ -8,7 +8,7 @@ from firefox_webui import prepare_native_webui
 
 FEATURES = {
     'chromium': ('POPUPS', 'MENUS', 'MENU_KEYS', 'EDIT_KEYS'),
-    'firefox': ('INPUT', 'PAINT_ONLY', 'BUTTONS', 'POPUPS', 'COLORS',
+    'firefox': ('INPUT', 'BROWSER_FORMS', 'POPUPS', 'COLORS',
                 'SCROLLERS', 'MENU_LIFECYCLE', 'MENU_KEYS', 'EDIT_KEYS'),
 }
 

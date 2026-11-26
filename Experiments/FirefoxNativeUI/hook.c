@@ -249,6 +249,10 @@ static int find_xul(struct dl_phdr_info *info,size_t size,void *unused) {
   return 1;
 }
 static void prepare_native_features(void) {
+  const char *browser_forms=getenv("NEXTSPACE_FIREFOX_BROWSER_FORMS");
+  const char *paint_only=getenv("NEXTSPACE_FIREFOX_PAINT_ONLY");
+  browser_form_paint=browser_forms&&!strcmp(browser_forms,"1");
+  browser_form_input=browser_form_paint||(paint_only&&!strcmp(paint_only,"1"));
   const char *input=getenv("NEXTSPACE_FIREFOX_INPUT");
   if(input&&!strcmp(input,"1"))prepare_widget_metrics();
   const char *tabs=getenv("NEXTSPACE_FIREFOX_TABS"),*tab_trace=getenv("NEXTSPACE_FIREFOX_TABS_TRACE");
@@ -269,12 +273,12 @@ static void install(void) {
   if(!guard_native_image_calls()||table[27]!=base+0x3fc3108||*(uintptr_t *)(base+0x9e21210+32)!=base+0x316fee8||
      memcmp((void *)(base+0x6a7782c),(unsigned char[]){0x00,0x0f,0x40,0xf9},4)||
      memcmp((void *)(base+0x589f280),(unsigned char[]){0x5f,0x24,0x03,0xd5,0x00,0x10,0x7e,0x1e},8)||
-     !prepare_detours(detours,sizeof(detours)/sizeof(*detours))) {note("Gecko layout/instruction guard failed; unchanged");return;}
+     (!browser_form_paint&&!prepare_detours(detours,sizeof(detours)/sizeof(*detours)))) {note("Gecko layout/instruction guard failed; unchanged");return;}
   if(multiline_enabled&&!guard_multiline_calls()){note("Gecko multiline guard failed; unchanged");return;}
   if((multiline_viewport_enabled||lists_requested)&&(!guard_viewport_calls()||!prepare_detours(viewport_detours,sizeof(viewport_detours)/sizeof(*viewport_detours)))){note("Gecko viewport guard failed; unchanged");return;}
   if(wheel_enabled&&(!guard_wheel_calls()||!prepare_detours(wheel_detours,sizeof(wheel_detours)/sizeof(*wheel_detours)))){note("Gecko wheel guard failed; unchanged");return;}
   if(widgets_enabled&&!prepare_detours(widget_detours,sizeof(widget_detours)/sizeof(*widget_detours))){note("Gecko interactive guard failed; unchanged");return;}
-  if(widgets_enabled&&!paint_forms_only&&(!guard_checkbox_calls()||!prepare_detours(checkbox_activation_detours,sizeof(checkbox_activation_detours)/sizeof(*checkbox_activation_detours)))){note("Gecko checkbox activation guard failed; unchanged");return;}
+  if(widgets_enabled&&!browser_form_input&&(!guard_checkbox_calls()||!prepare_detours(checkbox_activation_detours,sizeof(checkbox_activation_detours)/sizeof(*checkbox_activation_detours)))){note("Gecko checkbox activation guard failed; unchanged");return;}
   if(radio_groups_enabled&&(!guard_radio_calls()||!prepare_detours(radio_pointer_detours,sizeof(radio_pointer_detours)/sizeof(*radio_pointer_detours)))){note("Gecko radio group guard failed; unchanged");return;}
   if(labels_enabled&&!prepare_detours(form_label_detours,sizeof(form_label_detours)/sizeof(*form_label_detours))){note("Gecko label guard failed; unchanged");return;}
   if((buttons_enabled||popups_requested)&&(!guard_html_button_calls()||!prepare_detours(button_detours,sizeof(button_detours)/sizeof(*button_detours)))){note("Gecko button guard failed; unchanged");return;}
@@ -304,12 +308,15 @@ static void install(void) {
     edit_keys_requested=0;
     note("Gecko edit command guard failed; original bindings retained");
   }
-  browser_editor_keys=edit_keys_requested&&paint_forms_only&&prepare_gecko_browser_editor();
-  if(gtk_surface_geometry){activate_detours(geometry_detours,1);activate_popup_geometry();note("experimental shared GTK surface geometry binding installed");note("original Gecko popup parent coordinate conversion enabled");}
-  activate_detours(detours,sizeof(detours)/sizeof(*detours));
+  browser_editor_keys=edit_keys_requested&&browser_form_input&&prepare_gecko_browser_editor();
+  if(gtk_surface_geometry){activate_detours(geometry_detours,geometry_detour_count);activate_popup_geometry();note("experimental shared GTK surface geometry binding installed");note("original Gecko popup parent coordinate conversion enabled");}
+  if(!browser_form_paint)activate_detours(detours,sizeof(detours)/sizeof(*detours));
   activate_detours(background_detours,sizeof(background_detours)/sizeof(*background_detours));
-  if(widgets_enabled){activate_detours(widget_detours,sizeof(widget_detours)/sizeof(*widget_detours));note("native Gecko checkbox/radio bindings installed");}
-  if(widgets_enabled&&!paint_forms_only)activate_detours(checkbox_activation_detours,sizeof(checkbox_activation_detours)/sizeof(*checkbox_activation_detours));
+  if(widgets_enabled){
+    activate_detours(widget_detours,sizeof(widget_detours)/sizeof(*widget_detours));
+    if(!browser_form_paint)note("native Gecko checkbox/radio bindings installed");
+  }
+  if(widgets_enabled&&!browser_form_input)activate_detours(checkbox_activation_detours,sizeof(checkbox_activation_detours)/sizeof(*checkbox_activation_detours));
   if(radio_groups_enabled||document_scrollbars_enabled)activate_detours(radio_pointer_detours,sizeof(radio_pointer_detours)/sizeof(*radio_pointer_detours));
   if(labels_enabled)activate_detours(form_label_detours,sizeof(form_label_detours)/sizeof(*form_label_detours));
   if(buttons_enabled||popups_requested){activate_detours(button_detours,sizeof(button_detours)/sizeof(*button_detours));note(buttons_enabled?"native Gecko input buttons installed":"native Gecko block display binding installed");}
@@ -338,7 +345,7 @@ static void install(void) {
   if(widgets_enabled){activate_detours(focus_order_detours,2);note("native Gecko focus/input ordering installed");}
   installed=1;
   if(document_scrollbars_enabled)activate_detours(document_scroller_detours,sizeof(document_scroller_detours)/sizeof(*document_scroller_detours));
-  note("exact-build Gecko native progress adapter installed");
+  note(browser_form_paint?"Gecko original form rendering retained":"exact-build Gecko native progress adapter installed");
 }
 void *dlopen(const char *path,int flags) {
   static void *(*next)(const char *,int);

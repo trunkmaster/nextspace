@@ -20,6 +20,10 @@ activation_attempts = []
 report = args.root/('ordinary-shortcut-ux-'+ '-'.join(args.browser)+'.json'
                    if args.browser else 'ordinary-shortcut-ux.json')
 base_url = 'file:///workspace/.build/native-ui/desktop-demo/native-controls.html'
+applications = {
+    'chromium': ('chromium-browser', ('Chromium Web Browser', 'Chromium', 'chromium-browser')),
+    'firefox': ('firefox-esr', ('Firefox ESR', 'firefox-esr')),
+}
 
 
 def save(complete=False, **extra):
@@ -47,8 +51,8 @@ def chord(code, modifier=command_modifier):
     desktop.chord(code, modifier)
 
 
-hosts = {w['pid'] for w in desktop.command('windows') if w['level']==20
-         and w['title'] in ('Chromium','firefox-esr')}
+browser_titles = {title for _, titles in applications.values() for title in titles}
+hosts = {w['pid'] for w in desktop.command('windows') if w['level']==20 and w['title'] in browser_titles}
 assert len(hosts)==1, ('shared browser menu host',hosts)
 host = next(iter(hosts))
 process = Path('/proc')/str(host)
@@ -61,7 +65,7 @@ for entry in (process/'environ').read_bytes().split(b'\0'):
         key, value = entry.split(b'=', 1)
         if key.decode() in allowed:
             environment[key.decode()] = os.fsdecode(value)
-assert environment['XDG_RUNTIME_DIR'] == str(args.root/'runtime')
+assert environment['XDG_RUNTIME_DIR'] == str(desktop.runtime_directory())
 
 
 def clipboard(mode):
@@ -79,14 +83,12 @@ def clipboard(mode):
 
 
 try:
-    applications = {'chromium': ('chromium-browser', 'Chromium'),
-                    'firefox': ('firefox-esr', 'firefox-esr')}
     for family in args.browser or ('chromium', 'firefox'):
-        app, title = applications[family]
+        app, titles = applications[family]
         main = next(w for w in desktop.command('windows') if w['app_id']==app
                     and w['level']==0 and 'NEXTSPACE controls' in w['title'])
         icon = next(w for w in desktop.command('windows') if w['visible']
-                    and w['app_id']=='org.nextspace.Workspace' and w['title']==app)
+                    and w['app_id']=='org.nextspace.Workspace' and w['title'] in titles)
         def activate_browser():
             if any(w['id']==main['id'] and w['focused'] for w in desktop.command('windows')):
                 return
@@ -128,10 +130,8 @@ try:
             return [r for r in records if r.get('event')=='native-form-focus' and r.get('kind')==7
                     and r.get('accepted') and r.get('process') in owners]
         def select_address():
-            # D-Bus Event acknowledgement can precede Gecko's queued focus.
-            # Observe the source's accepted native-field focus notification.
             # Observe the original application's completed action before
-            # sending another key; a transport acceptance can precede it.
+            # sending another key. Transport acknowledgement can precede it.
             def completed():
                 if app=='chromium-browser':
                     return (args.root/'chromium-hook.log').read_text().count(' app-menu-execute id=')
@@ -142,19 +142,9 @@ try:
                     count+=record.get('event')=='application-command'
                 return count
             before=completed()
-            focus_before=len(address_focus_events())
             chord(38)
             until(completed,lambda count:count>before,'original address command completion')
-            if family=='firefox':
-                if address_tag is None:
-                    events = until(lambda:address_focus_events()[focus_before:],
-                                   lambda es:any(e['focused'] for e in es),
-                                   'original address focus applied')
-                    return next(e for e in reversed(events) if e['focused'])
-                return until(lambda:[e for e in address_focus_events()
-                             if (e['process'],e['control'])==address_tag],
-                             lambda es:bool(es and es[-1]['focused']),
-                             'original address focus restored')[-1]
+            return next((e for e in reversed(address_focus_events()) if e['focused']), None)
         activate_browser()
         main = next(w for w in desktop.command('windows') if w['id']==main['id'])
         desktop.key(1)
@@ -181,13 +171,15 @@ try:
             desktop.key(2+cycle)
             focus_before=len(address_focus_events())
             desktop.key(28)
-            if family=='firefox':
+            if address_tag:
                 # Finish the setup navigation before selecting again. Its
                 # original delayed content-focus restoration can otherwise
                 # undo the next address selection and invalidate the copy.
                 until(lambda:address_focus_events()[focus_before:],
                       lambda es:any((e['process'],e['control'])==address_tag and not e['focused'] for e in es),
                       name+' setup navigation returned focus to content')
+            else:
+                time.sleep(.3)
             fragment+='#'+str(cycle+1)
             expected=base_url+fragment
             select_address()
@@ -201,7 +193,7 @@ try:
                           lambda s: s['serial'] != before_offer and s['owned'] and not s['pending'],
                           name+' original clipboard offer completed')
             menus = [w for w in desktop.command('windows') if w['visible'] and w['level']==20]
-            check(name+'-one-owning-native-menu', len(menus)==1 and menus[0]['title']==title)
+            check(name+'-one-owning-native-menu', len(menus)==1 and menus[0]['title'] in titles)
             # GPBS storage alone cannot import an external Wayland offer.
             # Activate the existing native Workspace window, whose original
             # backend imports the current clipboard, then query that storage.

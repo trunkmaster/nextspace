@@ -39,18 +39,20 @@ def outside(main):
     desktop.click(x,y)
 
 try:
-    for family,icon_title,menu_title,item_y in (
-            ('chromium','chromium-browser','Chromium',32 if a.browser_platform else 391),
-            ('firefox','firefox-esr','firefox-esr',112 if a.browser_platform else 32)):
-        if not any(w['title']==menu_title for w in menus()):
+    for family,icon_titles,menu_titles,item_y in (
+            ('chromium',('chromium-browser','Chromium Web Browser'),('Chromium',),
+             32 if a.browser_platform else 391),
+            ('firefox',('firefox-esr','Firefox ESR'),('firefox-esr','Firefox ESR'),
+             112 if a.browser_platform else 32)):
+        if not any(w['title'] in menu_titles for w in menus()):
             icon=next(w for w in desktop.command('windows')
-                if w['visible'] and w['app_id']=='org.nextspace.Workspace' and w['title']==icon_title)
+                if w['visible'] and w['app_id']=='org.nextspace.Workspace' and w['title'] in icon_titles)
             # Native menus can cover part of an app icon at high density.
             points=[(icon['x']+x,icon['y']+icon['height']/2) for x in (icon['width']-4,4,icon['width']/2)]
             x,y=next((x,y) for x,y in points if not any(
                 w['x']<=x<w['x']+w['width'] and w['y']<=y<w['y']+w['height'] for w in menus()))
             desktop.double_click(x,y)
-        menu=until(menus,lambda m:len(m)==1 and m[0]['title']==menu_title,family+' current menu')[0]
+        menu=until(menus,lambda m:len(m)==1 and m[0]['title'] in menu_titles,family+' current menu')[0]
         app_id='chromium-browser' if family=='chromium' else 'firefox-esr'
         main=next(w for w in desktop.command('windows') if w['visible'] and w['app_id']==app_id
             and w['level']==0 and 'NEXTSPACE controls' in w['title'])
@@ -80,6 +82,14 @@ try:
             until(lambda:desktop.command('popups'),bool,name+' first reopen')
             desktop.capture(name+'-menu-reopened')
             check(name+'-closed-submenu-reopens-on-one-click',True)
+            desktop.key(1)
+            until(lambda:desktop.command('popups'),lambda v:not v,name+' Escape cancellation')
+            roots=menus()
+            current=next(w for w in desktop.command('windows') if w['id']==main['id'])
+            check(name+'-escape-closes-only-the-attached-submenu',
+                  current['focused'] and len(roots)==1 and roots[0]['id']==menu['id'])
+            desktop.click(x,y)
+            until(lambda:desktop.command('popups'),bool,name+' reopen after Escape')
             desktop.click(x,y)
             until(lambda:desktop.command('popups'),lambda v:not v,name+' final native root close')
     save(True)

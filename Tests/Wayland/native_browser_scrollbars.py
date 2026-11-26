@@ -155,7 +155,16 @@ for app in ('chromium-browser','firefox-esr'):
         chord(12)  # Command+- uses Firefox's Zoom Out key.
         wait_result(lambda:model(app)['density'], lambda density:density == before_zoom)
         checks.append(dict(browser=app, named_zoom_shortcuts=True))
-    checks.append(dict(browser=app, original_editor_select_all=True, original_address_clipboard=True))
+    menu_host = wait_result(lambda:next((item for item in command('windows')
+        if item['visible'] and item['level']==20),None),bool)
+    assert command('pointer %d %d' % (x0+win['surface_width']//2,y0+140))['ok']
+    for pressed in (1,0):
+        assert command(f'button 273 {pressed}')['ok']
+    wait_result(menu,lambda item:item and item['pid']==menu_host['pid'] and item['parent_id']==win['id'])
+    desktop.key(1)
+    wait_result(menu,lambda value:value is None)
+    checks.append(dict(browser=app, original_editor_select_all=True, original_address_clipboard=True,
+                       native_context_menu=True))
 
     def fixture_state():
         title = window(app)['title']
