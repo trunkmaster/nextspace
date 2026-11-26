@@ -71,7 +71,7 @@ for app,hook in [('chromium-browser','chromium-density-06.so'),('firefox-esr','f
             'original GTK activation input ordering enabled',
             'original GTK activation tokens requested at presentation']
   if args.browser_platform:
-   features.append('native Gecko edit bindings enabled')
+   features.extend(['native Gecko edit bindings enabled','Gecko original form rendering retained'])
    assert 'native Gecko text bindings installed' not in parent_log
   else:
    features.extend(['native Gecko text bindings installed','native Gecko frontend text binding installed'])

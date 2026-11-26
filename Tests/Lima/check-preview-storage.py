@@ -126,6 +126,8 @@ with tempfile.TemporaryDirectory(prefix='preview-storage-check-', dir=test_paren
     incomplete = closed(base, 'original-incomplete')
     unknown_format = closed(base, 'unknown-format')
     referenced = closed(base, 'original-referenced')
+    socket_removed = closed(base, 'private-socket-removed')
+    socket_remaining = closed(base, 'private-socket-remains')
     original_receipt = dict(session_exit=0, browser_exits=[0, -15, 0, -15], live=[])
     for folder in (original, referenced):
         (folder / 'cleanup.json').write_text(json.dumps(original_receipt))
@@ -133,6 +135,10 @@ with tempfile.TemporaryDirectory(prefix='preview-storage-check-', dir=test_paren
         detached_processes=dict(terminated=[], forced=[], remaining=[]))))
     (incomplete / 'cleanup.json').write_text(json.dumps(dict(original_receipt, browser_exits=[0, None])))
     (unknown_format / 'cleanup.json').write_text(json.dumps(dict(original_receipt, unrecognized=True)))
+    for folder, removed in ((socket_removed, True), (socket_remaining, False)):
+        (folder / 'cleanup.json').write_text(json.dumps(dict(original_receipt,
+            detached_processes=dict(terminated=[], forced=[], remaining=[]),
+            errors=[], socket_directory_removed=removed)))
     with patch.object(storage, 'process_references', return_value=(set(), lambda p: p == referenced, False)):
         receipt = storage.cleanup_closed_previews(base, current)
     check('original-shipped-preview-receipt-reclaims-closed-profiles',
@@ -142,6 +148,10 @@ with tempfile.TemporaryDirectory(prefix='preview-storage-check-', dir=test_paren
     check('legacy-incomplete-and-unknown-receipts-preserved',
           (incomplete / 'runtime/firefox-profile').exists() and (unknown_format / 'runtime/firefox-profile').exists())
     check('legacy-referenced-profile-preserved', (referenced / 'runtime/firefox-profile').exists())
+    check('closed-private-socket-preview-is-reclaimable',
+          not (socket_removed / 'runtime/firefox-profile').exists())
+    check('preview-with-socket-cleanup-pending-is-preserved',
+          (socket_remaining / 'runtime/firefox-profile').exists())
     check('missing-teardown-fields-are-not-treated-as-clean', not storage.closed_receipt(dict(session_exit=0, live=[])))
     check('legacy-live-owner-is-not-treated-as-closed', not storage.closed_receipt(dict(original_receipt, live=[42])))
 

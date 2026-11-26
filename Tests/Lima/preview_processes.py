@@ -1,15 +1,21 @@
 """Reap only processes from a private preview after its desktop has stopped."""
 import os
 from pathlib import Path
+import re
 import signal
 import time
 
 
 def reap_preview_processes(runtime, grace=3):
     runtime=Path(runtime)
-    if (not runtime.is_absolute() or runtime.name!='runtime' or
-            not runtime.parent.name.startswith('macbook-preview-') or
-            runtime.is_symlink() or runtime.stat().st_uid!=os.getuid()):
+    uid = os.getuid()
+    legacy = runtime.name == 'runtime' and runtime.parent.name.startswith('macbook-preview-')
+    socket_directory = (
+        runtime.parent in {Path('/run/user') / str(uid), Path('/tmp')}
+        and re.fullmatch(r'nextspace-preview-[a-z0-9_]+', runtime.name)
+    )
+    if (not runtime.is_absolute() or not (legacy or socket_directory) or
+            runtime.is_symlink() or not runtime.is_dir() or runtime.stat().st_uid != uid):
         raise ValueError('Cleanup requires an owned private preview runtime')
     marker=os.fsencode('XDG_RUNTIME_DIR='+str(runtime))
     def owned():

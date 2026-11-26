@@ -36,12 +36,13 @@ def executable(path,source):
 with tempfile.TemporaryDirectory(prefix='nextspace-review-regression-') as temporary:
     root=Path(temporary);package=root/'package/nextspace-browser-controls-update'
     package.mkdir(parents=True)
-    for name in ['Update.command','repair-preview-launcher.sh']:
-        shutil.copy2(update/name,package/name)
+    shutil.copy2(update/'Update.command',package/'Update.command')
+    shutil.copy2(repo/'Tests/Lima/repair-preview-launcher.sh',package/'repair-preview-launcher.sh')
     (package/'project').mkdir()
     (package/'project/review-payload.txt').write_text('qualified fixture payload\n')
     capacity=package/'project/Tests/Lima/preview-capacity.sh';capacity.parent.mkdir(parents=True)
-    shutil.copy2(repo/'Tests/Lima/preview-capacity.sh',capacity)
+    for name in ('preview-capacity.sh','preview-launch.sh'):
+        shutil.copy2(repo/'Tests/Lima'/name,capacity.parent/name)
     records=[]
     for path in sorted(package.rglob('*')):
         if path.is_file():records.append(hashlib.sha256(path.read_bytes()).hexdigest()+'  '+str(path.relative_to(package))+'\n')
@@ -79,8 +80,9 @@ if args[0]=='list':
 elif args[0]=='edit':
  if current=='Running':sys.exit('FATA[0000] cannot edit a running instance')
  assert current=='Stopped',args
- if args[1:]==['nextspace-gui','--disk','28']:
-  Path(os.environ['NXS_REVIEW_CONFIGURED_DISK']).write_text(str(28*1024**3))
+ if args[1:3]==['nextspace-gui','--disk']:
+  assert args[3] in ('28','32'),args
+  Path(os.environ['NXS_REVIEW_CONFIGURED_DISK']).write_text(str(int(args[3])*1024**3))
  else:
   assert args[1:3]==['nextspace-gui','--set'],args
   assert '"mountPoint": "/workspace"' in args[3] and '"/home/felixding.guest"' in args[3]
@@ -95,6 +97,9 @@ elif args[0]=='shell':
   script=sys.stdin.read();assert 'preview_identity' in script or 'End the preview' in script
  else:
   assert args[4:]==['sudo','-n','/usr/bin/setpriv','--reuid=501','--regid=44','--init-groups','--reset-env','--','python3','/workspace/.build/native-ui/macbook-preview.py'],args
+  if os.environ.get('NXS_REVIEW_RECOVER_SPACE') and int(Path(os.environ['NXS_REVIEW_ACTUAL_DISK']).read_text())<32*1024**3:
+   sys.exit(75)
+  sys.exit(int(os.environ.get('NXS_REVIEW_GUEST_EXIT','0')))
 else:raise AssertionError(args)
 '''
     def fixture(name,state,source=legacy):
@@ -157,6 +162,27 @@ else:raise AssertionError(args)
         repeated=[json.loads(line) for line in log.read_text().splitlines()[calls_before:]]
         check('previously-patched-launcher-remains-idempotent',result.returncode==0 and l.read_bytes()==prior and
               all(c['arguments'][0] not in ('edit','stop','start') for c in repeated))
+    for label,guest_exit,recover,expected,targets in (
+        ('low-space',0,True,0,['32']),
+        ('persistent-low-space',75,False,75,['32']),
+        ('unrelated-error',3,False,3,[]),
+        ('already-at-limit',75,False,1,[]),
+    ):
+        d,s,l,r,status,log,env,saved=fixture(label,'Running')
+        size=str((32 if label=='already-at-limit' else 28)*1024**3)
+        for field in ('NXS_REVIEW_ACTUAL_DISK','NXS_REVIEW_CONFIGURED_DISK'):
+            Path(env[field]).write_text(size)
+        env['NXS_REVIEW_GUEST_EXIT']=str(guest_exit)
+        if recover:
+            env['NXS_REVIEW_RECOVER_SPACE']='1'
+        result=subprocess.run(['/bin/bash',str(r)],env=env,capture_output=True,text=True,timeout=30)
+        calls=[json.loads(line) for line in log.read_text().splitlines()]
+        growth=[c for c in calls if c['arguments'][:3]==['edit','nextspace-gui','--disk']]
+        launches=[c for c in calls if c['arguments'][-1]=='/workspace/.build/native-ui/macbook-preview.py']
+        check(label+'-recovery-is-bounded',result.returncode==expected and
+              [c['arguments'][-1] for c in growth]==targets and all(c['state']=='Stopped' for c in growth)
+              and len(launches)==1+len(targets) and
+              all((d/rel).read_bytes()==value for rel,value in saved.items()))
     unknown=root/'unknown.command';unknown.write_text('#!/bin/sh\necho custom launcher\n');before=unknown.read_bytes()
     result=subprocess.run(['/bin/sh',str(repo/'Tests/Lima/repair-preview-launcher.sh'),str(unknown)],capture_output=True,text=True)
     check('unrecognized-launcher-is-preserved',result.returncode!=0 and unknown.read_bytes()==before)

@@ -6,10 +6,69 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
+import subprocess
 import tempfile
 import uuid
 
 _CACHE = re.compile(r'(browser-density-update-[0-9a-f]{16})(?:-recovery-[0-9a-f]{12})?\Z')
+
+
+def user_runtime_directory():
+    uid = os.getuid()
+    parent = Path('/run/user') / str(uid)
+    if not parent.is_symlink() and parent.is_dir() and parent.stat().st_uid == uid:
+        return parent
+    return None
+
+
+def create_socket_directory():
+    """Give the private session a socket directory usable inside app sandboxes."""
+    parent = user_runtime_directory() or Path('/tmp')
+    return Path(tempfile.mkdtemp(prefix='nextspace-preview-', dir=parent))
+
+
+def use_preview_audio_services(env):
+    """Keep audio on the VM user's sound server when the display session is private."""
+    parent = user_runtime_directory()
+    if parent is None:
+        return
+    servers = (
+        ('pipewire-0', 'PIPEWIRE_RUNTIME_DIR', str(parent)),
+        ('pulse/native', 'PULSE_SERVER', f'unix:{parent}/pulse/native'),
+    )
+    for relative, key, value in servers:
+        try:
+            target = (parent / relative).stat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISSOCK(target.st_mode) and target.st_uid == os.getuid():
+            env.setdefault(key, value)
+
+
+def use_packaged_color_picker(stage, runtime, env):
+    """Select the shipped slider picker only inside this preview session."""
+    bundle = Path(stage) / 'native-ui/StandardPicker.bundle'
+    if not bundle.is_dir():
+        return
+    library = Path(subprocess.check_output(
+        ['gnustep-config', '--variable=GNUSTEP_LOCAL_LIBRARY'], env=env, text=True).strip())
+    if not library.is_absolute() or not library.is_dir():
+        raise ValueError('GNUstep local library could not be resolved')
+    overlay = Path(runtime) / 'local-library'
+    pickers = overlay / 'ColorPickers'
+    pickers.mkdir(parents=True)
+    for entry in library.iterdir():
+        if entry.name != pickers.name:
+            (overlay / entry.name).symlink_to(entry)
+    installed = library / pickers.name
+    if installed.is_dir():
+        for entry in installed.iterdir():
+            if entry.name != bundle.name:
+                (pickers / entry.name).symlink_to(entry)
+    (pickers / bundle.name).symlink_to(bundle)
+    with Path(env['GNUSTEP_CONFIG_FILE']).open('a') as config:
+        config.write(f'\nGNUSTEP_LOCAL_LIBRARY={overlay}\n')
 
 
 def cache_key(manifest):
@@ -45,7 +104,16 @@ def manifest_records(manifest):
     return records
 
 
-def verify_runtime(root, manifest, records):
+def manifest_paths(records):
+    paths = {'manifest.json'}
+    for row in records:
+        path = Path(row['path'])
+        paths.add(path.as_posix())
+        paths.update(parent.as_posix() for parent in path.parents if parent != Path('.'))
+    return paths
+
+
+def verify_runtime(root, manifest, records, *, expected_paths=None):
     root = Path(root)
     try:
         marker = root / 'manifest.json'
@@ -60,6 +128,10 @@ def verify_runtime(root, manifest, records):
                     raise RuntimeError('Preview runtime link differs: ' + str(path))
             elif path.is_symlink() or hashlib.sha256(path.read_bytes()).hexdigest() != row['sha256']:
                 raise RuntimeError('Preview runtime file differs: ' + str(path))
+        if expected_paths is not None:
+            for path in root.rglob('*'):
+                if path.relative_to(root).as_posix() not in expected_paths:
+                    raise RuntimeError('Preview runtime contains an unlisted entry: ' + str(path))
     except OSError as error:
         raise RuntimeError('Preview runtime is incomplete: ' + str(error.filename)) from error
 
@@ -94,6 +166,7 @@ def install_update(payload, parent=None, report=None):
     payload = Path(payload)
     manifest = (payload / 'manifest.json').read_bytes()
     records = manifest_records(manifest)
+    expected = manifest_paths(records)
     parent = Path('/var/tmp/nextspace-native-ui') if parent is None else Path(parent)
     _owned_directory(parent)
     canonical = parent / cache_key(manifest)
@@ -114,7 +187,7 @@ def install_update(payload, parent=None, report=None):
             continue
         _owned_directory(stage)
         try:
-            verify_runtime(stage, manifest, records)
+            verify_runtime(stage, manifest, records, expected_paths=expected)
         except RuntimeError as error:
             invalid.append(dict(path=str(stage), reason=str(error)))
         else:
@@ -123,11 +196,15 @@ def install_update(payload, parent=None, report=None):
     # Validate source bytes before touching any installation. Damaged caches
     # stay intact, including caches still mapped by another process.
     verify_runtime(payload, manifest, records)
+    def unlisted(directory, names):
+        relative = Path(directory).relative_to(payload)
+        return [name for name in names if (relative / name).as_posix() not in expected]
+
     with tempfile.TemporaryDirectory(prefix='preview-install-', dir=parent) as scratch:
         temporary = Path(scratch) / 'runtime'
-        shutil.copytree(payload, temporary, symlinks=True)
+        shutil.copytree(payload, temporary, symlinks=True, ignore=unlisted)
         _sync_copy(temporary, records)
-        verify_runtime(temporary, manifest, records)
+        verify_runtime(temporary, manifest, records, expected_paths=expected)
         stage = canonical
         if stage.exists() or stage.is_symlink():
             stage = parent / (canonical.name + '-recovery-' + uuid.uuid4().hex[:12])
@@ -137,8 +214,8 @@ def install_update(payload, parent=None, report=None):
             if error.errno not in (errno.EEXIST, errno.ENOTEMPTY):
                 raise
             _owned_directory(stage)
-            verify_runtime(stage, manifest, records)
+            verify_runtime(stage, manifest, records, expected_paths=expected)
             return finish(stage, copied=False)
         _sync_directory(parent)
-    verify_runtime(stage, manifest, records)
+    verify_runtime(stage, manifest, records, expected_paths=expected)
     return finish(stage, copied=True)

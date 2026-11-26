@@ -75,6 +75,19 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
           (cache/'library').read_bytes()==b'cached corruption' and len(list(invalid.iterdir()))==1)
     (source/'library').write_bytes(data)
 
+    installed_support = root/'existing-support'; installed_support.mkdir()
+    old_default = source/'old-default.js'
+    old_default.write_bytes(b'previously installed preference')
+    clean = compatibility.install_update(source, installed_support)
+    check('existing-support-keeps-unlisted-file-out-of-runtime',
+          old_default.is_file() and not (clean/old_default.name).exists())
+    (clean/old_default.name).write_bytes(b'previous cache contents')
+    exact = compatibility.install_update(source, installed_support)
+    check('extra-cache-file-is-preserved-and-corrected-in-new-cache',
+          exact!=clean and (clean/old_default.name).read_bytes()==b'previous cache contents'
+          and not (exact/old_default.name).exists())
+    check('clean-runtime-is-reused', compatibility.install_update(source, installed_support)==exact)
+
     alias = root/'parent-alias'; alias.symlink_to(parent, target_is_directory=True)
     check('symlinked-install-parent-is-rejected', rejected(source, alias))
     invalid_alias = root/'invalid-alias'; invalid_alias.mkdir()
@@ -105,6 +118,26 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
     (malformed/'manifest.json').write_text(json.dumps([dict(path='../outside', sha256=hashlib.sha256(data).hexdigest())]))
     check('manifest-path-escape-is-rejected', rejected(malformed, interrupted) and not list(interrupted.iterdir()))
     check('successful-installs-leave-no-install-scratch', not list(parent.glob('preview-install-*')))
+
+    session = root/'session'
+    session.mkdir()
+    config = session/'GNUstep.conf'
+    config.write_text('GNUSTEP_USER_CONFIG_FILE=\n')
+    env = dict(os.environ, GNUSTEP_CONFIG_FILE=str(config))
+    module.use_packaged_color_picker(stage, session, env)
+    check('older-payload-keeps-its-resource-domains', not (session/'local-library').exists())
+    shipped = stage/'native-ui/StandardPicker.bundle'
+    shipped.mkdir(parents=True)
+    installed = root/'Library'
+    for name in ('Themes', 'ColorPickers/WheelPicker.bundle', 'ColorPickers/StandardPicker.bundle'):
+        (installed/name).mkdir(parents=True)
+    with patch.object(module.subprocess, 'check_output', return_value=str(installed)):
+        module.use_packaged_color_picker(stage, session, env)
+    overlay = session/'local-library'
+    check('preview-selects-packaged-picker', (overlay/'ColorPickers'/shipped.name).samefile(shipped) and
+          f'GNUSTEP_LOCAL_LIBRARY={overlay}\n' in config.read_text())
+    check('preview-preserves-installed-resources', (installed/'ColorPickers'/shipped.name).is_dir() and
+          all((overlay/name).samefile(installed/name) for name in ('Themes', 'ColorPickers/WheelPicker.bundle')))
 
 args.output.parent.mkdir(parents=True, exist_ok=True)
 args.output.write_text(json.dumps(checks, indent=2)+'\n')

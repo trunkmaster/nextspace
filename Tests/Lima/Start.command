@@ -67,6 +67,4 @@ esac
 
 echo 'Starting the desktop and both browsers. Keep this terminal open.'
 echo 'Press Ctrl+C here when you want to end the preview.'
-exec "$vm_lima" shell --workdir / nextspace-gui \
-  sudo -n /usr/bin/setpriv --reuid=501 --regid=44 --init-groups --reset-env -- \
-  python3 /workspace/.build/native-ui/macbook-preview.py
+exec /bin/sh "$vm_support_dir/project/Tests/Lima/preview-launch.sh" "$vm_lima" "$vm_instance"

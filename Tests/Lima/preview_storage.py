@@ -5,9 +5,13 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from preview_runtime import cache_family, cache_key, manifest_records, verify_runtime
+from preview_runtime import cache_family, cache_key, manifest_paths, manifest_records, verify_runtime
 
 STORAGE = Path('/var/tmp/nextspace-native-ui')
+
+
+class InsufficientPreviewSpace(RuntimeError):
+    """The preview could start after its guest disk has more space."""
 
 
 def scan_references(storage, uid):
@@ -80,22 +84,22 @@ def verified_runtime(path):
         return False
     records = manifest_records(manifest)
     verify_runtime(path, manifest, records)
-    expected = {'manifest.json'}
-    for row in records:
-        relative = Path(row['path'])
-        expected.add(relative.as_posix())
-        expected.update(p.as_posix() for p in relative.parents if str(p) != '.')
+    expected = manifest_paths(records)
     return all(p.relative_to(path).as_posix() in expected for p in path.rglob('*'))
 
 
 def closed_receipt(receipt):
-    """Recognize the three teardown formats actually shipped with the preview."""
+    """Recognize the teardown formats shipped with the preview."""
     if not isinstance(receipt, dict):
         return False
     original = {'session_exit', 'browser_exits', 'live'}
     reaper = original | {'detached_processes'}
     current = reaper | {'errors'}
-    if set(receipt) not in (original, reaper, current):
+    private_socket = current | {'socket_directory_removed'}
+    fields = set(receipt)
+    if fields not in (original, reaper, current, private_socket):
+        return False
+    if fields == private_socket and receipt['socket_directory_removed'] is not True:
         return False
     if (type(receipt['session_exit']) is not int or receipt['live'] != [] or
             not isinstance(receipt['browser_exits'], list) or
@@ -173,10 +177,10 @@ def ensure_preview_space(payload, resource_packs, storage=STORAGE):
         receipt = cleanup_closed_previews(storage, keep)
     receipt.update(required_free_bytes=required, complete=receipt['after_free_bytes'] >= required)
     if not receipt['complete']:
-        raise RuntimeError('Not enough free space inside the preview VM: '
-                           f"{receipt['after_free_bytes'] / 1024**2:.0f} MiB free; "
-                           f"{required / 1024**2:.0f} MiB required after safe cleanup. "
-                           'The desktop was not started; uncertain files were preserved.')
+        raise InsufficientPreviewSpace('Not enough free space inside the preview VM: '
+                                       f"{receipt['after_free_bytes'] / 1024**2:.0f} MiB free; "
+                                       f"{required / 1024**2:.0f} MiB required after safe cleanup. "
+                                       'The desktop was not started; uncertain files were preserved.')
     return receipt
 
 

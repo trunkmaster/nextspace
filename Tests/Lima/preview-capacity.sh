@@ -1,10 +1,16 @@
 #!/bin/sh
-# User-approved, one-time expansion of the existing NEXTSPACE preview disk.
+# Bounded expansion of the existing NEXTSPACE preview disk.
 # Uses only the bundled Lima CLI and standard macOS tools; no host Python needed.
 set -eu
 umask 077
 vm_lima=${1:?Pass the bundled limactl path}
 vm_instance=$(CDPATH= cd -- "${2:?Pass the existing preview instance}" && pwd -P)
+vm_goal=${3:-28}
+case "$vm_goal" in
+  28) vm_backup_name=lima.yaml.before-preview-disk-growth ;;
+  32) vm_backup_name=lima.yaml.before-preview-disk-recovery ;;
+  *) exit 2 ;;
+esac
 if [ "${vm_instance##*/}" != nextspace-gui ] ||
    [ "$(stat -f %u "$vm_instance")" != "$(id -u)" ]; then
   echo 'Only the owned nextspace-gui preview instance can be expanded.' >&2
@@ -21,8 +27,12 @@ done
 vm_bytes=$(stat -f %z "$vm_disk")
 case "$vm_bytes" in ''|*[!0-9]*) echo 'Invalid preview disk size.' >&2; exit 1 ;; esac
 if [ "$vm_bytes" -le 0 ]; then echo 'The preview disk is empty.' >&2; exit 1; fi
-vm_target=30064771072 # 28 GiB; never increase beyond this approved target.
+vm_target=$((vm_goal * 1073741824))
 if [ "$vm_bytes" -ge "$vm_target" ]; then
+  if [ "$vm_goal" = 32 ]; then
+    echo 'The preview disk is already 32 GiB or larger. The low-space retry cannot expand it further.' >&2
+    exit 1
+  fi
   exit 0
 fi
 if [ "$(od -An -tx1 -N4 "$vm_disk" | tr -d ' \n')" = 514649fb ]; then
@@ -62,7 +72,7 @@ if [ "$("$vm_lima" list --format '{{.Status}}' nextspace-gui)" != Stopped ] ||
   exit 1
 fi
 if [ "$vm_configured" -lt "$vm_target" ]; then
-  vm_backup="$vm_instance/lima.yaml.before-preview-disk-growth"
+  vm_backup="$vm_instance/$vm_backup_name"
   if [ -e "$vm_backup" ] || [ -L "$vm_backup" ]; then
     if [ -L "$vm_backup" ] || ! cmp -s "$vm_backup" "$vm_config"; then
       echo 'The previous configuration backup differs; it was preserved.' >&2
@@ -71,8 +81,8 @@ if [ "$vm_configured" -lt "$vm_target" ]; then
   else
     (set -C; cat "$vm_config" > "$vm_backup")
   fi
-  echo 'Preparing the approved NEXTSPACE VM disk expansion to 28 GiB…'
-  "$vm_lima" --tty=false edit nextspace-gui --disk 28
+  echo "Preparing the NEXTSPACE VM disk expansion to $vm_goal GiB…"
+  "$vm_lima" --tty=false edit nextspace-gui --disk "$vm_goal"
   if [ "$("$vm_lima" list --format '{{.Disk}}' nextspace-gui)" != "$vm_target" ]; then
     echo 'Lima did not retain the requested disk capacity. The VM remains stopped.' >&2
     exit 1
