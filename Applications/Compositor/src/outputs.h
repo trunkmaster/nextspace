@@ -102,6 +102,7 @@ static void output_publish_idle(void *data)
 {
   struct nextspace_server *server = data;
   server->output_idle = NULL;
+  decoration_update_all(server);
   output_snapshot(server);
 }
 

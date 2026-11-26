@@ -91,11 +91,13 @@ def run(executable, probe, env, command, query, processes, artifacts):
 
     initial_input = input_request("input-state")
     initial_modifiers = query("--preferences-action", "Keyboard", "sectionsBtn", "5")["controls"]
-    for control, value, option in (("swapCAMtrx", "1", "altwin:swap_lalt_lwin"),
-                                    ("capsLockBtn", "Control", "caps:ctrl_modifier"),
-                                    ("composeKeyBtn", "Menu", "compose:menu")):
+    for control, value, expected_options in (
+            ("swapCAMtrx", "1", {"ctrl:swap_lalt_lctl", "ctrl:rctrl_ralt"}),
+            ("swapCAMtrx", "2", {"altwin:swap_lalt_lwin", "altwin:alt_win"}),
+            ("capsLockBtn", "Control", {"caps:ctrl_modifier"}),
+            ("composeKeyBtn", "Menu", {"compose:menu"})):
         query("--preferences-action", "Keyboard", control, value)
-        assert option in input_request("input-state")["options"].split(",")
+        assert expected_options.issubset(input_request("input-state")["options"].split(","))
         # Reopening must look up the saved selection in a live configuration
         # dictionary, including when compose and Caps Lock options already exist.
         query("--preferences-action", "Keyboard", "sectionsBtn", "5")

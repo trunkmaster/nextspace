@@ -908,7 +908,7 @@ WaylandServer (WindowOps)
   wlconfig->window_count--;
   window->terminated = YES;
   if (wlconfig->keyboard_focus == window) {
-    WaylandCancelRepeat(wlconfig);
+    WaylandResetKeyboardState(wlconfig);
     wlconfig->keyboard_focus = NULL;
   }
   if (wlconfig->pointer.focus == window) wlconfig->pointer.focus = NULL;
@@ -1369,6 +1369,14 @@ static const struct xdg_activation_token_v1_listener activation_listener = { .do
       (![GSWindowWithNumber(win) canBecomeKeyWindow] && !WaylandMenuActivationFallback(window))) return;
   struct window *source = wlconfig->pointer.focus ?: wlconfig->keyboard_focus;
   uint32_t serial = wlconfig->pointer.focus ? wlconfig->pointer.serial : wlconfig->event_serial;
+  /* A parked pointer can still have an older serial when a keyboard command
+     opens a panel. Submit the newer key press with its own focused surface. */
+  uint32_t key_serial = wlconfig->keyboard_press_serial;
+  if (wlconfig->keyboard_focus && key_serial &&
+      (!wlconfig->pointer.focus || !serial || (int32_t)(key_serial - serial) > 0)) {
+    source = wlconfig->keyboard_focus;
+    serial = key_serial;
+  }
   if (!source || !source->surface || !serial) return;
   window->activation_token = xdg_activation_v1_get_activation_token(wlconfig->activation);
   xdg_activation_token_v1_add_listener(window->activation_token, &activation_listener, window);

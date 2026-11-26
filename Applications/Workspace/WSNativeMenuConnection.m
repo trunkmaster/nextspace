@@ -2,17 +2,50 @@
    SPDX-License-Identifier: GPL-2.0-or-later */
 #import "WSNativeMenuConnection.h"
 #import "WSShellConnection.h"
+#import "WSDesktopApplications.h"
+#import "nextspace-shell-v1-client-protocol.h"
 #import <AppKit/NSApplication.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
 
 NSString * const WSNativeMenuSelectionDidChangeNotification = @"WSNativeMenuSelectionDidChangeNotification";
+
+static pid_t accessoryParentPID(pid_t pid)
+{
+  if (pid <= 1) return 0;
+  char path[64], line[256];
+  snprintf(path, sizeof(path), "/proc/%d/status", pid);
+  FILE *status = fopen(path, "re");
+  if (!status) return 0;
+  int parent = 0;
+  unsigned realUID = (unsigned)-1, effectiveUID = (unsigned)-1;
+  while (fgets(line, sizeof(line), status)) {
+    if (sscanf(line, "PPid: %d", &parent) == 1) continue;
+    if (sscanf(line, "Uid: %u %u", &realUID, &effectiveUID) == 2) break;
+  }
+  fclose(status);
+  return parent > 1 && realUID == getuid() && effectiveUID == getuid() ? parent : 0;
+}
+
+static NSString *windowApplicationID(NSDictionary *window)
+{
+  NSString *identifier = [window objectForKey:@"app_id"];
+  return [identifier hasSuffix:@".desktop"] ? [identifier stringByDeletingPathExtension] : identifier;
+}
+
+static BOOL usableMenuWindow(NSDictionary *window)
+{
+  uint32_t excluded = NEXTSPACE_SHELL_V1_FLAGS_LEGACY | NEXTSPACE_SHELL_V1_FLAGS_MINIMIZED |
+    NEXTSPACE_SHELL_V1_FLAGS_NOT_PRESENTED;
+  return !([[window objectForKey:@"flags"] unsignedIntValue] & excluded);
+}
 
 int WSConsumeNativeMenuDescriptor(void)
 {
@@ -39,6 +72,7 @@ int WSConsumeNativeMenuDescriptor(void)
 }
 
 @implementation WSNativeMenuConnection
+- (pid_t)hostPID { return _hostPID; }
 - (pid_t)selectedHostPID
 {
   return _descriptor >= 0 && !_waiting && [_desired isEqual:_sent] &&
@@ -46,6 +80,9 @@ int WSConsumeNativeMenuDescriptor(void)
 }
 - (void)selectionChanged
 {
+  pid_t host = [self selectedHostPID];
+  uint32_t owner = host > 0 ? [[_sent objectForKey:@"window"] unsignedIntValue] : 0;
+  [_shell setDetachedMenuHost:host > 0 ? (uint32_t)host : 0 owner:owner];
   [[NSNotificationCenter defaultCenter] postNotificationName:
     WSNativeMenuSelectionDidChangeNotification object:self];
 }
@@ -70,10 +107,88 @@ int WSConsumeNativeMenuDescriptor(void)
   [self watchWrite:NO];
   [_sent release]; _sent = [_desired copy]; _waiting = YES;
 }
+- (NSDictionary *)menuForAccessoryWindow
+{
+  NSArray *windows = [_shell windows];
+  NSDictionary *focused = nil;
+  for (NSDictionary *window in windows) {
+    if ([[window objectForKey:@"flags"] unsignedIntValue] & NEXTSPACE_SHELL_V1_FLAGS_FOCUSED) {
+      focused = window;
+      break;
+    }
+  }
+  NSNumber *parentID = [focused objectForKey:@"parent_id"];
+  if (!parentID || [parentID unsignedIntValue] || !usableMenuWindow(focused)) return nil;
+
+  /* A launcher may open a private companion process without an xdg parent.
+     Only use an installed NoDisplay entry with the same launcher and a
+     direct process relationship to the window exporting the menu. */
+  NSString *accessoryID = windowApplicationID(focused);
+  WSDesktopApplication *accessory = WSDesktopApplicationForID([accessoryID stringByAppendingPathExtension:@"desktop"]);
+  NSString *executable = [accessory launcherExecutable];
+  if ([accessory isVisible] || ![executable length]) return nil;
+  pid_t parentPID = accessoryParentPID([[focused objectForKey:@"pid"] intValue]);
+  if (!parentPID) return nil;
+
+  NSMutableDictionary *owners = [NSMutableDictionary dictionary];
+  for (NSDictionary *window in windows) {
+    if ([[window objectForKey:@"pid"] intValue] != parentPID || !usableMenuWindow(window) ||
+        ![[window objectForKey:@"appmenu_service"] length] || ![[window objectForKey:@"appmenu_path"] length]) continue;
+    NSString *appID = windowApplicationID(window);
+    if (![appID length] || ![accessoryID hasPrefix:[appID stringByAppendingString:@"."]]) continue;
+    WSDesktopApplication *owner = WSVisibleDesktopApplicationForID([appID stringByAppendingPathExtension:@"desktop"]);
+    if ([[owner launcherExecutable] isEqualToString:executable])
+      [owners setObject:window forKey:[window objectForKey:@"id"]];
+  }
+
+  NSDictionary *ownerWindow = nil;
+  for (NSNumber *identifier in _recentMenuWindows) {
+    ownerWindow = [owners objectForKey:identifier];
+    if (ownerWindow) break;
+  }
+  if (!ownerWindow && [owners count] == 1) ownerWindow = [[owners objectEnumerator] nextObject];
+  if (!ownerWindow) return nil;
+  uint32_t sourceID = [[focused objectForKey:@"id"] unsignedIntValue];
+  uint32_t ownerID = [[ownerWindow objectForKey:@"id"] unsignedIntValue];
+  if (sourceID != _focusReturnSource || ownerID != _focusReturnOwner) {
+    _focusReturnSource = sourceID;
+    _focusReturnOwner = ownerID;
+    [_shell setFocusReturnForWindow:sourceID owner:ownerID];
+  }
+  NSString *title = windowApplicationID(ownerWindow);
+  if ([title length] > 256) title = [title substringToIndex:256];
+  return @{@"operation": @"bind", @"window": [ownerWindow objectForKey:@"id"],
+    @"pid": [ownerWindow objectForKey:@"pid"], @"service": [ownerWindow objectForKey:@"appmenu_service"],
+    @"path": [ownerWindow objectForKey:@"appmenu_path"], @"title": title};
+}
 - (void)windowsChanged:(NSNotification *)notification
 {
   if (![_shell isConnected]) { [self invalidate]; return; }
-  NSDictionary *desired = [_shell activeApplicationMenu] ?: @{@"operation": @"clear"};
+  if (![_shell windowForID:@(_focusReturnSource)]) {
+    _focusReturnSource = 0;
+    _focusReturnOwner = 0;
+  }
+  for (NSUInteger index = [_recentMenuWindows count]; index > 0; index--) {
+    if (![_shell windowForID:[_recentMenuWindows objectAtIndex:index - 1]])
+      [_recentMenuWindows removeObjectAtIndex:index - 1];
+  }
+  NSDictionary *desired = [_shell activeApplicationMenu];
+  NSNumber *directOwner = [desired objectForKey:@"window"];
+  if (directOwner && ![directOwner isEqual:[_recentMenuWindows firstObject]]) {
+    [_recentMenuWindows removeObject:directOwner];
+    [_recentMenuWindows insertObject:directOwner atIndex:0];
+  }
+  if (!desired) desired = [self menuForAccessoryWindow] ?: @{@"operation": @"clear"};
+  NSNumber *identifier = [desired objectForKey:@"window"];
+  if (identifier) {
+    NSDictionary *window = [_shell windowForID:identifier];
+    NSString *name = [WSDesktopApplicationForWindowID([window objectForKey:@"app_id"]) name];
+    if (name) {
+      NSMutableDictionary *named = [[desired mutableCopy] autorelease];
+      [named setObject:[name length] > 256 ? [name substringToIndex:256] : name forKey:@"title"];
+      desired = named;
+    }
+  }
   if ([_rejected isEqual:desired]) desired = @{@"operation": @"clear"};
   else { [_rejected release]; _rejected = nil; }
   if ([_desired isEqual:desired]) return;
@@ -96,12 +211,14 @@ int WSConsumeNativeMenuDescriptor(void)
     [self release]; return nil;
   }
   _shell = [shell retain]; _runLoop = [[NSRunLoop currentRunLoop] retain];
+  _recentMenuWindows = [NSMutableArray new];
   _modes = [[NSArray alloc] initWithObjects:NSDefaultRunLoopMode, NSConnectionReplyMode,
     NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil];
   for (NSString *mode in _modes) [_runLoop addEvent:(void *)(intptr_t)_descriptor
     type:ET_RDESC watcher:self forMode:mode];
   NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
   [center addObserver:self selector:@selector(windowsChanged:) name:WSShellWindowsDidChangeNotification object:shell];
+  [center addObserver:self selector:@selector(windowsChanged:) name:WSDesktopApplicationsDidChange object:nil];
   [center addObserver:self selector:@selector(shellClosed:) name:WSShellConnectionDidCloseNotification object:shell];
   [self windowsChanged:nil];
   return self;
@@ -153,6 +270,7 @@ int WSConsumeNativeMenuDescriptor(void)
 {
   [self invalidate];
   [_shell release]; [_runLoop release]; [_modes release]; [_desired release]; [_sent release]; [_rejected release];
+  [_recentMenuWindows release];
   [super dealloc];
 }
 @end

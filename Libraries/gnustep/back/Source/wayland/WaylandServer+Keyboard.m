@@ -45,6 +45,16 @@ void WaylandCancelRepeat(WaylandConfig *config)
   [config->composed_text release]; config->composed_text = nil;
 }
 
+void WaylandResetKeyboardState(WaylandConfig *config)
+{
+  WaylandCancelRepeat(config);
+  memset(config->xkb.keys_down, 0, sizeof(config->xkb.keys_down));
+  memset(config->composed_keys, 0, sizeof(config->composed_keys));
+  if (config->xkb.state) xkb_state_update_mask(config->xkb.state, 0, 0, 0, 0, 0, 0);
+  if (config->compose_state) xkb_compose_state_reset(config->compose_state);
+  config->modifiers = 0;
+}
+
 void WaylandCancelDeactivation(WaylandConfig *config)
 {
   WaylandServer *server = (WaylandServer *)GSCurrentServer();
@@ -230,6 +240,7 @@ keyboard_handle_enter(void *data, struct wl_keyboard *keyboard, uint32_t serial,
   update_modifiers(wlconfig);
   wlconfig->event_serial = serial;
   wlconfig->keyboard_focus = surface ? wl_surface_get_user_data(surface) : NULL;
+  wlconfig->keyboard_press_serial = 0;
   WaylandApplicationFocusChanged(wlconfig);
   if (wlconfig->keyboard_focus) {
     NSEvent *event = [NSEvent otherEventWithType:NSAppKitDefined location:NSZeroPoint
@@ -245,11 +256,11 @@ keyboard_handle_leave(void *data, struct wl_keyboard *keyboard, uint32_t serial,
 {
   WaylandConfig	*wlconfig = data;
   wlconfig->event_serial = serial;
-  WaylandCancelRepeat(wlconfig);
-  memset(wlconfig->xkb.keys_down, 0, sizeof(wlconfig->xkb.keys_down));
+  /* Pointer events can outlive keyboard focus. End the keyboard's logical
+     state before any of those events can read its modifier flags. */
+  WaylandResetKeyboardState(wlconfig);
   wlconfig->keyboard_focus = NULL;
-  if (wlconfig->compose_state) xkb_compose_state_reset(wlconfig->compose_state);
-  memset(wlconfig->composed_keys, 0, sizeof(wlconfig->composed_keys));
+  wlconfig->keyboard_press_serial = 0;
   WaylandApplicationFocusChanged(wlconfig);
   wlconfig->selection_serial = 0;
 }
@@ -351,7 +362,10 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard, uint32
   WaylandConfig *config = data;
   config->event_serial = serial;
   BOOL pressed = state == WL_KEYBOARD_KEY_STATE_PRESSED;
-  if (pressed) WaylandPasteboardInput(config, serial);
+  if (pressed) {
+    config->keyboard_press_serial = serial;
+    WaylandPasteboardInput(config, serial);
+  }
   if (pressed && config->xkb.state && config->keyboard_focus) {
     xkb_keysym_t sym = xkb_state_key_get_one_sym(config->xkb.state, key + 8);
     if (sym == XKB_KEY_space || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {

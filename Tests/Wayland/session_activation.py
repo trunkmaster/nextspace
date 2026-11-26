@@ -36,6 +36,7 @@ def check(environment, artifacts, xwayland, inherited_marker, runtime):
     assert value['XDG_SESSION_DESKTOP'] == 'NextSpace' and value['XDG_CURRENT_DESKTOP'] == 'NEXTSPACE'
     assert value['DESKTOP_SESSION'] == 'nextspace-wayland' and value['DBUS_STARTER_BUS_TYPE'] == 'session'
     assert value['XDG_SESSION_CLASS'] == 'user'
+    assert value['XDG_MENU_PREFIX'] == (os.environ.get('XDG_MENU_PREFIX') or 'nextspace-'), value
     assert value['XCURSOR_THEME'] == (os.environ.get('XCURSOR_THEME') or 'NextSpace'), value
     assert value['XDG_RUNTIME_DIR'] == runtime, value
     assert (Path(runtime) / value['WAYLAND_DISPLAY']).is_socket(), value

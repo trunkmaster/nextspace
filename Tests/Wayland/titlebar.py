@@ -79,6 +79,17 @@ def run(command, window, send, events, sync, shell, replace_shell, target, captu
         until(lambda: window().get('decoration_scale') == scale, 'title gesture backing density')
         normal = window()
         snapshot('normal', scale)
+        # Focusing the title and immediately dragging is a move. A real drag
+        # must also clear the click history before the next press.
+        title()
+        command('button 272')
+        x, y = normal['x'] + normal['width'] // 2, normal['y'] + 11
+        for dx, dy in ((23, 17), (-23, -17)):
+            command('button 272 1')
+            x, y = x + dx, y + dy
+            command(f'pointer {x} {y}')
+            command('button 272 0')
+            state(False, 0, dict(normal, x=x-normal['width']//2, y=y-11), head)
         double(); state(True, 0, normal, head); snapshot('double-shade', scale)
         double(); state(False, 0, normal, head); snapshot('double-unshade', scale)
         for modifiers, axes, label in (((29,), 2, 'vertical'), ((42,), 1, 'horizontal'), ((29, 42), 3, 'both')):

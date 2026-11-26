@@ -198,51 +198,130 @@ void WaylandDestroyOffer(struct wl_data_offer *offer)
 
 /* Reads participate in the same modes as Wayland dispatch, including a Services
    DO reply. The UI keeps running while an external source supplies the pipe. */
+@class WaylandPasteboardRead;
+@protocol WaylandSelectionReceiver
+- (void)selectionRead:(WaylandPasteboardRead *)reader;
+@end
+
 @interface WaylandPasteboardRead : NSObject <RunLoopEvents>
 {
   int fd;
   BOOL finished, failed;
   NSMutableData *bytes;
+  NSString *offeredMime;
+  id<WaylandSelectionReceiver> receiver; /* Owns this reader until completion or cancellation. */
 }
+- (BOOL)begin:(void *)offer primary:(BOOL)primary mime:(NSString *)mime config:(WaylandConfig *)config
+     receiver:(id<WaylandSelectionReceiver>)target;
 - (NSData *)receive:(void *)offer primary:(BOOL)primary mime:(NSString *)mime config:(WaylandConfig *)config timeout:(NSTimeInterval)timeout;
+- (NSData *)result;
+- (NSData *)resultBefore:(NSTimeInterval)deadline;
+- (NSString *)mime;
 - (void)cancel;
 @end
 @implementation WaylandPasteboardRead
-- (void)cancel { failed = finished = YES; }
-- (void)receivedEvent:(void *)data type:(RunLoopEventType)type extra:(void *)extra forMode:(NSString *)mode
+- (id)init
 {
+  if ((self = [super init])) fd = -1;
+  return self;
+}
+- (void)closePipe
+{
+  if (fd < 0) return;
+  for (NSString *mode in transferModes())
+    [[NSRunLoop currentRunLoop] removeEvent:(void *)(intptr_t)fd type:ET_RDESC forMode:mode all:YES];
+  close(fd);
+  fd = -1;
+}
+- (void)cancel
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self];
+  if (receiver) [NSObject cancelPreviousPerformRequestsWithTarget:receiver selector:@selector(selectionRead:) object:self];
+  receiver = nil;
+  failed = finished = YES;
+  [self closePipe];
+}
+- (void)dealloc
+{
+  [self closePipe];
+  [bytes release];
+  [offeredMime release];
+  [super dealloc];
+}
+- (void)finish:(BOOL)ok
+{
+  finished = YES; failed = !ok;
+  [self closePipe];
+  if (receiver) {
+    [NSObject cancelPreviousPerformRequestsWithTarget:self];
+    /* Publishing to gpbs uses distributed objects. Leave its reply mode and
+       the descriptor callback before committing or requesting another type. */
+    [(NSObject *)receiver performSelector:@selector(selectionRead:) withObject:self
+                               afterDelay:0 inModes:WaylandApplicationModes()];
+  }
+}
+- (void)expired:(id)unused { if (!finished) [self finish:NO]; }
+- (NSData *)result { return finished && !failed ? bytes : nil; }
+- (NSString *)mime { return offeredMime; }
+- (void)readBytes
+{
+  if (finished) return;
   unsigned char buffer[16384];
   ssize_t length;
   while ((length = read(fd, buffer, sizeof(buffer))) > 0) {
-    if ([bytes length] + length > 64 * 1024 * 1024) { failed = finished = YES; return; }
+    if ([bytes length] + length > 64 * 1024 * 1024) { [self finish:NO]; return; }
     [bytes appendBytes:buffer length:length];
   }
-  if (length == 0) finished = YES;
-  else if (errno != EAGAIN && errno != EINTR) failed = finished = YES;
+  if (length == 0) [self finish:YES];
+  else if (errno != EAGAIN && errno != EINTR) [self finish:NO];
 }
-- (NSData *)receive:(void *)offer primary:(BOOL)primary mime:(NSString *)mime config:(WaylandConfig *)config timeout:(NSTimeInterval)timeout
+- (void)receivedEvent:(void *)data type:(RunLoopEventType)type extra:(void *)extra forMode:(NSString *)mode
+{
+  [self readBytes];
+}
+- (NSData *)resultBefore:(NSTimeInterval)deadline
+{
+  /* An explicit paste needs only its requested format. Consume this pipe
+     without dispatching subsequent keystrokes inside the original paste. */
+  while (!finished && fd >= 0) {
+    NSTimeInterval left = deadline - WaylandMonotonicTime();
+    if (!(left > 0)) break;
+    struct pollfd descriptor = {.fd = fd, .events = POLLIN};
+    int ready = poll(&descriptor, 1, (int)ceil(left * 1000));
+    if (ready > 0) [self readBytes];
+    else if (ready == 0 || errno != EINTR) break;
+  }
+  return [self result];
+}
+- (BOOL)begin:(void *)offer primary:(BOOL)primary mime:(NSString *)mime config:(WaylandConfig *)config
+     receiver:(id<WaylandSelectionReceiver>)target
 {
   int pipeFDs[2];
-  if (pipe2(pipeFDs, O_CLOEXEC)) return nil;
+  if (pipe2(pipeFDs, O_CLOEXEC)) return NO;
   fd = pipeFDs[0];
-  fcntl(fd, F_SETFL, O_NONBLOCK);
+  if (fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
+    close(fd); fd = -1; close(pipeFDs[1]); return NO;
+  }
+  receiver = target;
+  offeredMime = [mime copy];
   bytes = [NSMutableData new];
-  NSRunLoop *loop = [NSRunLoop currentRunLoop];
   for (NSString *mode in transferModes())
-    [loop addEvent:(void *)(intptr_t)fd type:ET_RDESC watcher:self forMode:mode];
+    [[NSRunLoop currentRunLoop] addEvent:(void *)(intptr_t)fd type:ET_RDESC watcher:self forMode:mode];
   if (primary) zwp_primary_selection_offer_v1_receive(offer, [mime UTF8String], pipeFDs[1]);
   else wl_data_offer_receive(offer, [mime UTF8String], pipeFDs[1]);
   close(pipeFDs[1]);
   wl_display_flush(config->display);
+  if (receiver) [self performSelector:@selector(expired:) withObject:nil afterDelay:5 inModes:transferModes()];
+  return YES;
+}
+- (NSData *)receive:(void *)offer primary:(BOOL)primary mime:(NSString *)mime config:(WaylandConfig *)config timeout:(NSTimeInterval)timeout
+{
+  if (![self begin:offer primary:primary mime:mime config:config receiver:nil]) return nil;
   NSTimeInterval deadline = WaylandMonotonicTime() + MAX(0, MIN(5, timeout));
   while (!finished && WaylandMonotonicTime() < deadline)
-    [loop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
-  for (NSString *mode in transferModes())
-    [loop removeEvent:(void *)(intptr_t)fd type:ET_RDESC forMode:mode all:YES];
-  close(fd);
-  NSData *result = finished && !failed ? [[bytes copy] autorelease] : nil;
-  [bytes release]; bytes = nil;
-  return result;
+    [[NSRunLoop currentRunLoop] runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  [self closePipe];
+  return [[[self result] retain] autorelease];
 }
 @end
 
@@ -304,16 +383,17 @@ void WaylandWriteDataToFD(NSData *data, int fd)
   [writer release];
 }
 
-@interface WaylandPasteboard : NSObject
+@interface WaylandPasteboard : NSObject <WaylandSelectionReceiver>
 {
   WaylandConfig *config;
   void *source, *selection;
   BOOL primary;
   NSDictionary *snapshot;
   NSString *marker;
-  unsigned generation;
-  BOOL pending, writing, importing, importPending;
-  WaylandPasteboardRead *importReader;
+  BOOL pending, writing, foreignSelection;
+  NSMutableArray *importMimes;
+  NSMutableDictionary *importData;
+  NSMutableDictionary *importReaders;
 }
 - (id)initWithConfig:(WaylandConfig *)value primary:(BOOL)isPrimary;
 - (NSPasteboard *)pasteboard;
@@ -324,6 +404,9 @@ void WaylandWriteDataToFD(NSData *data, int fd)
 - (void)publish:(id)unused;
 - (void)selection:(void *)offer;
 - (void)importSelection:(id)unused;
+- (BOOL)hasFocusedOffer;
+- (NSArray *)types;
+- (NSData *)dataForType:(NSString *)type;
 - (void)send:(const char *)mime fd:(int)fd;
 - (void)cancelled:(void *)object;
 - (void)invalidate;
@@ -378,20 +461,27 @@ static const struct zwp_primary_selection_device_v1_listener primary_device_list
 }
 - (void)destroySelection
 {
+  foreignSelection = NO;
   if (selection && primary) {
     [(id)wl_proxy_get_user_data(selection) release];
     zwp_primary_selection_offer_v1_destroy(selection);
   } else WaylandDestroyOffer(selection);
   selection = NULL;
 }
+- (void)cancelImport
+{
+  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(importSelection:) object:nil];
+  for (WaylandPasteboardRead *reader in [importReaders objectEnumerator])
+    [reader cancel];
+  [importReaders release]; importReaders = nil;
+  [importData release]; importData = nil;
+  [importMimes release]; importMimes = nil;
+}
 - (void)focusLost
 {
   /* Selection offers expire when this client loses keyboard focus. Keep the
      shared pasteboard and any unpublished local copy, but cancel old imports. */
-  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(importSelection:) object:nil];
-  generation++;
-  importPending = NO;
-  [importReader cancel];
+  [self cancelImport];
   [self destroySelection];
 }
 - (void)dealloc
@@ -403,17 +493,15 @@ static const struct zwp_primary_selection_device_v1_listener primary_device_list
 - (void)invalidate
 {
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
-  importPending = NO;
-  [importReader cancel];
+  [self cancelImport];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [self destroySource]; [self destroySelection];
 }
 - (void)changed:(NSNotification *)notification
 {
   if (writing || ![[[notification object] name] isEqual:(primary ? @"Selection" : NSGeneralPboard)]) return;
-  generation++;
-  importPending = NO;
-  [importReader cancel];
+  foreignSelection = NO;
+  [self cancelImport];
   pending = YES;
   [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(publish:) object:nil];
   [self performSelector:@selector(publish:) withObject:nil afterDelay:0 inModes:WaylandApplicationModes()];
@@ -471,68 +559,117 @@ static const struct zwp_primary_selection_device_v1_listener primary_device_list
 }
 - (void)selection:(void *)offer
 {
-  [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(importSelection:) object:nil];
-  generation++;
-  [importReader cancel];
-  importPending = NO;
+  [self cancelImport];
   if (selection != offer) [self destroySelection];
   selection = offer;
+  foreignSelection = offer && ![selectionMimes(offer) containsObject:marker];
   if ((!offer && pending) || [selectionMimes(offer) containsObject:marker]) return;
   pending = NO;
-  importPending = YES;
-  if (!importing)
+  if (offer && config->keyboard_focus)
+    [self importSelection:nil];
+  else
     [self performSelector:@selector(importSelection:) withObject:nil afterDelay:0 inModes:WaylandApplicationModes()];
+}
+- (void)readAvailableTypes
+{
+  /* Request distinct formats together when focus arrives. Native paste can
+     follow immediately. Aliases of the same type remain in offer order in
+     case its first representation cannot be read. */
+  NSUInteger index = 0;
+  while (index < [importMimes count] && [importReaders count] < 4) {
+    NSString *mime = [importMimes objectAtIndex:index];
+    NSString *type = WaylandTypeForMime([mime UTF8String]);
+    if ([importReaders objectForKey:type]) { index++; continue; }
+    if (![importData objectForKey:type]) {
+      WaylandPasteboardRead *reader = [WaylandPasteboardRead new];
+      if ([reader begin:selection primary:primary mime:mime config:config receiver:self])
+        [importReaders setObject:reader forKey:type];
+      [reader release];
+    }
+    [importMimes removeObjectAtIndex:index];
+  }
+  if ([importReaders count]) return;
+  NSDictionary *data = [[importData retain] autorelease];
+  if (![data count]) return;
+  NSPasteboard *pasteboard = [self pasteboard];
+  writing = YES;
+  @try {
+    [pasteboard declareTypes:[data allKeys] owner:nil];
+    for (NSString *type in data)
+      WaylandStorePasteboardValue(pasteboard, type, [data objectForKey:type]);
+  } @finally { writing = NO; }
+}
+- (void)selectionRead:(WaylandPasteboardRead *)reader
+{
+  NSString *mime = [reader mime];
+  NSString *type = WaylandTypeForMime([mime UTF8String]);
+  if ([importReaders objectForKey:type] != reader) return;
+  id value = WaylandPasteboardValue(mime, [reader result]);
+  if (value) [importData setObject:value forKey:type];
+  [importReaders removeObjectForKey:type];
+  [self readAvailableTypes];
 }
 - (void)importSelection:(id)unused
 {
   if (!config->keyboard_focus) return;
-  /* receive: pumps NSRunLoop. Coalesce offers arriving there instead of
-     recursively importing each selection on the same pasteboard stack. */
-  if (importing) { importPending = YES; return; }
-  importing = YES;
-  importPending = NO;
-  @try {
   if (!selection) {
-    /* Keep shared storage on focus loss. A focused, idle receiver imports
-       explicit clearing for either clipboard or primary selection. */
-    if (config->keyboard_focus && !pending) {
+    /* Keep shared storage on focus loss. Only import an explicit clear. */
+    if (!pending) {
       writing = YES;
       @try { [[self pasteboard] declareTypes:[NSArray array] owner:nil]; }
       @finally { writing = NO; }
     }
     return;
   }
-  if ([selectionMimes(selection) containsObject:marker]) return;
-  unsigned started = generation;
-  NSArray *mimes = [[selectionMimes(selection) copy] autorelease];
-  NSMutableDictionary *data = [NSMutableDictionary dictionary];
-  for (NSString *mime in mimes) {
+  if (!foreignSelection || importData) return;
+  importMimes = [selectionMimes(selection) mutableCopy];
+  importData = [NSMutableDictionary new];
+  importReaders = [NSMutableDictionary new];
+  [self readAvailableTypes];
+}
+- (BOOL)hasFocusedOffer { return foreignSelection && config->keyboard_focus; }
+- (NSArray *)types
+{
+  if (importData && ![importMimes count] && ![importReaders count]) return [importData allKeys];
+  NSMutableArray *types = [NSMutableArray array];
+  for (NSString *mime in selectionMimes(selection)) {
     NSString *type = WaylandTypeForMime([mime UTF8String]);
-    if ([data objectForKey:type]) continue;
-    WaylandPasteboardRead *reader = [WaylandPasteboardRead new];
-    importReader = reader;
-    NSData *bytes = [reader receive:selection primary:primary mime:mime config:config timeout:5];
-    importReader = nil;
-    [reader release];
-    if (generation != started || !config->keyboard_focus) return;
-    id value = WaylandPasteboardValue(mime, bytes);
-    if (value) [data setObject:value forKey:type];
+    if (type && ![types containsObject:type]) [types addObject:type];
   }
-  if (generation != started || !config->keyboard_focus || ![data count]) return;
-  NSPasteboard *pasteboard = [self pasteboard];
-  writing = YES;
-  @try {
-    [pasteboard declareTypes:[data allKeys] owner:nil];
-    for (NSString *type in data) {
-      WaylandStorePasteboardValue(pasteboard, type, [data objectForKey:type]);
+  return types;
+}
+- (NSData *)dataForType:(NSString *)type
+{
+  id value = [importData objectForKey:type];
+  if (!value && [self hasFocusedOffer]) {
+    NSTimeInterval deadline = WaylandMonotonicTime() + 5;
+    WaylandPasteboardRead *active = [importReaders objectForKey:type];
+    for (NSString *mime in selectionMimes(selection)) {
+      if (![WaylandTypeForMime([mime UTF8String]) isEqual:type]) continue;
+      WaylandPasteboardRead *reader = active;
+      if (![[active mime] isEqual:mime]) {
+        reader = [[[WaylandPasteboardRead alloc] init] autorelease];
+        if (![reader begin:selection primary:primary mime:mime config:config receiver:nil]) continue;
+      }
+      value = WaylandPasteboardValue(mime, [reader resultBefore:deadline]);
+      if (reader != active) [reader cancel];
+      if (value || WaylandMonotonicTime() >= deadline) break;
     }
-  } @finally { writing = NO; }
-  } @finally {
-    importReader = nil;
-    importing = NO;
-    if (importPending && config->keyboard_focus)
-      [self performSelector:@selector(importSelection:) withObject:nil afterDelay:0 inModes:WaylandApplicationModes()];
   }
+  if (!value || [value isKindOfClass:[NSData class]]) return value;
+  /* Match NSPasteboard's encoding for strings and filename property lists. */
+  return [NSSerializer serializePropertyList:value];
+}
+@end
+
+@implementation WaylandServer (FocusedPasteboard)
+- (id)GSFocusedPasteboardOffer:(NSString *)name
+{
+  if (!wlconfig || ![NSThread isMainThread]) return nil;
+  WaylandPasteboard *bridge = nil;
+  if ([name isEqual:NSGeneralPboard]) bridge = wlconfig->pasteboard_bridge;
+  else if ([name isEqual:@"Selection"]) bridge = wlconfig->primary_bridge;
+  return [bridge hasFocusedOffer] ? bridge : nil;
 }
 @end
 

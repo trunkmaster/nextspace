@@ -53,6 +53,24 @@ with tempfile.TemporaryDirectory(prefix='nxs-legacy-frame-') as runtime:
   state(client,True)
   for request,enabled in [('legacy-mode 0',True),('legacy-mode 2',True),('mode 1',False),('mode 2',True),('legacy-mode 1',True),('destroy',False),('legacy-mode 2',True)]:
    client.send(request);client.sync();state(client,enabled,request)
+  margin = 14
+  w = window(client)
+  width, height = w['surface_width'] - 2 * margin, w['surface_height'] - 2 * margin
+  client.send(f'geometry {margin} {margin} {width} {height}')
+  client.sync()
+  w = window(client)
+  x, y = w['x'] + w['width'] // 2, w['y'] + w['frame_top'] - 5
+  assert command(f'pointer {x} {y}')['ok']
+  check('window-geometry-keeps-client-margin-out-of-title', command('pointer-focus')['id'] == 0)
+  assert command('button 272 1')['ok']
+  try:
+   assert command(f'pointer {x+30} {y+20}')['ok']
+   moved = window(client)
+   check('title-drag-over-client-margin-moves-window', (moved['x'], moved['y']) == (w['x']+30, w['y']+20))
+  finally:
+   assert command('button 272 0')['ok']
+  assert command(f"pointer {x+30} {moved['y'] + w['frame_top'] + 2}")['ok']
+  check('window-geometry-preserves-client-content-input', command('pointer-focus')['id'] == w['id'])
   print(json.dumps(dict(passed=len(rows))),flush=True)
  except BaseException:
   if server.poll() is None:(a.output/'failure-windows.json').write_text(json.dumps(command('windows'),indent=2)+'\n')

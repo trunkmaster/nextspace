@@ -32,6 +32,8 @@ BuildRequires:	libXft-devel
 BuildRequires:	libXpm-devel
 BuildRequires:	libXmu-devel
 BuildRequires:	libexif-devel
+BuildRequires:	gtk3-devel
+BuildRequires:	librsvg2-devel
 BuildRequires:	libXfixes-devel
 BuildRequires:	libXcomposite-devel
 BuildRequires:	libXrender-devel

@@ -485,7 +485,8 @@ static BOOL shellRoundtrip(struct wl_display *display)
 {
   if (_shell || version < 7) return;
   _global = name;
-  _shell = wl_registry_bind(registry, name, &nextspace_shell_v1_interface, MIN(version, 20));
+  _shell = wl_registry_bind(registry, name, &nextspace_shell_v1_interface,
+    MIN(version, (uint32_t)nextspace_shell_v1_interface.version));
   nextspace_shell_v1_add_listener(_shell, &shellListener, self);
 }
 - (void)removeGlobal:(uint32_t)name
@@ -494,6 +495,20 @@ static BOOL shellRoundtrip(struct wl_display *display)
 }
 - (NSNumber *)pointerWindow { return shellNumber(_pointerWindow); }
 - (NSNumber *)movingWindow { return _movingWindow; }
+- (void)setFocusReturnForWindow:(uint32_t)accessoryID owner:(uint32_t)ownerID
+{
+  if (_shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_SET_FOCUS_RETURN_SINCE_VERSION) {
+    nextspace_shell_v1_set_focus_return(_shell, accessoryID, ownerID);
+    [self flush];
+  }
+}
+- (void)setDetachedMenuHost:(uint32_t)hostPID owner:(uint32_t)ownerID
+{
+  if (_shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_SET_DETACHED_MENU_OWNER_SINCE_VERSION) {
+    nextspace_shell_v1_set_detached_menu_owner(_shell, hostPID, ownerID);
+    [self flush];
+  }
+}
 - (void)cancelMove:(NSNumber *)identifier
 {
   if (_shell && nextspace_shell_v1_get_version(_shell) >= 11) {

@@ -67,6 +67,8 @@ int WSConsumeShellDescriptor(void);
 - (NSDictionary *)activeApplicationMenu;
 - (void)activateWindow:(NSNumber *)identifier;
 - (void)closeWindow:(NSNumber *)identifier;
+- (void)setFocusReturnForWindow:(uint32_t)accessoryID owner:(uint32_t)ownerID;
+- (void)setDetachedMenuHost:(uint32_t)hostPID owner:(uint32_t)ownerID;
 - (void)moveWindow:(NSNumber *)identifier toPoint:(NSPoint)point;
 - (void)setWindow:(NSNumber *)identifier minimized:(BOOL)minimized;
 - (void)setWindow:(NSNumber *)identifier shaded:(BOOL)shaded;

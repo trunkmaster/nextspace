@@ -40,6 +40,10 @@ arguments for staged binaries. The greeter publishes class `greeter`; the user
 launcher selects `user` and clears `GREETD_SOCK`. See
 [`Login/README.md`](../Login/README.md) for the candidate's remaining gates.
 
+The user launcher starts the installed PolicyKit authentication agent after
+Wayland is ready. The supervisor owns its lifetime and also accepts a different
+agent with `--authentication-agent EXECUTABLE`.
+
 With `--private-bus`, the supervisor owns a fresh `dbus-daemon` and publishes the
 actual display sockets, runtime directory, native backend and desktop metadata
 before starting Workspace or an input method. `DISPLAY` remains unset.

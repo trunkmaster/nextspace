@@ -222,8 +222,15 @@ static void decoration_update(struct nextspace_toplevel *view)
   view_geometry(view, &geometry);
   int width = geometry.width, height = geometry.height;
   struct ns_frame_extents insets = view->frame;
-  int scale = frame->content && frame->content->primary_output ?
-    lroundf(frame->content->primary_output->output->scale * 120) : 120;
+  struct wlr_output *output = frame->content && frame->content->primary_output ?
+    frame->content->primary_output->output : NULL;
+  if (!output) {
+    /* A browser may paint through subsurfaces while its root has no primary
+       output. Its visible server frame still belongs to a physical output. */
+    struct nextspace_output *head = policy_size_output(view, 0, NULL);
+    if (head) output = head->wlr_output;
+  }
+  int scale = output ? lroundf(output->scale * 120) : 120;
   uint32_t state = decoration_title_state(view);
   unsigned pressed = view->server->decoration_pressed == view ? view->server->decoration_button : 0;
   unsigned style = decoration_style(view);
@@ -363,6 +370,15 @@ static void decoration_commit(struct nextspace_toplevel *view)
     policy_update_clip(view);
     policy_size_geometry(view);
   }
+  if (enabled) {
+    /* GTK can retain transparent resize margins around the window geometry
+     * after requesting a server frame. Keep those pixels and their input
+     * region out of the frame, including after a client geometry change. */
+    struct wlr_box content;
+    wlr_xdg_surface_get_geometry(view->xdg_toplevel->base, &content);
+    wlr_scene_subsurface_tree_set_clip(&view->content_tree->node,
+      decoration_visible(view) ? &content : NULL);
+  }
   decoration_update(view);
 }
 
@@ -467,10 +483,14 @@ static bool decoration_double_click(struct nextspace_toplevel *view, uint32_t bu
 {
   struct nextspace_server *server = view->server;
   bool paired = server->decoration_click_view == view->id && server->decoration_click_button == button &&
-    time - server->decoration_click_time <= server->double_click_time;
+    time - server->decoration_click_time <= server->double_click_time &&
+    fabs(server->cursor->x - server->decoration_click_x) < DECORATION_MOVE_THRESHOLD &&
+    fabs(server->cursor->y - server->decoration_click_y) < DECORATION_MOVE_THRESHOLD;
   server->decoration_click_view = paired ? 0 : view->id;
   server->decoration_click_button = button;
   server->decoration_click_time = time;
+  server->decoration_click_x = server->cursor->x;
+  server->decoration_click_y = server->cursor->y;
   return paired;
 }
 
@@ -505,6 +525,16 @@ static bool decoration_pointer_button(struct nextspace_server *server,
     server->decoration_pressed = NULL; server->decoration_button = 0;
     finish_cursor_mode(server, false);
     if (view == pressed && action == part && button == 0x110) {
+      if (action == DECORATION_TITLE && server->decoration_title_pair &&
+          fabs(server->cursor->x - server->decoration_click_x) < DECORATION_MOVE_THRESHOLD &&
+          fabs(server->cursor->y - server->decoration_click_y) < DECORATION_MOVE_THRESHOLD) {
+        uint32_t mods = server->decoration_title_mods;
+        unsigned axes = (mods & WLR_MODIFIER_CTRL ? MAXIMIZE_VERTICAL : 0) |
+          (mods & WLR_MODIFIER_SHIFT ? MAXIMIZE_HORIZONTAL : 0);
+        if (!mods) policy_set_shaded(view, !view->shaded);
+        else if (axes && (decoration_style(view) & 8))
+          policy_set_size_state(view, view->maximized ^ axes, false, NULL);
+      }
       if (action == DECORATION_CLOSE) wlr_xdg_toplevel_send_close(view->xdg_toplevel);
       if (action == DECORATION_MINIMIZE) policy_set_minimized(view, true);
     }
@@ -526,21 +556,16 @@ static bool decoration_pointer_button(struct nextspace_server *server,
   server->decoration_pressed = view; server->decoration_button = part;
   server->decoration_press_button = button;
   bool paired = part == DECORATION_TITLE && decoration_double_click(view, button, time);
+  server->decoration_title_pair = paired && button == 0x110;
+  server->decoration_title_mods = mods;
   if (part != DECORATION_TITLE) server->decoration_click_view = 0;
   if (part == DECORATION_TITLE) {
     if (button == 0x110 && (mods & WLR_MODIFIER_SHIFT) && !(mods & WLR_MODIFIER_CTRL))
       view->selected = !view->selected;
     if (button == 0x112 && paired) view->selected = !view->selected; /* BTN_MIDDLE */
-    if (paired && button == 0x110) {
-      unsigned axes = (mods & WLR_MODIFIER_CTRL ? MAXIMIZE_VERTICAL : 0) |
-        (mods & WLR_MODIFIER_SHIFT ? MAXIMIZE_HORIZONTAL : 0);
-      if (!mods) policy_set_shaded(view, !view->shaded);
-      else if (axes && (decoration_style(view) & 8))
-        policy_set_size_state(view, view->maximized ^ axes, false, NULL);
-    }
   }
   decoration_update(view);
-  if (part == DECORATION_TITLE && button == 0x110 && !paired &&
+  if (part == DECORATION_TITLE && button == 0x110 &&
       !((mods & WLR_MODIFIER_SHIFT) && !(mods & WLR_MODIFIER_CTRL)))
     begin_interactive(view, NEXTSPACE_CURSOR_MOVE, 0, true);
   uint32_t edges = part == DECORATION_TOP ? WLR_EDGE_TOP :

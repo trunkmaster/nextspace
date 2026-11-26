@@ -31,6 +31,16 @@
 #import "BGProcess.h"
 #import "Processes.h"
 
+#if NEXTSPACE_BUILD_WAYLAND
+#import "WSDesktopApplications.h"
+
+static WSDesktopApplication *desktopApplication(NSDictionary *process)
+{
+  if (![process[@"NSApplicationUsesDistributedObjects"] isEqual:@NO]) return nil;
+  return WSDesktopApplicationForWindowID(process[@"NSApplicationName"]);
+}
+#endif
+
 @implementation Processes
 
 static Processes *shared = nil;
@@ -191,6 +201,10 @@ static Processes *shared = nil;
     NSDictionary *app = [[manager applications] objectAtIndex:rowIndex];
 
     if ([identifier isEqualToString:@"AppName"]) {
+#if NEXTSPACE_BUILD_WAYLAND
+      NSString *displayName = [desktopApplication(app) name];
+      if (displayName) return displayName;
+#endif
       return [app objectForKey:@"NSApplicationName"];
     } else {
       if ([app objectForKey:@"StartingUp"] == nil) {
@@ -286,7 +300,12 @@ static Processes *shared = nil;
 
   // Name
   name = appInfo[@"NSApplicationName"];
+#if NEXTSPACE_BUILD_WAYLAND
+  WSDesktopApplication *desktop = desktopApplication(appInfo);
+  [appName setStringValue:[desktop name] ?: name];
+#else
   [appName setStringValue:name];
+#endif
 
   // Status: and Path:
   if ([appInfo objectForKey:@"StartingUp"] != nil) {
@@ -304,6 +323,9 @@ static Processes *shared = nil;
 
   // Icon
   icon = appInfo[@"NSApplicationIcon"];
+#if NEXTSPACE_BUILD_WAYLAND
+  if (!icon) icon = [desktop image];
+#endif
   // NSDebugLLog(@"Processes", @"showApp: icon class name: %@ [%@]", [icon className], icon);
   if ([name isEqualToString:@"Workspace"]) {
     [appIcon setImage:[NSApp applicationIconImage]];

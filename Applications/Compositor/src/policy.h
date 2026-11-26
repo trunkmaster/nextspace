@@ -5,6 +5,8 @@ struct nextspace_layer {
   int level;
 };
 
+enum { MAIN_MENU_LEVEL = 20, ACTIVE_DIALOG_LEVEL = MAIN_MENU_LEVEL + 1, MODAL_PANEL_LEVEL = 100 };
+
 static struct wlr_scene_tree *policy_layer(struct nextspace_server *server, int level)
 {
   struct nextspace_layer *layer, *higher = NULL;
@@ -39,11 +41,19 @@ static bool policy_descendant(struct nextspace_toplevel *view, struct nextspace_
 
 static int policy_effective_level(struct nextspace_toplevel *view, struct nextspace_toplevel *focused)
 {
+  int level = view->level;
   struct nextspace_toplevel *ancestor = view;
-  for (unsigned depth = 0; ancestor && depth < 64; depth++, ancestor = policy_parent(ancestor))
+  for (unsigned depth = 0; ancestor && depth < 64; depth++, ancestor = policy_parent(ancestor)) {
     if (ancestor->fullscreen && policy_descendant(focused, ancestor))
-      return view->level < 100 ? 100 : view->level;
-  return view->level;
+      return level < MODAL_PANEL_LEVEL ? MODAL_PANEL_LEVEL : level;
+    /* A focused foreign dialog can overlap its detached menu. Carry its
+       focused transient chain to the same level to keep the child visible. */
+    if (level <= MAIN_MENU_LEVEL && ancestor->level <= MAIN_MENU_LEVEL &&
+        !ancestor->application_window && policy_parent(ancestor) &&
+        policy_descendant(focused, view))
+      level = ACTIVE_DIALOG_LEVEL;
+  }
+  return level;
 }
 
 static void policy_focus_layers(struct nextspace_server *server, struct nextspace_toplevel *focused)
@@ -170,6 +180,27 @@ static bool policy_visible(struct nextspace_toplevel *view)
     (view->sticky || view->desktop == view->server->desktop);
 }
 
+static bool policy_can_focus(struct nextspace_toplevel *view)
+{
+  return view && view->mapped && policy_visible(view) &&
+    (!view->application_window || view->application_window->accepts_focus);
+}
+
+static struct nextspace_toplevel *policy_modal_child(struct nextspace_toplevel *parent)
+{
+  if (!parent) return NULL;
+  struct nextspace_toplevel *view;
+  wl_list_for_each(view, &parent->server->toplevels, link) {
+    bool native_modal = view->application_window && view->level == MODAL_PANEL_LEVEL;
+    if (view != parent && policy_can_focus(view) && (native_modal || view->xdg_modal) &&
+        policy_descendant(view, parent))
+      return view;
+  }
+  return NULL;
+}
+
+static void policy_menu_geometry_changed(struct nextspace_toplevel *menu);
+
 static void policy_apply_visibility(struct nextspace_toplevel *view)
 {
   bool visible = policy_visible(view);
@@ -192,6 +223,7 @@ static void policy_apply_visibility(struct nextspace_toplevel *view)
     decoration_update_all(view->server);
   }
   decoration_update(view);
+  if (visible) policy_menu_geometry_changed(view);
 }
 
 static void policy_set_presented(struct nextspace_toplevel *view, bool presented)
@@ -211,11 +243,13 @@ static void policy_set_client_presented(struct nextspace_toplevel *view, bool pr
      focus when shown again. xdg-foreign authenticates cross-client parenting;
      unrelated/background windows retain the ordinary activation-token path. */
   if (presented && policy_visible(view) && view->application_window &&
-      view->application_window->accepts_focus && view->level == 100 &&
-      view->xdg_toplevel && view->xdg_toplevel->parent &&
-      view->server->seat->keyboard_state.focused_surface ==
+      view->application_window->accepts_focus && view->level == MODAL_PANEL_LEVEL &&
+      view->xdg_toplevel && view->xdg_toplevel->parent) {
+    contain_native_modal(view);
+    if (view->server->seat->keyboard_state.focused_surface ==
         view->xdg_toplevel->parent->base->surface)
-    focus_toplevel(view, view_surface(view));
+      focus_toplevel(view, view_surface(view));
+  }
   shell_window_changed(view);
 }
 
@@ -258,6 +292,114 @@ static struct nextspace_output *policy_size_output(struct nextspace_toplevel *vi
   return best;
 }
 
+static struct wlr_box foreign_window_minimum(struct nextspace_toplevel *view)
+{
+  const struct wlr_xdg_toplevel_state *state = &view->xdg_toplevel->current;
+  struct wlr_box minimum = {.width = state->min_width, .height = state->min_height};
+  if (decoration_visible(view)) {
+    minimum.width += ns_frame_horizontal(view->frame);
+    minimum.height += ns_frame_vertical(view->frame);
+  }
+  return minimum;
+}
+
+static bool is_detached_main_menu(struct nextspace_toplevel *view)
+{
+  return view->mapped && view->application_window && view->style == 0 &&
+    view->level == MAIN_MENU_LEVEL && policy_visible(view);
+}
+
+static bool policy_cancel_attached_menu(struct nextspace_server *server)
+{
+  if (wlr_seat_keyboard_has_grab(server->seat)) return false;
+
+  /* Detached menus retain the document's keyboard focus. Use the normal
+     popup dismissal lifecycle to cancel their visible submenu on Escape. */
+  struct nextspace_popup *popup;
+  wl_list_for_each_reverse(popup, &server->popups, link) {
+    if (!popup->holder || !popup->xdg_popup->base->surface->mapped) continue;
+    struct nextspace_toplevel *owner = popup_owner(popup);
+    int x, y;
+    if (!owner || !is_detached_main_menu(owner) ||
+        !wlr_scene_node_coords(&popup->holder->node, &x, &y)) continue;
+    policy_dismiss_popups(owner);
+    policy_refresh_pointer(server);
+    return true;
+  }
+  return false;
+}
+
+static void policy_update_menu_clips(struct nextspace_server *server)
+{
+  struct nextspace_toplevel *focused =
+    view_for_surface(server, server->seat->keyboard_state.focused_surface);
+  struct nextspace_output *output = focused && focused->compact_menu && !focused->fullscreen ?
+    policy_size_output(focused, 0, NULL) : NULL;
+  struct wlr_box work = {0};
+  if (output) output_work_area(output, &work);
+
+  struct nextspace_toplevel *menu;
+  wl_list_for_each(menu, &server->toplevels, link) {
+    if (!is_detached_main_menu(menu) && !menu->menu_clip.height) continue;
+    struct wlr_box frame, overlap;
+    view_geometry(menu, &frame);
+    frame.x = menu->scene_tree->node.x;
+    frame.y = menu->scene_tree->node.y;
+    bool compact = output && is_detached_main_menu(menu) && frame.x == work.x &&
+      wlr_box_intersection(&overlap, &work, &frame);
+    int height = 0;
+    if (compact) {
+      struct wlr_box header = frame;
+      if (header.height > DECORATION_TITLE_HEIGHT) header.height = DECORATION_TITLE_HEIGHT;
+      double x = server->cursor->x, y = server->cursor->y;
+      menu->menu_revealed = wlr_box_contains_point(&header, x, y) ||
+        (menu->menu_revealed && (wlr_box_contains_point(&frame, x, y) ||
+                               wlr_seat_pointer_has_grab(server->seat)));
+      if (!menu->menu_revealed) height = header.height;
+    } else {
+      menu->menu_revealed = false;
+    }
+    struct wlr_box clip = height ? (struct wlr_box){.width = frame.width, .height = height} :
+      (struct wlr_box){0};
+    if (clip.width == menu->menu_clip.width && clip.height == menu->menu_clip.height) continue;
+    menu->menu_clip = clip;
+    wlr_scene_subsurface_tree_set_clip(&menu->content_tree->node, height ? &clip : NULL);
+  }
+}
+
+static bool foreign_window_avoid_menus(struct nextspace_toplevel *view,
+    struct wlr_box *work, const struct wlr_box *minimum)
+{
+  int left = work->x, top = work->y;
+  struct nextspace_toplevel *menu;
+  wl_list_for_each(menu, &view->server->toplevels, link) {
+    if (!is_detached_main_menu(menu) || menu->scene_tree->node.x != work->x) continue;
+    struct wlr_box frame, overlap;
+    view_geometry(menu, &frame);
+    frame.x = menu->scene_tree->node.x;
+    frame.y = menu->scene_tree->node.y;
+    if (frame.width > work->width / 2 || !wlr_box_intersection(&overlap, work, &frame)) continue;
+    if (overlap.x + overlap.width > left) left = overlap.x + overlap.width;
+    if (overlap.height > DECORATION_TITLE_HEIGHT) overlap.height = DECORATION_TITLE_HEIGHT;
+    if (overlap.y + overlap.height > top) top = overlap.y + overlap.height;
+  }
+  if (left == work->x) return false;
+  if (!view->maximized && work->x + work->width - left >= minimum->width) {
+    work->width -= left - work->x;
+    work->x = left;
+    return false;
+  }
+
+  /* A movable menu can have its title strip well below the work area's top.
+     Overlay the strip when reserving that space would clip the window. */
+  int available_height = work->y + work->height - top;
+  if (available_height > 0 && available_height >= minimum->height) {
+    work->height = available_height;
+    work->y = top;
+  }
+  return true;
+}
+
 static bool policy_size_geometry(struct nextspace_toplevel *view)
 {
   if ((!view->maximized && !view->fullscreen) || !view->scene_tree) return false;
@@ -267,7 +409,14 @@ static bool policy_size_geometry(struct nextspace_toplevel *view)
   *id = output->id;
   struct wlr_box bounds;
   wlr_output_layout_get_box(view->server->output_layout, output->wlr_output, &bounds);
-  if (!view->fullscreen) output_work_area(output, &bounds);
+  view->compact_menu = false;
+  if (!view->fullscreen) {
+    output_work_area(output, &bounds);
+    if (!view->application_window && !policy_parent(view) && view->maximized == MAXIMIZE_BOTH) {
+      struct wlr_box minimum = foreign_window_minimum(view);
+      view->compact_menu = foreign_window_avoid_menus(view, &bounds, &minimum);
+    }
+  }
   int x = bounds.x, y = bounds.y;
   int width = bounds.width, height = bounds.height;
   if (!view->fullscreen) {
@@ -282,9 +431,40 @@ static bool policy_size_geometry(struct nextspace_toplevel *view)
     else view->normal_geometry.y = y;
   }
   view_move(view, x, y);
-  view_resize(view, width, height);
+  if (!view->application_window && view->maximized == MAXIMIZE_BOTH && !view->fullscreen)
+    view_fit_to_work_area(view, width, height);
+  else
+    view_resize(view, width, height);
+  policy_update_menu_clips(view->server);
   if (view->fullscreen_background) wlr_scene_rect_set_size(view->fullscreen_background, bounds.width, bounds.height);
   return true;
+}
+
+static void policy_menu_geometry_changed(struct nextspace_toplevel *menu)
+{
+  if (!is_detached_main_menu(menu)) return;
+  struct nextspace_server *server = menu->server;
+  struct nextspace_toplevel *view = view_for_surface(server, server->seat->keyboard_state.focused_surface);
+  if (!view || !view->automatically_placed || view->application_window ||
+      policy_parent(view) || view->fullscreen || view == server->grabbed_toplevel)
+    return;
+  struct nextspace_output *output = policy_size_output(view, 0, NULL);
+  if (!output) return;
+
+  /* A bridged menu can arrive after its document's first frame. Adjust the
+     compositor's placement once the actual menu width is available. */
+  struct wlr_box work;
+  output_work_area(output, &work);
+  struct wlr_box minimum = foreign_window_minimum(view);
+  bool compact = foreign_window_avoid_menus(view, &work, &minimum);
+  if (compact != view->compact_menu ||
+      view->scene_tree->node.x < work.x || view->scene_tree->node.y < work.y) {
+    if (view->maximized == MAXIMIZE_BOTH)
+      policy_size_geometry(view);
+    else if (!view->maximized)
+      place_foreign_window(view, NULL, output);
+  }
+  policy_update_menu_clips(server);
 }
 
 static void policy_center_fullscreen(struct nextspace_toplevel *view)

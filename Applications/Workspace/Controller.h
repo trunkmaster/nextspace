@@ -39,6 +39,7 @@
 @class Launcher;
 @class Finder;
 @class Preferences;
+@class WSApplicationsPanel;
 
 @interface Controller : NSObject
 {
@@ -68,6 +69,7 @@
   Processes *procPanel;
   NSMutableDictionary *mediaOperations;
   Launcher *launcher;
+  WSApplicationsPanel *applicationsPanel;
   Finder *finder;
   Preferences *preferences;
 

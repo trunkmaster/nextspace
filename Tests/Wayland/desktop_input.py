@@ -11,6 +11,10 @@ class Desktop:
     def __init__(self, root):
         self.root = Path(root)
 
+    def runtime_directory(self):
+        marker = self.root / 'xdg-runtime-path'
+        return Path(marker.read_text().strip()) if marker.is_file() else self.root / 'runtime'
+
     def command(self, value):
         with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as peer:
             peer.settimeout(12)

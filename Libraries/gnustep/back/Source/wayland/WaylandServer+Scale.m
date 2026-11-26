@@ -62,7 +62,7 @@ void WaylandDestroySurface(struct window *w)
   if (w->wlconfig->pointer.focus == w) w->wlconfig->pointer.focus = NULL;
   if (w->wlconfig->pointer.captured == w) w->wlconfig->pointer.captured = NULL;
   if (w->wlconfig->keyboard_focus == w) {
-    WaylandCancelRepeat(w->wlconfig);
+    WaylandResetKeyboardState(w->wlconfig);
     w->wlconfig->keyboard_focus = NULL;
   }
   [(WaylandCairoShmSurface *)w->wcs detach];
@@ -111,6 +111,17 @@ void WaylandSetupOutput(struct output *o)
 }
 
 @implementation WaylandServer (Backing)
+- (void)setOffscreenBackingScale:(CGFloat)scale forWindow:(int)number
+{
+  struct window *w = get_window_with_id(wlconfig, number);
+  if (!w || w->terminated || w->unscaled || w->configured ||
+      w->toplevel || w->popup || w->layer_surface ||
+      !isfinite(scale) || scale < .125 || scale > 8) return;
+  /* A private drawing window has no mapped surface to receive the
+     compositor's preferred scale. Allocate its real backing at the
+     embedding toolkit's requested density. */
+  WaylandSetScale(w, (uint32_t)lround(scale * 120));
+}
 - (CGFloat)backingScaleForWindow:(int)window
 {
   struct window *w = get_window_with_id(wlconfig, window);

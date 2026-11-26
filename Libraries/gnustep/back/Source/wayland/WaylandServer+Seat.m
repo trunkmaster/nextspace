@@ -64,7 +64,7 @@ seat_handle_capabilities(void *data, struct wl_seat *seat,
     }
   else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD) && wlconfig->keyboard)
     {
-      WaylandCancelRepeat(wlconfig);
+      WaylandResetKeyboardState(wlconfig);
       wlconfig->keyboard_focus = NULL;
       WaylandApplicationFocusChanged(wlconfig);
       if (wlconfig->seat_version >= WL_KEYBOARD_RELEASE_SINCE_VERSION)

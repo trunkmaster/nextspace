@@ -65,6 +65,9 @@ def capture_process_failure(process, artifacts, name):
 def pasteboard_storage(server, probe, env, artifacts):
     """Own native storage for a private test session before launching clients."""
     from integration import until
+    packaged = probe.with_name(server.name)
+    if packaged.is_file() and os.access(packaged, os.X_OK):
+        server = packaged
     started = time.monotonic()
     attempts = []
     log_path = artifacts/'gpbs.log'

@@ -28,6 +28,7 @@
 #import <Viewers/FileViewer.h>
 #import <Viewers/PathIcon.h>
 #import <Viewers/PathView.h>
+#import "Controller+NSWorkspace.h"
 #import "IconViewer.h"
 
 //=============================================================================
@@ -39,6 +40,7 @@
                   path:(NSString *)dirPath
               contents:(NSArray *)dirContents
              selection:(NSArray *)filenames
+      desktopLaunchers:(NSDictionary *)launchers
                 update:(BOOL)toUpdate
                animate:(BOOL)isDrawAnimation
 {
@@ -49,6 +51,7 @@
     directoryPath = [[NSString alloc] initWithString:dirPath];
     directoryContents = [dirContents mutableCopy];
     selectedFiles = [[NSArray alloc] initWithArray:filenames];
+    desktopLaunchers = [launchers copy];
     isUpdate = toUpdate;
     isAnimate = isDrawAnimation;
   }
@@ -56,29 +59,29 @@
   return self;
 }
 
+- (void)dealloc
+{
+  [directoryPath release];
+  [directoryContents release];
+  [selectedFiles release];
+  [desktopLaunchers release];
+  [super dealloc];
+}
+
 - (void)_updateItems:(NSMutableArray *)items fileView:(WMIconView *)view
 {
-  NXTIcon *icon;
-  NSMutableArray *itemsCopy = [items mutableCopy];
   NSArray *iconsCopy = [[view icons] copy];
 
   NSDebugLLog(@"IconViewer", @"_updateItems: %lu", [items count]);
 
-  // Remove non-existing items
-  for (NXTIcon *icon in iconsCopy) {
-    if ([items indexOfObject:[[icon label] text]] == NSNotFound) {
+  for (PathIcon *icon in iconsCopy) {
+    NSString *filename = [[[icon paths] firstObject] lastPathComponent];
+    if (![items containsObject:filename] || [desktopLaunchers objectForKey:filename]) {
       [view performSelectorOnMainThread:@selector(removeIcon:) withObject:icon waitUntilDone:YES];
-    }
-  }
-
-  // Leave in `items` array items to add.
-  for (NSString *filename in itemsCopy) {
-    icon = [view iconWithLabelString:filename];
-    if (icon) {
+    } else {
       [items removeObject:filename];
     }
   }
-  [itemsCopy release];
   [iconsCopy release];
 }
 
@@ -114,9 +117,10 @@
     path = [directoryPath stringByAppendingPathComponent:filename];
 
     anIcon = [[PathIcon alloc] init];
-    [anIcon setLabelString:filename];
-    [anIcon setIconImage:[[NSApp delegate] iconForFile:path]];
     [anIcon setPaths:[NSArray arrayWithObject:path]];
+    NSDictionary *launcher = [desktopLaunchers objectForKey:filename];
+    [anIcon setLabelString:[launcher objectForKey:@"name"] ?: filename];
+    [anIcon setIconImage:[launcher objectForKey:@"image"] ?: [[NSApp delegate] iconForFile:path]];
 
     [iconsToAdd addObject:anIcon];
     if ([selectedFiles containsObject:filename]) {
@@ -147,9 +151,8 @@
   }
 
   if ((isUpdate != NO) && selectedFiles && ([selectedFiles count] != [selectedIcons count])) {
-    NXTIcon *icon;
-    for (NSString *filename in selectedFiles) {
-      if ((icon = [iconView iconWithLabelString:filename])) {
+    for (PathIcon *icon in [iconView icons]) {
+      if ([selectedFiles containsObject:[[[icon paths] firstObject] lastPathComponent]]) {
         [selectedIcons addObject:icon];
       }
     }
@@ -162,9 +165,6 @@
   [selectedIcons release];
   [iconsToAdd release];
 
-  [directoryPath release];
-  [directoryContents release];
-  [selectedFiles release];
 }
 
 - (BOOL)isReady
@@ -452,11 +452,21 @@ static NSRect viewFrame;
   
   path = [rootPath stringByAppendingPathComponent:dirPath];
   dirContents = [_owner directoryContentsAtPath:dirPath forPath:nil];
+  // GTK icon lookup belongs to Workspace's main thread.
+  NSDictionary *launcherNames = [[NSApp delegate] desktopLauncherNamesInDirectory:path];
+  NSMutableDictionary *launchers = [NSMutableDictionary dictionaryWithCapacity:[launcherNames count]];
+  for (NSString *filename in launcherNames) {
+    NSString *fullPath = [path stringByAppendingPathComponent:filename];
+    NSImage *image = [[NSApp delegate] iconForFile:fullPath];
+    [launchers setObject:@{@"name": [launcherNames objectForKey:filename], @"image": image}
+                  forKey:filename];
+  }
 
   itemsLoader = [[ViewerItemsLoader alloc] initWithIconView:iconView
                                                        path:path
                                                    contents:dirContents
                                                   selection:filenames
+                                            desktopLaunchers:launchers
                                                      update:updateOnDisplay
                                                     animate:doAnimation];
   [itemsLoader addObserver:self forKeyPath:@"isFinished" options:0 context:self];
@@ -558,8 +568,9 @@ static NSRect viewFrame;
 
   NSDebugLLog(@"IconViewer", @"IconView: Observer `%@` of '%@' was called.", [self className],
               keyPath);
-  for (NXTIcon *icon in [iconView icons]) {
-    [icon setEditable:YES];
+  for (PathIcon *icon in [iconView icons]) {
+    BOOL launcher = [[NSApp delegate] desktopLauncherNameForPath:[[icon paths] firstObject]] != nil;
+    [icon setEditable:!launcher];
     [icon setDelegate:self];
     [icon setTarget:self];
     [icon setDoubleAction:@selector(open:)];
@@ -594,9 +605,9 @@ static NSRect viewFrame;
   if (anIconView != iconView)
     return;
 
-  for (NXTIcon *icon in selectedIcons) {
+  for (PathIcon *icon in selectedIcons) {
     [icon setShowsExpandedLabelWhenSelected:showsExpanded];
-    [selected addObject:[icon labelString]];
+    [selected addObject:[[[icon paths] firstObject] lastPathComponent]];
   }
 
   NSDebugLLog(@"IconViewer", @"[IconViewer(%@)]: selection did change to: %@.", currentPath,

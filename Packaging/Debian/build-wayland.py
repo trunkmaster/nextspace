@@ -16,6 +16,7 @@ from common import digest, source_digest, snapshot_sources, run, source_files as
 PACKAGE = 'nextspace-wayland-compositor'
 PREFIX = 'usr/NextSpace'
 LIBDIR = 'lib/nextspace-wayland'
+MENU_PATH = 'etc/xdg/menus/nextspace-applications.menu'
 LAUNCHERS = ('nextspace-wayland-session', 'nextspace-wayland-greeter', 'nextspace-wayland-locker',
     'nextspace-wayland-capture')
 SOURCE_DIRS = ('Applications/Compositor', 'Applications/Session', 'Protocols',
@@ -40,7 +41,7 @@ def source_files(repo):
          'Libraries/gnustep/ProgressSpinners.svg',
          'Libraries/gnustep/ProgressStripes.svg',
          'Applications/Artwork/Fonts/TeXGyreHeros/GUST-FONT-LICENSE.txt',
-         *['OS/Linux/usr/NextSpace/bin/' + name for name in LAUNCHERS]])
+         'OS/Linux/' + MENU_PATH, *['OS/Linux/usr/NextSpace/bin/' + name for name in LAUNCHERS]])
 
 
 def build(repo, work, output, version, maintainer, dependency):
@@ -94,6 +95,9 @@ def build(repo, work, output, version, maintainer, dependency):
             target = package / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(stage / relative, target)
+        menu = package / MENU_PATH
+        menu.parent.mkdir(parents=True)
+        shutil.copy2(stage / MENU_PATH, menu)
         docs = package / 'usr/share/doc' / PACKAGE
         docs.mkdir(parents=True)
         shutil.copy2(source / 'LICENSE', docs / 'LICENSE.nextspace')
@@ -113,10 +117,12 @@ def build(repo, work, output, version, maintainer, dependency):
         assert dependencies.startswith('shlibs:Depends='), dependencies
         dependencies = dependencies.split('=', 1)[1] + ', dbus-daemon, swaylock (>= 1.8.2)'
         built = write_binary(package, binary_package, dict(Package=PACKAGE, Version=version, Architecture=architecture,
-            Section='x11', Priority='optional', Maintainer=maintainer, Depends=dependencies),
+            Section='x11', Priority='optional', Maintainer=maintainer, Depends=dependencies,
+            Recommends='mate-polkit'),
             'NEXTSPACE Wayland compositor and supervised sessions\n'
             'Wayland compositor and session supervisor for an existing NEXTSPACE\n'
-            'installation, including a private pinned wlroots library.')
+            'installation, including a private pinned wlroots library.',
+            conffiles=('/' + MENU_PATH,))
         payload_hashes = built['payload_hashes']
     with tarfile.open(source_package, 'w:gz') as archive:
         inputs = source / 'build-inputs.json'

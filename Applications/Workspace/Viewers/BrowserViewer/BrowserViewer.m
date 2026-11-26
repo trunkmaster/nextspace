@@ -30,6 +30,7 @@
 #import <DesktopKit/Utilities.h>
 
 #import <Workspace.h>
+#import "Controller+NSWorkspace.h"
 #import <Preferences/Browser/BrowserPrefs.h>
 
 #import "BrowserViewer.h"
@@ -156,9 +157,6 @@
 //=============================================================================
 
 @interface BrowserCell : NSBrowserCell
-{
-  NSString *fullTitle;
-}
 @end
 
 @implementation BrowserCell
@@ -180,7 +178,8 @@
     return;
 
   attrs = [aString attributesAtIndex:0 effectiveRange:NULL];
-  sString = NXTShortenString([aString string], aRect.size.width, [self font],
+  NSString *name = [self representedObject] ?: [aString string];
+  sString = NXTShortenString(name, aRect.size.width, [self font],
                             NXSymbolElement, NXTDotsAtRight);
   saString = [[NSAttributedString alloc] initWithString:sString
                                              attributes:attrs];
@@ -604,7 +603,7 @@
 
   for (i=[view lastColumn]; i>=0; i--) {
     path = [view pathToColumn:i];
-    if ([path isEqualToString:reloadPath]) {
+    if ([[path stringByStandardizingPath] isEqualToString:[reloadPath stringByStandardizingPath]]) {
       [self reloadColumn:i];
       break;
     }
@@ -640,12 +639,13 @@
   NSString *path = [view pathToColumn:column];
   NSString *fullPath;
   NSArray  *dirContents;
+  NSString *directory = [rootPath stringByAppendingPathComponent:path];
+  NSDictionary *launchers = [[NSApp delegate] desktopLauncherNamesInDirectory:directory];
 
   NSDebugLLog(@"Browser", @"<NSBrowser> load coumn:%@ for path:%@ %li/%li",
         path, [view path], [view selectedColumn], column);
 
-  if ([[view selectedCell] isLeaf] ||     // Is not directory
-      [[view selectedCells] count] > 1) { // Multiple directories selected
+  if (!launchers && ([[view selectedCell] isLeaf] || [[view selectedCells] count] > 1)) {
     if (![[view path] isEqualToString:@"/"]) {
       return;
     }
@@ -658,7 +658,6 @@
   // Get sorted directory contents
   fullPath = [rootPath stringByAppendingPathComponent:currentPath];
   dirContents = [fileViewer directoryContentsAtPath:path forPath:fullPath];
-  fullPath = [self fullPath];
 
   int i = 0;
   if ([matrix numberOfRows] < [dirContents count]) {
@@ -669,7 +668,7 @@
   }
   
   dispatch_sync(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_LOW, 0), ^{
-      NSString *fPath = [NSString stringWithString:fullPath];
+      NSString *fPath = directory;
       NSArray  *dc = [dirContents copy];
     
       // Fill column
@@ -704,6 +703,7 @@
         }
       
         [bc setTitle:fileName];
+        [bc setRepresentedObject:[launchers objectForKey:fileName]];
         [bc setLoaded:YES];
         // [sender displayColumn:column];
       }

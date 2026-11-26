@@ -3,7 +3,7 @@ RUN apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no
     clang cmake git libbsd-dev uuid-dev libblocksruntime-dev libcups2-dev \
     libavahi-compat-libdnssd-dev libdbus-1-dev libpam0g-dev procps \
     libxkbfile-dev libmagic-dev libudisks2-dev libupower-glib-dev libpulse-dev \
-    libxcomposite-dev libxdamage-dev libxrender-dev dbus-daemon dpkg-dev patchelf desktop-file-utils \
+    libxcomposite-dev libxdamage-dev libxrender-dev libgtk-3-dev librsvg2-dev dbus-daemon dpkg-dev patchelf desktop-file-utils \
     libpipewire-0.3-dev libinih-dev python3-dbus python3-gi unzip arj lhasa macutils \
     xdg-desktop-portal=1.20.3+ds-1 pipewire=1.4.2-1 wireplumber=0.5.8-2 \
     && rm -rf /var/lib/apt/lists/*

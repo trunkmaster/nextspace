@@ -1,0 +1,67 @@
+--- a/Source/NSPasteboard.m
++++ b/Source/NSPasteboard.m
+@@ -552,6 +552,24 @@
+ #import "AppKit/NSFileWrapper.h"
+ #import "GNUstepGUI/GSServicesManager.h"
+ #import "GNUstepGUI/GSPasteboardServer.h"
++#import "GNUstepGUI/GSDisplayServer.h"
++
++@protocol GSFocusedPasteboardData
++- (NSArray *)types;
++- (NSData *)dataForType:(NSString *)type;
++@end
++@interface GSDisplayServer (GSFocusedPasteboard)
++- (id<GSFocusedPasteboardData>)GSFocusedPasteboardOffer:(NSString *)name;
++@end
++
++/* A focused transport may have a newer selection than shared storage.
++   Named boards, saved history and other backends keep their normal server. */
++static id<GSFocusedPasteboardData> focusedOffer(NSPasteboard *board)
++{
++  GSDisplayServer *server = GSCurrentServer();
++  return [server respondsToSelector:@selector(GSFocusedPasteboardOffer:)]
++    ? [server GSFocusedPasteboardOffer:[board name]] : nil;
++}
+ 
+ /*
+  * FIXME
+@@ -1763,6 +1781,19 @@
+ {
+   NSString *type = nil;
+ 
++  id<GSFocusedPasteboardData> offer = useHistory ? nil : focusedOffer(self);
++  if (offer)
++    {
++      NSArray *available = [offer types];
++      NSUInteger i, count = [types count];
++      for (i = 0; i < count; i++)
++        {
++          type = [types objectAtIndex:i];
++          if ([available containsObject:type]) return type;
++        }
++      return nil;
++    }
++
+   NS_DURING
+     {
+       int	count = 0;
+@@ -1789,6 +1820,9 @@
+ {
+   NSArray *result = nil;
+ 
++  id<GSFocusedPasteboardData> offer = useHistory ? nil : focusedOffer(self);
++  if (offer) return [offer types];
++
+   NS_DURING
+     {
+       int	count = 0;
+@@ -1836,6 +1870,9 @@
+ - (NSData*) dataForType: (NSString*)dataType
+ {
+   NSData	*d = nil;
++
++  id<GSFocusedPasteboardData> offer = useHistory ? nil : focusedOffer(self);
++  if (offer) return [offer dataForType:dataType];
+ 
+   NS_DURING
+     {

@@ -124,6 +124,8 @@ FRAMEWORKS_RUN_DEPS="
 "
 #--- Applications
 APPS_BUILD_DEPS="
+    libgtk-3-dev
+    librsvg2-dev
     libfontconfig-dev
     libxft-dev
     libxinerama-dev
@@ -134,6 +136,9 @@ APPS_BUILD_DEPS="
     libpam0g-dev
 "
 APPS_RUN_DEPS="
+    libgtk-3-0
+    librsvg2-2
+    hicolor-icon-theme
     fontconfig
     libfontconfig1
     libxft2

@@ -27,6 +27,7 @@
 
 #import "FileViewer.h"
 #import "PathIcon.h"
+#import "Controller+NSWorkspace.h"
 #import "PathView.h"
 #import "PathViewScroller.h"
 
@@ -270,7 +271,11 @@
 
   // Last icon
   pathIcon = [icons lastObject];
-  [pathIcon setEditable:YES];
+  NSArray *selectedPaths = [pathIcon paths];
+  NSString *launcher = [selectedPaths count] == 1 ?
+    [[NSApp delegate] desktopLauncherNameForPath:[selectedPaths firstObject]] : nil;
+  if (launcher) [pathIcon setLabelString:launcher];
+  [pathIcon setEditable:!launcher];
   [pathIcon setNextKeyView:[theViewer keyView]];
 
   // Last icon label

@@ -19,7 +19,7 @@
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
     THE SOFTWARE.
   </copyright>
-  <interface name="nextspace_shell_v1" version="20">
+  <interface name="nextspace_shell_v1" version="23">
     <description summary="session-authorized desktop window control">
       Only the Wayland connection supplied by the session supervisor can see or
       bind this global. An application ID, PID or same-user public connection
@@ -44,6 +44,7 @@
       <entry name="minimized" value="8" since="2"/>
       <entry name="shaded" value="16" since="3"/>
       <entry name="not_presented" value="32" since="4"/>
+      <entry name="client_hidden" value="64" since="23" summary="the client hid this mapped window"/>
     </enum>
     <request name="destroy" type="destructor"/>
     <request name="snapshot"/>
@@ -383,6 +384,25 @@
       </description>
       <arg name="id" type="uint"/><arg name="parent_id" type="uint"/>
     </event>
+    <request name="set_focus_return" since="21">
+      <description summary="record the focus return window for a private accessory">
+        The authorized shell can name the document that opened a focused
+        accessory when the accessory has no xdg-toplevel parent. The first
+        mapped owner is kept for the lifetime of the accessory mapping.
+        The compositor only uses it when the accessory unmaps with focus
+        and the owner is visible and accepts focus.
+      </description>
+      <arg name="accessory_id" type="uint"/><arg name="owner_id" type="uint"/>
+    </request>
+    <request name="set_detached_menu_owner" since="22">
+      <description summary="associate the selected menu host with its application">
+        The shell reports the acknowledged binding for the session's native
+        menu host. Zero clears the binding. The compositor may use an actual
+        mouse gesture on a menu owned by this host to authorize one clipboard
+        update by the focused application if it owns the bound window.
+      </description>
+      <arg name="host_pid" type="uint"/><arg name="owner_id" type="uint"/>
+    </request>
   </interface>
   <interface name="nextspace_output_configuration_v1" version="1">
     <description summary="compositor-owned test, apply, confirm and rollback">

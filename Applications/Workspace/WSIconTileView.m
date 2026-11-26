@@ -24,6 +24,7 @@
 }
 - (void)setImage:(NSImage *)image
 {
+  if ([_imageCell image] == image) return;
   [_imageCell setImage:image];
   [self setNeedsDisplay:YES];
 }

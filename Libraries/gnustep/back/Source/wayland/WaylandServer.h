@@ -175,6 +175,7 @@ typedef struct _WaylandConfig
   } xkb;
   int modifiers;
   struct window *keyboard_focus;
+  uint32_t keyboard_press_serial;
   NSTimer *repeat_timer;
   int repeat_rate, repeat_delay;
   uint32_t repeat_key;
@@ -305,6 +306,7 @@ void WaylandReportScreen(struct window *window);
 void WaylandSetPosition(struct window *window, float x, float y);
 void WaylandApplySizeHints(struct window *window);
 void WaylandCancelRepeat(WaylandConfig *config);
+void WaylandResetKeyboardState(WaylandConfig *config);
 void WaylandApplicationFocusChanged(WaylandConfig *config);
 void WaylandCancelDeactivation(WaylandConfig *config);
 BOOL WaylandHasPendingActivation(WaylandConfig *config);

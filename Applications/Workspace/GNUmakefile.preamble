@@ -27,8 +27,8 @@ ADDITIONAL_GUI_LIBS += -lSystemKit -lDesktopKit -lSoundKit -lCoreFoundation
 
 #
 ifeq ($(NEXTSPACE_BUILD_WAYLAND),1)
-ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags glib-2.0`
-ADDITIONAL_GUI_LIBS += `pkg-config --libs glib-2.0`
+ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags gio-unix-2.0 gtk+-3.0 librsvg-2.0`
+ADDITIONAL_GUI_LIBS += `pkg-config --libs gio-unix-2.0 gtk+-3.0 librsvg-2.0`
 else
 ADDITIONAL_GUI_LIBS += -lX11
 # Window manager addons

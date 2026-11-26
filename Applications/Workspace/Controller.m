@@ -37,6 +37,9 @@
 #include "CoreFoundationBridge.h"
 #import "Session.h"
 #import "WindowManager.h"
+#if NEXTSPACE_BUILD_WAYLAND
+#import "WSApplicationsPanel.h"
+#endif
 
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
@@ -220,6 +223,8 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
     [launcher deactivate];
     [launcher release];
   }
+  [applicationsPanel release];
+  applicationsPanel = nil;
 
   // Viewers
   for (FileViewer *fv in _fvs) {
@@ -588,6 +593,15 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 
   // Fill menu 'View' with file viewers
   [self _loadViewMenu:[viewMenuItem submenu]];
+
+#if NEXTSPACE_BUILD_WAYLAND
+  NSMenu *menu = [NSApp mainMenu];
+  NSMenuItem *applications = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Applications", @"")
+    action:@selector(showApplications:) keyEquivalent:@""];
+  [applications setTarget:self];
+  [menu insertItem:applications atIndex:MIN(1, [menu numberOfItems])];
+  [applications release];
+#endif
 
   // File Viewers and Console
   fileViewers = [[NSMutableArray alloc] init];
@@ -1165,6 +1179,14 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   }
   [launcher activate];
 }
+
+#if NEXTSPACE_BUILD_WAYLAND
+- (void)showApplications:(id)sender
+{
+  if (!applicationsPanel) applicationsPanel = [[WSApplicationsPanel alloc] init];
+  [applicationsPanel show];
+}
+#endif
 
 // Dock
 - (void)setDockVisibility:(id)sender

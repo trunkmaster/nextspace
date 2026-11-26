@@ -433,7 +433,8 @@ static void application_layout_changed(struct wl_listener *listener, void *data)
   outputs_changed(server);
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &server->toplevels, link) {
-    if (policy_size_geometry(view)) continue;
+    if (policy_size_geometry(view) || fit_foreign_window_on_layout_change(view) ||
+        contain_native_modal(view)) continue;
     int x = view->scene_tree->node.x, y = view->scene_tree->node.y;
     constrain_position(view, &x, &y);
     view_move(view, x, y);

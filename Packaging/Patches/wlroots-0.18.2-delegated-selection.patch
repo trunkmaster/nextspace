@@ -1,0 +1,53 @@
+--- a/include/wlr/types/wlr_seat.h
++++ b/include/wlr/types/wlr_seat.h
+@@ -298,6 +298,9 @@
+ 	} events;
+ 
+ 	void *data;
++
++	uint32_t (*selection_serial_resolver)(struct wlr_seat_client *, uint32_t, void *);
++	void *selection_serial_resolver_data;
+ };
+ 
+ struct wlr_seat_pointer_request_set_cursor_event {
+--- a/include/wlr/types/wlr_data_device.h
++++ b/include/wlr/types/wlr_data_device.h
+@@ -150,6 +150,15 @@
+ 	struct wl_display *display);
+ 
+ /**
++ * Resolve the serial of a clipboard request associated with an interaction
++ * delegated to the client by the compositor. The resolver must return a
++ * serial issued to this client on this seat, or the unchanged request serial.
++ * The usual validation still runs. This does not affect primary selection.
++ */
++void wlr_seat_set_selection_serial_resolver(struct wlr_seat *seat,
++	uint32_t (*resolver)(struct wlr_seat_client *, uint32_t, void *), void *data);
++
++/**
+  * Requests a selection to be set for the seat. If the request comes from
+  * a client, then set `client` to be the matching seat client so that this
+  * function can verify that the serial provided was once sent to the client
+--- a/types/data_device/wlr_data_device.c
++++ b/types/data_device/wlr_data_device.c
+@@ -141,9 +141,20 @@
+ 	}
+ }
+ 
++void wlr_seat_set_selection_serial_resolver(struct wlr_seat *seat,
++		uint32_t (*resolver)(struct wlr_seat_client *, uint32_t, void *),
++		void *data) {
++	seat->selection_serial_resolver = resolver;
++	seat->selection_serial_resolver_data = data;
++}
++
+ void wlr_seat_request_set_selection(struct wlr_seat *seat,
+ 		struct wlr_seat_client *client,
+ 		struct wlr_data_source *source, uint32_t serial) {
++	if (client && seat->selection_serial_resolver) {
++		serial = seat->selection_serial_resolver(client, serial,
++			seat->selection_serial_resolver_data);
++	}
+ 	if (client && !wlr_seat_client_validate_event_serial(client, serial)) {
+ 		wlr_log(WLR_DEBUG, "Rejecting set_selection request, "
+ 			"serial %"PRIu32" was never given to client", serial);

@@ -47,6 +47,8 @@ static bool shell_send_window(struct nextspace_toplevel *view, bool force)
     flags |= NEXTSPACE_SHELL_V1_FLAGS_SHADED;
   if (wl_resource_get_version(server->shell_resource) >= 4 && view->shell_hidden)
     flags |= NEXTSPACE_SHELL_V1_FLAGS_NOT_PRESENTED;
+  if (wl_resource_get_version(server->shell_resource) >= 23 && view->client_hidden)
+    flags |= NEXTSPACE_SHELL_V1_FLAGS_CLIENT_HIDDEN;
   geometry.x = view->scene_tree->node.x; geometry.y = view->scene_tree->node.y;
   if (!force && view->shell_state.valid && view->shell_state.flags == flags &&
       view->shell_state.pid == pid && view->shell_state.client_id == view->client_id &&
@@ -177,6 +179,7 @@ static void shell_move(struct wl_client *client, struct wl_resource *resource,
   if (!view) return;
   if (view->maximized || view->fullscreen) return;
   constrain_position(view, &x, &y);
+  view->automatically_placed = false;
   view_move(view, x, y);
   policy_refresh_pointer(view->server);
 }
@@ -303,6 +306,31 @@ static void shell_set_output_gamma(struct wl_client *client, struct wl_resource 
     ok ? "" : "invalid, unavailable or unsupported output gamma");
 }
 
+static void shell_set_focus_return(struct wl_client *client, struct wl_resource *resource,
+    uint32_t accessory_id, uint32_t owner_id)
+{
+  struct nextspace_server *server = wl_resource_get_user_data(resource);
+  struct nextspace_toplevel *accessory = shell_view(server, accessory_id);
+  struct nextspace_toplevel *owner = shell_view(server, owner_id);
+  if (!accessory || accessory == owner || policy_parent(accessory) || !policy_can_focus(owner)) return;
+  /* The shell identified the accessory from its focus snapshot. Store the
+     relationship even if a subsequent input changed focus in transit. */
+  if (!shell_view(server, accessory->focus_return_id)) accessory->focus_return_id = owner_id;
+}
+
+static void shell_set_detached_menu_owner(struct wl_client *client, struct wl_resource *resource,
+    uint32_t host_pid, uint32_t owner_id)
+{
+  struct nextspace_server *server = wl_resource_get_user_data(resource);
+  struct nextspace_toplevel *owner = shell_view(server, owner_id);
+  if (host_pid <= 1 || host_pid > INT32_MAX || !policy_can_focus(owner) ||
+      !appmenu_for_surface(server, view_surface(owner))) {
+    clipboard_set_detached_menu(server, 0, 0);
+    return;
+  }
+  clipboard_set_detached_menu(server, (pid_t)host_pid, owner_id);
+}
+
 static const struct nextspace_shell_v1_interface shell_impl = {
   .destroy = destroy_application_object, .snapshot = shell_snapshot,
   .activate = shell_activate, .close = shell_close, .move = shell_move,
@@ -317,7 +345,8 @@ static const struct nextspace_shell_v1_interface shell_impl = {
   .set_output_insets = shell_set_output_insets, .set_maximized_drag_mode = shell_set_maximized_drag_mode,
   .set_double_click_time = shell_set_double_click_time,
   .set_title_appearance = shell_set_title_appearance, .lock = shell_lock,
-  .set_output_gamma = shell_set_output_gamma
+  .set_output_gamma = shell_set_output_gamma, .set_focus_return = shell_set_focus_return,
+  .set_detached_menu_owner = shell_set_detached_menu_owner
 };
 
 static void shell_resource_destroy(struct wl_resource *resource)
@@ -325,6 +354,9 @@ static void shell_resource_destroy(struct wl_resource *resource)
   struct nextspace_server *server = wl_resource_get_user_data(resource);
   if (server->shell_resource == resource) {
     server->shell_resource = NULL;
+    clipboard_set_detached_menu(server, 0, 0);
+    struct nextspace_toplevel *view;
+    wl_list_for_each(view, &server->toplevels, link) view->focus_return_id = 0;
     output_revert(server, "shell disconnected");
   }
 }
@@ -452,7 +484,7 @@ static bool shell_init(struct nextspace_server *server, int fd)
 {
   server->shell_broker_fd = fd;
   server->shell_global = wl_global_create(server->wl_display, &nextspace_shell_v1_interface,
-    20, server, bind_shell);
+    nextspace_shell_v1_interface.version, server, bind_shell);
   if (!server->shell_global) return false;
   if (fd < 0) return true;
   int type; socklen_t size = sizeof(type);
