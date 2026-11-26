@@ -69,17 +69,19 @@ class MenuBinding:
 
         native = load_native()
         physical_modifier = getattr(native, 'nxs_physical_modifier', None)
-        toolkit_menu = a.path.startswith(('/org/nextspace/GtkMenu/', '/MenuBar/'))
         physical_names = {'Control': 4, 'Alt': 2, 'Meta': 8, 'Super': 8}
-        toolkit_modifiers = {}
-        if toolkit_menu and physical_modifier:
+        physical_roles = {4: 4, 2: 8, 8: 1}
+        if physical_modifier:
             physical_modifier.argtypes = [C.c_uint]
             physical_modifier.restype = C.c_uint
+            configured_roles = {}
             # Match the GNUstep backend's role precedence.
             for modifier in (8, 1, 4):
                 family = physical_modifier(modifier)
                 if family:
-                    toolkit_modifiers[family] = modifier
+                    configured_roles[family] = modifier
+            if configured_roles:
+                physical_roles = configured_roles
         Command = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_uint64, C.c_uint)
         Pump = C.CFUNCTYPE(None, C.c_void_p)
         native.nxs_menu_create.argtypes = [C.c_char_p, Command, Pump, C.c_void_p]
@@ -112,12 +114,13 @@ class MenuBinding:
         commands = []
         retry_source = 0
         fetch_sequence = refreshed_sequence = 0
+        has_native_key_registry = False
+        primary_control = False
 
         def display_title(node):
             label = node.properties.get('label', '')
-            if a.path.startswith(('/org/nextspace/GtkMenu/', '/MenuBar/')):
-                return re.sub(r'__|_', lambda match: '_' if match[0] == '__' else '', label)
-            return label
+            # DBusMenu escapes literal underscores and marks access keys.
+            return re.sub(r'__|_', lambda match: '_' if match[0] == '__' else '', label)
 
         def projected(root):
             result, indices = [], {}
@@ -185,16 +188,24 @@ class MenuBinding:
             if not key:
                 return b'',0
             modifiers = 0
-            for modifier in sequence[:-1]:
-                if toolkit_modifiers and modifier in physical_names:
-                    role = toolkit_modifiers.get(physical_names[modifier])
+            source_modifiers = sequence[:-1]
+            control_is_command = (primary_control and 'Control' in source_modifiers
+                                  and all(modifier in ('Control', 'Shift') for modifier in source_modifiers))
+            for modifier in source_modifiers:
+                if modifier == 'Shift':
+                    modifiers |= 2
+                elif control_is_command and modifier == 'Control':
+                    modifiers |= 1
+                elif has_native_key_registry and modifier in ('Control', 'Super', 'Meta'):
+                    modifiers |= 1
+                elif has_native_key_registry and modifier == 'Alt':
+                    modifiers |= 8
+                elif modifier in physical_names:
+                    role = physical_roles.get(physical_names[modifier])
                     if not role:return b'',0
                     modifiers |= role
-                    continue
-                if modifier in ('Control','Super','Meta'):modifiers |= 1
-                elif modifier=='Shift':modifiers |= 2
-                elif modifier=='Alt':modifiers |= 8
-                else:return b'',0
+                else:
+                    return b'',0
             return (key.upper() if modifiers&2 else key.lower()).encode(),modifiers
 
 
@@ -251,7 +262,12 @@ class MenuBinding:
         def pump(unused):
             # Native input/tracking stays in GNUstep while descriptor work is serviced.
             nonlocal pumping
-            if pumping:return
+            if pumping:
+                # The embedded dispatcher may enter a native submenu callback
+                # while this binding is already pumping. Its D-Bus reply still
+                # needs the GLib context before the outer pump can return.
+                while context.pending():context.iteration(False)
+                return
             pumping = True
             try:
                 while context.pending():context.iteration(False)
@@ -276,11 +292,14 @@ class MenuBinding:
 
 
         def accept_layout(value):
-            nonlocal pending_root,revision
+            nonlocal pending_root,revision,has_native_key_registry,primary_control
             incoming,root = value
             if revision is not None and incoming<revision:return
             revision = incoming
             pending_root = model.reconcile(root)
+            primary_control = pending_root.properties.get('x-nextspace-primary-control') is True
+            has_native_key_registry = any(
+                node.properties.get('x-nextspace-key-only') for _, node in flattened(pending_root))
             (a.output/'layout.json').write_text(json.dumps(dict(revision=revision,root=root),indent=2)+'\n')
 
 

@@ -185,3 +185,4 @@ class MenuBroker:
             if item:assert self.dispose(item)
         self.current=None;self.pending=_UNCHANGED;self.control.close()
         if self.models:self.models.presentation=None
+        self.loop.close()

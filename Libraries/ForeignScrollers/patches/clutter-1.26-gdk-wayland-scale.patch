@@ -1,0 +1,43 @@
+--- a/clutter/gdk/clutter-stage-gdk.c
++++ b/clutter/gdk/clutter-stage-gdk.c
+@@ -648,11 +648,10 @@
+   if (stage_gdk->window == NULL)
+     return 1;
+ 
+-/* For Wayland using a subsurface, scaling is handled by gdk */
++  /* GDK sets the subsurface buffer scale, but Cogl owns its buffers. */
+ #if defined(GDK_WINDOWING_WAYLAND) && defined(COGL_HAS_EGL_PLATFORM_WAYLAND_SUPPORT)
+   if (GDK_IS_WAYLAND_WINDOW (stage_gdk->subsurface))
+-    return 1;
+-  else
++    return gdk_window_get_scale_factor (stage_gdk->subsurface);
+ #endif
+   return gdk_window_get_scale_factor (stage_gdk->window);
+ }
+@@ -670,6 +669,26 @@
+       return;
+     }
+ 
++#if defined(GDK_WINDOWING_WAYLAND) && defined(COGL_HAS_EGL_PLATFORM_WAYLAND_SUPPORT)
++  if (GDK_IS_WAYLAND_WINDOW (stage_gdk->subsurface))
++    {
++      ClutterStageCogl *stage_cogl = CLUTTER_STAGE_COGL (stage_window);
++      CoglFramebuffer *framebuffer = COGL_FRAMEBUFFER (stage_cogl->onscreen);
++      int scale = clutter_stage_gdk_get_scale_factor (stage_window);
++      int width = gdk_window_get_width (stage_gdk->window) * scale;
++      int height = gdk_window_get_height (stage_gdk->window) * scale;
++
++      /* An output scale change may leave the widget's logical size unchanged. */
++      if (width != cogl_framebuffer_get_width (framebuffer) ||
++          height != cogl_framebuffer_get_height (framebuffer))
++        {
++          cogl_wayland_onscreen_resize (stage_cogl->onscreen, width, height, 0, 0);
++          _clutter_stage_dirty_viewport (stage_cogl->wrapper);
++          _clutter_stage_window_add_redraw_clip (stage_window, NULL);
++        }
++    }
++#endif
++
+   gdk_frame_clock_begin_updating (clock);
+ 
+   clutter_stage_window_parent_iface->redraw (stage_window);

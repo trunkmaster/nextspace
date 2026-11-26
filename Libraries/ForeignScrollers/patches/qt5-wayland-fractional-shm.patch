@@ -1,0 +1,253 @@
+--- a/sync.profile
++++ b/sync.profile
+@@ -19,6 +19,10 @@
+ );
+ %inject_headers = (
+     "$basedir/src/client" => [
++        "^qwayland-viewporter.h",
++        "^qwayland-fractional-scale-v1.h",
++        "^wayland-viewporter-client-protocol.h",
++        "^wayland-fractional-scale-v1-client-protocol.h",
+         "^qwayland-hardware-integration.h",
+         "^qwayland-qt-windowmanager.h",
+         "^qwayland-qt-key-unstable-v1.h" ,
+--- a/src/client/client.pro
++++ b/src/client/client.pro
+@@ -40,6 +40,10 @@
+             ../3rdparty/protocol/text-input-unstable-v2.xml \
+             ../3rdparty/protocol/xdg-output-unstable-v1.xml \
+             ../3rdparty/protocol/wayland.xml
++
++protocol_data = $$system(pkg-config --variable=pkgdatadir wayland-protocols)
++WAYLANDCLIENTSOURCES += $$protocol_data/stable/viewporter/viewporter.xml \
++                        $$protocol_data/staging/fractional-scale/fractional-scale-v1.xml
+ 
+ SOURCES +=  qwaylandintegration.cpp \
+             qwaylandnativeinterface.cpp \
+--- a/src/client/qwaylandshmbackingstore_p.h
++++ b/src/client/qwaylandshmbackingstore_p.h
+@@ -59,6 +59,12 @@
+ #include <QMutex>
+ 
+ #include <list>
++
++#include <QtCore/QObject>
++
++struct wp_fractional_scale_v1;
++struct wp_viewport;
++struct wl_surface;
+ 
+ QT_BEGIN_NAMESPACE
+ 
+@@ -129,6 +135,32 @@
+     Qt::WindowFlags mCurrentWindowFlags;
+ };
+ 
++// Keep the exported backing store and platform window layouts ABI-compatible.
++class QWaylandFractionalShmBackingStore final : public QWaylandShmBackingStore
++{
++public:
++    using QWaylandShmBackingStore::QWaylandShmBackingStore;
++    ~QWaylandFractionalShmBackingStore() override;
++    void flush(QWindow *window, const QRegion &region, const QPoint &offset) override;
++#if QT_CONFIG(opengl)
++    void composeAndFlush(QWindow *window, const QRegion &region, const QPoint &offset,
++                         QPlatformTextureList *textures, bool translucentBackground) override;
++#endif
++    qreal preferredScale() const { return mScale120 / 120.0; }
++    void prepareCommit(const QSize &logicalSize);
++
++private:
++    void resetSurface();
++    void scheduleRepaint(uint32_t scale);
++    static void preferred(void *data, wp_fractional_scale_v1 *, uint32_t value);
++    QObject mLifetime;
++    QMetaObject::Connection mDestroyConnection;
++    wl_surface *mSurface = nullptr;
++    wp_fractional_scale_v1 *mFractional = nullptr;
++    wp_viewport *mViewport = nullptr;
++    uint32_t mScale120 = 0;
++};
++
+ }
+ 
+ QT_END_NAMESPACE
+--- a/src/client/qwaylandintegration.cpp
++++ b/src/client/qwaylandintegration.cpp
+@@ -185,7 +185,7 @@
+ 
+ QPlatformBackingStore *QWaylandIntegration::createPlatformBackingStore(QWindow *window) const
+ {
+-    return new QWaylandShmBackingStore(window, mDisplay.data());
++    return new QWaylandFractionalShmBackingStore(window, mDisplay.data());
+ }
+ 
+ QAbstractEventDispatcher *QWaylandIntegration::createEventDispatcher() const
+--- a/src/client/qwaylandshmbackingstore.cpp
++++ b/src/client/qwaylandshmbackingstore.cpp
+@@ -49,6 +49,12 @@
+ #include <QtGui/QPainter>
+ #include <QtGui/QTransform>
+ #include <QMutexLocker>
++#include <QCoreApplication>
++#include <QPointer>
++#include <QTimer>
++#include <qpa/qwindowsysteminterface.h>
++#include "wayland-fractional-scale-v1-client-protocol.h"
++#include "wayland-viewporter-client-protocol.h"
+ 
+ #include <QtWaylandClient/private/wayland-wayland-client-protocol.h>
+ 
+@@ -132,7 +138,7 @@
+ 
+ QImage *QWaylandShmBuffer::imageInsideMargins(const QMargins &marginsIn)
+ {
+-    QMargins margins = marginsIn * int(mImage.devicePixelRatio());
++    QMargins margins = marginsIn * mImage.devicePixelRatio();
+ 
+     if (!margins.isNull() && margins != mMargins) {
+         if (mMarginsImage) {
+@@ -181,6 +187,112 @@
+     return contentSurface();
+ }
+ 
++QWaylandFractionalShmBackingStore::~QWaylandFractionalShmBackingStore()
++{
++    resetSurface();
++}
++
++void QWaylandFractionalShmBackingStore::resetSurface()
++{
++    QObject::disconnect(mDestroyConnection);
++    if (mFractional)
++        wp_fractional_scale_v1_destroy(mFractional);
++    if (mViewport)
++        wp_viewport_destroy(mViewport);
++    mSurface = nullptr;
++    mViewport = nullptr;
++    mFractional = nullptr;
++    mScale120 = 0;
++}
++
++void QWaylandFractionalShmBackingStore::preferred(void *data, wp_fractional_scale_v1 *, uint32_t value)
++{
++    auto *store = static_cast<QWaylandFractionalShmBackingStore *>(data);
++    if (!value || value == store->mScale120)
++        return;
++    auto *window = store->waylandWindow();
++    const qreal previous = window ? window->devicePixelRatio() : 0;
++    store->mScale120 = value;
++    if (qFuzzyCompare(previous, store->preferredScale()))
++        return;
++    store->scheduleRepaint(value);
++}
++
++void QWaylandFractionalShmBackingStore::scheduleRepaint(uint32_t value)
++{
++    // QWidget caches the backing-store ratio. Notify after this paint returns.
++    QTimer::singleShot(0, &mLifetime, [this, value] {
++        auto *w = waylandWindow();
++        if (!w || !w->wlSurface() || mScale120 != value)
++            return;
++        QPointer<QWindow> target(w->window());
++        QEvent changed(QEvent::ScreenChangeInternal);
++        QCoreApplication::sendEvent(target, &changed);
++        if (!target || !target->handle())
++            return;
++        QWindowSystemInterface::handleExposeEvent(target, QRegion(QRect(QPoint(), target->size())));
++        if (target)
++            target->requestUpdate();
++    });
++}
++
++void QWaylandFractionalShmBackingStore::flush(QWindow *window, const QRegion &region, const QPoint &offset)
++{
++    auto *w = waylandWindow();
++    // Qt also calls flush for a RasterGLSurface while its QWidget tree
++    // paints into shared memory. A composited GL frame uses composeAndFlush.
++    if (!mSurface && w &&
++        w->display()->compositorVersion() >= 3 && w->wlSurface()) {
++        mSurface = w->wlSurface();
++        mDestroyConnection = QObject::connect(w, &QWaylandWindow::wlSurfaceDestroyed,
++                                               &mLifetime, [this] { resetSurface(); });
++        wp_viewporter *porter = nullptr;
++        wp_fractional_scale_manager_v1 *manager = nullptr;
++        for (const auto &g : w->display()->globals()) {
++            if (g.interface == QLatin1String("wp_viewporter"))
++                porter = static_cast<wp_viewporter *>(wl_registry_bind(g.registry, g.id, &wp_viewporter_interface, 1));
++            else if (g.interface == QLatin1String("wp_fractional_scale_manager_v1"))
++                manager = static_cast<wp_fractional_scale_manager_v1 *>(wl_registry_bind(g.registry, g.id, &wp_fractional_scale_manager_v1_interface, 1));
++        }
++        if (porter && manager) {
++            static const wp_fractional_scale_v1_listener listener = { preferred };
++            mViewport = wp_viewporter_get_viewport(porter, mSurface);
++            mFractional = wp_fractional_scale_manager_v1_get_fractional_scale(manager, mSurface);
++            wp_fractional_scale_v1_add_listener(mFractional, &listener, this);
++        }
++        if (porter)
++            wp_viewporter_destroy(porter);
++        if (manager)
++            wp_fractional_scale_manager_v1_destroy(manager);
++    }
++    QWaylandShmBackingStore::flush(window, region, offset);
++}
++
++#if QT_CONFIG(opengl)
++void QWaylandFractionalShmBackingStore::composeAndFlush(QWindow *window, const QRegion &region,
++                                                        const QPoint &offset, QPlatformTextureList *textures,
++                                                        bool translucentBackground)
++{
++    if (mSurface) {
++        auto *w = waylandWindow();
++        const qreal previous = w->devicePixelRatio();
++        resetSurface();
++        wl_surface_set_buffer_scale(w->wlSurface(), qRound(w->devicePixelRatio()));
++        if (!qFuzzyCompare(previous, w->devicePixelRatio()))
++            scheduleRepaint(0);
++    }
++    QWaylandShmBackingStore::composeAndFlush(window, region, offset, textures, translucentBackground);
++}
++#endif
++
++void QWaylandFractionalShmBackingStore::prepareCommit(const QSize &logicalSize)
++{
++    if (!mViewport || !mScale120 || logicalSize.isEmpty())
++        return;
++    wl_surface_set_buffer_scale(mSurface, 1);
++    wp_viewport_set_destination(mViewport, logicalSize.width(), logicalSize.height());
++}
++
+ void QWaylandShmBackingStore::beginPaint(const QRegion &region)
+ {
+     mPainting = true;
+@@ -250,7 +362,7 @@
+     const auto copy = mBuffers; // remove when ported to vector<unique_ptr> + remove_if
+     for (QWaylandShmBuffer *b : copy) {
+         if (!b->busy()) {
+-            if (b->size() == size) {
++            if (b->size() == size && b->image()->devicePixelRatio() == waylandWindow()->scale()) {
+                 return b;
+             } else {
+                 mBuffers.remove(b);
+--- a/src/client/qwaylandwindow.cpp
++++ b/src/client/qwaylandwindow.cpp
+@@ -618,6 +618,8 @@
+     if (!mSurface)
+         return;
+ 
++    if (auto *raster = dynamic_cast<QWaylandFractionalShmBackingStore *>(mBackingStore))
++        raster->prepareCommit(surfaceSize());
+     attachOffset(buffer);
+     if (mDisplay->compositorVersion() >= 4) {
+         const qreal s = scale();
+@@ -1125,6 +1127,10 @@
+ 
+ qreal QWaylandWindow::devicePixelRatio() const
+ {
++    if (auto *raster = dynamic_cast<QWaylandFractionalShmBackingStore *>(mBackingStore)) {
++        if (qreal preferred = raster->preferredScale())
++            return preferred;
++    }
+     return qreal(mScale);
+ }
+ 

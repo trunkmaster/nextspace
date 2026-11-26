@@ -46,8 +46,9 @@ def run(root):
     def activate(app):
         window = app_window(app)
         if not window['focused']:
+            name = {'org.kde.konsole': 'Konsole', 'org.kde.kate': 'Kate', 'mousepad': 'Mousepad'}[app]
             icon = next(w for w in windows() if w['app_id'] == 'org.nextspace.Workspace'
-                        and w['visible'] and w['title'] == app)
+                        and w['visible'] and w['style'] == 64 and w['title'] == name)
             desktop.double_click(icon['x'] + icon['width']/2, icon['y'] + icon['height']/2)
             window = until(lambda: app_window(app), lambda w: w['focused'], app + ' focus')
         return window
@@ -78,7 +79,7 @@ def run(root):
         name, _, value = entry.partition(b'=')
         if os.fsdecode(name) in allowed:
             env[os.fsdecode(name)] = os.fsdecode(value)
-    assert env['XDG_RUNTIME_DIR'] == str(root / 'runtime')
+    assert env['XDG_RUNTIME_DIR'] == str(desktop.runtime_directory())
 
     def activate_workspace():
         receiver = next(w for w in windows() if w['visible'] and w['pid'] == workspace['pid']
@@ -153,10 +154,10 @@ def run(root):
         key(17, shifted=True)
         until(lambda: konsole_shells(window), lambda current: current == initial,
               'installed Konsole closes the new tab with its registered shortcut')
-        key(17, shifted=True)
+        key(16)
         until(lambda: app_windows('org.kde.konsole'),
-              lambda rows: {w['pid'] for w in rows} == running, 'installed Konsole closes')
-        passed('Konsole launched from Workspace inherits native shortcuts')
+              lambda rows: {w['pid'] for w in rows} == running, 'Command+Q closes only the launched instance')
+        passed('Konsole launched from Workspace opens and closes tabs and quits with Command+Q')
 
     try:
         konsole = activate('org.kde.konsole')

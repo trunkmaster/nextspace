@@ -92,6 +92,20 @@ typedef struct {
   int unsupported;
 } EditCommands;
 
+/* Selection and clipboard selectors have no writing direction. Let the
+   toolkit handle directional navigation in bidirectional text. */
+static inline int nextspace_direction_independent(const EditCommands *commands)
+{
+  for (unsigned i = 0; i < commands->count; i++) {
+    switch (commands->actions[i].command) {
+      case EditSelectAll: case EditCopy: case EditCut: case EditPaste:
+      case EditUndo: case EditRedo: break;
+      default: return 0;
+    }
+  }
+  return commands->count != 0;
+}
+
 static inline void nextspace_collect_edit_command(void *context, const char *selector)
 {
   EditCommands *commands = (EditCommands *)context;

@@ -4,8 +4,9 @@ Implement a shared shortcut experience for GTK, KDE and browsers. Ordinary
 commands should feel native by default. Use GNUstep's configured Command
 modifier, which defaults to Alt (Option on a Mac keyboard), for Copy, Paste,
 Find, New Tab (`Alt+T`), Close (`Alt+W`) and Reopen Closed Tab
-(`Alt+Shift+T`) where the app supports them. Preserve the app's normal close
-behavior, including confirmations and last-tab handling.
+(`Alt+Shift+T`) where the app supports them. Use the app's close action first.
+In GTK3 terminals, Command+W can request a window close when the last tab has
+no enabled close shortcut. The app still handles confirmation and cancellation.
 
 ## Reuse upstream
 
@@ -49,11 +50,16 @@ the editors in Kate and Mousepad.
 ## Session settings
 
 The GTK and Qt adapters derive Command aliases from each action's registered
-primary Control shortcut. The aliases preserve the key and Shift and leave
-the original shortcut available. Use Toshy for chords that differ from the
-app's registered shortcut.
-Command and Alternate Swap in Keyboard Preferences updates the active Wayland
-keymap. Both the app shortcuts and Toshy's Command rules follow it immediately.
+primary Control shortcut and retain the original shortcut. For a focused GTK3
+terminal, an unshifted Command chord also tries the app's Control+Shift binding
+for the same key. Use Toshy for further mappings.
+Use Main Modifier under Keyboard Preferences → Modifiers to choose Alt, Control
+or Command / Win / Super. The active XKB keymap uses both sides of the chosen
+modifier. Wayland preserves Right Alt when a layout assigns it to AltGr, Compose
+or a layout switch. App shortcuts and Toshy's Command rules follow the keymap
+immediately.
+With the default Command binding, Command+Q asks the focused foreign Wayland
+app's windows to close. The app handles its normal save and confirmation dialogs.
 In focused text editors, GNUstep's Control+A and Control+E move the cursor to
 the beginning and end of the line. Command+A selects all text.
 If you edit GNUstep's modifier defaults directly, restart GTK and Qt apps to

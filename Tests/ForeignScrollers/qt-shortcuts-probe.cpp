@@ -1,5 +1,6 @@
 #include "QtShortcuts.h"
 
+#include <QAccessibleWidget>
 #include <QApplication>
 #include <cassert>
 #include <cstdio>
@@ -7,6 +8,13 @@
 extern "C" unsigned nxs_physical_modifier(unsigned native)
 {
   return native == NXS_MENU_COMMAND ? NXS_SUPER : 0;
+}
+
+static QAccessibleInterface *terminalInterface(const QString &, QObject *object)
+{
+  if (object->property("terminalProbe").toBool())
+    return new QAccessibleWidget(qobject_cast<QWidget *>(object), QAccessible::Terminal);
+  return nullptr;
 }
 
 int main(int argc, char **argv)
@@ -17,7 +25,7 @@ int main(int argc, char **argv)
   QWidget editor(&window);
   editor.setFocusPolicy(Qt::StrongFocus);
 
-  auto add = [&](QAction &action, QKeyCombination original, QKeyCombination alias) {
+  auto add = [&](QAction &action, auto original, auto alias) {
     action.setShortcut(QKeySequence(original));
     window.addAction(&action);
     QActionEvent event(QEvent::ActionAdded, &action);
@@ -58,5 +66,34 @@ int main(int argc, char **argv)
   bridge.filter(&window, &changed);
   app.processEvents();
   assert(print.shortcuts() == QList<QKeySequence>({custom, rebound}));
+
+  QWidget terminal(&window);
+  terminal.setProperty("terminalProbe", true);
+  terminal.setFocusPolicy(Qt::StrongFocus);
+  QAccessible::installFactory(terminalInterface);
+  terminal.show();
+  terminal.setFocus();
+  app.processEvents();
+  assert(terminal.hasFocus());
+  QAction selectAll(&terminal);
+  selectAll.setObjectName("edit_select_all");
+  selectAll.setShortcut(QKeySequence(Qt::ControlModifier | Qt::Key_A));
+  terminal.addAction(&selectAll);
+  int selections = 0;
+  QObject::connect(&selectAll, &QAction::triggered, &terminal, [&] { ++selections; });
+
+  QKeyEvent controlOverride(QEvent::ShortcutOverride, Qt::Key_A, Qt::ControlModifier);
+  QKeyEvent controlA(QEvent::KeyPress, Qt::Key_A, Qt::ControlModifier);
+  assert(bridge.filter(&terminal, &controlOverride) && controlOverride.isAccepted());
+  assert(!bridge.filter(&terminal, &controlA) && selections == 0);
+  QKeyEvent commandOverride(QEvent::ShortcutOverride, Qt::Key_A, Qt::MetaModifier);
+  QKeyEvent commandA(QEvent::KeyPress, Qt::Key_A, Qt::MetaModifier);
+  assert(bridge.filter(&terminal, &commandOverride) && selections == 0);
+  assert(bridge.filter(&terminal, &commandA) && selections == 1);
+  selectAll.setEnabled(false);
+  assert(bridge.filter(&terminal, &commandA) && selections == 1);
+  editor.setFocus();
+  assert(!bridge.filter(&editor, &commandA));
+  QAccessible::removeFactory(terminalInterface);
   std::puts("Qt aliases follow changed actions and preserve original shortcuts");
 }

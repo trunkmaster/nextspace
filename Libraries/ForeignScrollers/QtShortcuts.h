@@ -1,7 +1,10 @@
 /* Preserve the original QAction and its shortcut context. GPL-2.0-or-later. */
-#include "../NativeUI/NativeUI.h"
+#include "TerminalShortcuts.h"
+#include "QtKeys.h"
+#include <QAccessible>
 #include <QAction>
 #include <QActionEvent>
+#include <QIcon>
 #include <QKeyEvent>
 #include <QTimer>
 #include <QVariant>
@@ -24,12 +27,76 @@ class NativeShortcuts {
     }
   }
 
-  static QKeyCombination equivalent(QKeyCombination original, Qt::KeyboardModifier modifier)
+  static QKeySequence equivalent(const QKeySequence &original, Qt::KeyboardModifier modifier)
   {
-    const auto mods = original.keyboardModifiers();
+    const auto [key, mods] = qtKeyStroke(original);
     if (mods == Qt::ControlModifier || mods == (Qt::ControlModifier | Qt::ShiftModifier))
-      return (modifier | (mods & Qt::ShiftModifier)) | original.key();
+      return QKeySequence((modifier | (mods & Qt::ShiftModifier)) | key);
     return original;
+  }
+
+  static unsigned terminalModifiers(Qt::KeyboardModifiers modifiers)
+  {
+    switch (static_cast<int>(modifiers)) {
+      case Qt::ControlModifier: return NXS_CONTROL;
+      case Qt::AltModifier: return NXS_ALT;
+      case Qt::MetaModifier: return NXS_SUPER;
+      default: return 0;
+    }
+  }
+
+  static QAction *terminalSelectAllAction(QWidget *widget)
+  {
+    for (QWidget *owner = widget; owner; owner = owner->isWindow() ? nullptr : owner->parentWidget()) {
+      for (QAction *action : owner->actions()) {
+        const QString name = action->objectName();
+        if (action->isVisible() && (name == QStringLiteral("edit_select_all") ||
+            name == QStringLiteral("select-all") || action->icon().name() == QStringLiteral("edit-select-all")) &&
+            (action->shortcutContext() != Qt::WidgetShortcut || owner == widget))
+          return action;
+      }
+    }
+    return nullptr;
+  }
+
+  static bool terminalShortcut(QWidget *widget, QKeyEvent *key)
+  {
+    if (key->key() != Qt::Key_A)
+      return false;
+    TerminalShortcut shortcut = terminal_a_shortcut(terminalModifiers(key->modifiers()));
+    if (shortcut == TerminalShortcutNone)
+      return false;
+    QAccessibleInterface *terminal = QAccessible::queryAccessibleInterface(widget);
+    if (!terminal || terminal->role() != QAccessible::Terminal)
+      return false;
+    if (shortcut == TerminalSendControlA) {
+      // Prevent QAction from claiming the chord. The original key press then
+      // reaches the terminal widget through Qt's normal delivery.
+      if (key->type() != QEvent::ShortcutOverride)
+        return false;
+      key->accept();
+      return true;
+    }
+
+    QAction *action = terminalSelectAllAction(widget);
+    if (action && action->property("nextspaceOriginalShortcut").toBool())
+      return false;
+    QAccessibleTextInterface *text = action ? nullptr : terminal->textInterface();
+    if (!action && !text)
+      return false;
+    key->accept();
+    if (key->type() == QEvent::KeyPress) {
+      if (action && action->isEnabled() && (!key->isAutoRepeat() || action->autoRepeat()))
+        action->trigger();
+      else if (text) {
+        const int end = text->characterCount();
+        if (end > 0 && text->selectionCount() > 0)
+          text->setSelection(0, 0, end);
+        else if (end > 0)
+          text->addSelection(0, end);
+      }
+    }
+    return true;
   }
 
   static void bind(QAction *action)
@@ -45,7 +112,7 @@ class NativeShortcuts {
       for (const auto &original : originals) {
         if (original.count() != 1)
           continue;
-        const QKeySequence alias(equivalent(original[0], modifier));
+        const QKeySequence alias = equivalent(original, modifier);
         if (!originals.contains(alias) && !aliases.contains(alias))
           aliases.append(alias);
       }
@@ -77,12 +144,14 @@ public:
         !widget->hasFocus())
       return false;
     auto *key = static_cast<QKeyEvent *>(event);
+    if (terminalShortcut(widget, key))
+      return true;
     const auto modifier = command();
     const auto mods = key->modifiers() & ~Qt::ShiftModifier;
     if (modifier == Qt::NoModifier || modifier == Qt::ControlModifier || mods != modifier)
       return false;
 
-    const QKeySequence shortcut(key->keyCombination());
+    const QKeySequence shortcut(key->modifiers() | static_cast<Qt::Key>(key->key()));
     // Check the actual focused widget's action scope before Qt can interpret
     // an Alt-based Command chord as a menu mnemonic.
     for (QWidget *owner = widget; owner; owner = owner->isWindow() ? nullptr : owner->parentWidget()) {

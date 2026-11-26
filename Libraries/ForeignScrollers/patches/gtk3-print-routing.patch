@@ -1,0 +1,65 @@
+--- a/gtk/gtkprintoperation-unix.c
++++ b/gtk/gtkprintoperation-unix.c
+@@ -1228,13 +1228,43 @@
+ }
+ 
+ 
++/* NEXTSPACE enables the portal for desktop file choosers. A local print
++ * dialog can preserve application-provided widgets and still work when the
++ * session has no print portal. Keep the portal for explicit and sandboxed
++ * use. */
++static gboolean
++should_use_print_portal (GtkPrintOperation *op)
++{
++  g_autofree gchar *flatpak_info = NULL;
++  g_autoptr(GDBusConnection) connection = NULL;
++  guint signal_id;
++
++  if (!gtk_should_use_portal ())
++    return FALSE;
++
++  if (g_strcmp0 (g_getenv ("NEXTSPACE_GTK_PORTAL_DEFAULT"), "1") != 0)
++    return TRUE;
++
++  flatpak_info = g_build_filename (g_get_user_runtime_dir (), "flatpak-info", NULL);
++  if (g_file_test ("/.flatpak-info", G_FILE_TEST_EXISTS) ||
++      g_file_test (flatpak_info, G_FILE_TEST_EXISTS) || g_getenv ("SNAP"))
++    return TRUE;
++
++  signal_id = g_signal_lookup ("create-custom-widget", GTK_TYPE_PRINT_OPERATION);
++  if (g_signal_has_handler_pending (op, signal_id, 0, TRUE))
++    return FALSE;
++
++  connection = g_bus_get_sync (G_BUS_TYPE_SESSION, NULL, NULL);
++  return connection && gtk_get_portal_interface_version (connection, "org.freedesktop.portal.Print") > 0;
++}
++
+ GtkPrintOperationResult
+ _gtk_print_operation_platform_backend_run_dialog (GtkPrintOperation *op,
+ 						  gboolean           show_dialog,
+ 						  GtkWindow         *parent,
+ 						  gboolean          *do_print)
+ {
+-  if (gtk_should_use_portal ())
++  if (should_use_print_portal (op))
+     return gtk_print_operation_portal_run_dialog (op, show_dialog, parent, do_print);
+   else
+     return gtk_print_operation_unix_run_dialog (op, show_dialog, parent, do_print);
+@@ -1245,7 +1275,7 @@
+                                                         GtkWindow                  *parent,
+ 							GtkPrintOperationPrintFunc  print_cb)
+ {
+-  if (gtk_should_use_portal ())
++  if (should_use_print_portal (op))
+     gtk_print_operation_portal_run_dialog_async (op, show_dialog, parent, print_cb);
+   else
+     gtk_print_operation_unix_run_dialog_async (op, show_dialog, parent, print_cb);
+@@ -1257,7 +1287,7 @@
+                                                       GtkWindow         *parent,
+                                                       const gchar       *filename)
+ {
+-  if (gtk_should_use_portal ())
++  if (should_use_print_portal (op))
+     gtk_print_operation_portal_launch_preview (op, surface, parent, filename);
+   else
+     gtk_print_operation_unix_launch_preview (op, surface, parent, filename);

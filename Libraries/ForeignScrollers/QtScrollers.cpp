@@ -1,8 +1,12 @@
 /* Embed the existing NSScroller in Qt scrollbar widgets. GPL-2.0-or-later. */
 #include "NativeScroller.h"
 #include "QtControls.h"
+#ifdef NEXTSPACE_QT_NATIVE_CONTEXT_MENUS
+#include "QtContextMenus.h"
+#endif
 #include "QtEditing.h"
 #include "QtShortcuts.h"
+#include "QtWindowFit.h"
 #include "KdeOverrides.h"
 #include <QAbstractScrollArea>
 #include <QAbstractEventDispatcher>
@@ -32,12 +36,22 @@ static unsigned modifiers(Qt::KeyboardModifiers flags)
     (flags.testFlag(Qt::MetaModifier) ? NXS_SUPER : 0);
 }
 
+static QPointF mousePosition(const QMouseEvent &event)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  return event.position();
+#else
+  return event.localPos();
+#endif
+}
+
 class NativeBar : public QObject {
 public:
   QPointer<QScrollBar> bar;
   NXSScroller *native = nullptr;
-  bool detached = false;
+  bool tracking = false;
   bool pending=false, moved=false, released=false;
+  unsigned pressGeneration = 0;
   QPointF down,last;
   unsigned downModifiers=0,lastModifiers=0;
   explicit NativeBar(QScrollBar *widget, QObject *owner) : QObject(owner), bar(widget) {
@@ -50,7 +64,7 @@ public:
             part==1 ? QAbstractSlider::SliderPageStepSub : part==3 ? QAbstractSlider::SliderPageStepAdd : QAbstractSlider::SliderNoAction;
           if(action!=QAbstractSlider::SliderNoAction) self->bar->triggerAction(action);
           else self->bar->setSliderPosition(qRound(value));
-          self->bar->repaint();
+          if (self->bar) self->bar->repaint();
         }
       }, [](void *context) {
         auto *self=static_cast<NativeBar *>(context);
@@ -61,9 +75,8 @@ public:
     widget->installEventFilter(this);
     connect(widget, &QObject::destroyed, this, [this] {
       bar = nullptr;
-      if (nxs_scroller_tracking(native)) {
-        detached = true; nxs_scroller_send(native, NXS_RELEASE, 0, 0, 0);
-      } else deleteLater();
+      if (tracking) nxs_scroller_send(native, NXS_RELEASE, 0, 0, 0);
+      else deleteLater();
     });
   }
   ~NativeBar() override { nxs_scroller_destroy(native); }
@@ -74,31 +87,45 @@ public:
   }
   bool eventFilter(QObject *object, QEvent *event) override {
     if (!native || !bar) return false;
-    if ((event->type()==QEvent::Hide || event->type()==QEvent::UngrabMouse) && nxs_scroller_tracking(native))
-      nxs_scroller_send(native,NXS_RELEASE,0,0,0);
+    if (event->type() == QEvent::Hide || event->type() == QEvent::UngrabMouse) {
+      pending = false;
+      ++pressGeneration;
+      if (tracking) nxs_scroller_send(native, NXS_RELEASE, 0, 0, 0);
+    }
     if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease) {
-      if (!pending && !nxs_scroller_tracking(native)) return false;
+      if (!pending && !tracking) return false;
       auto *mouse = static_cast<QMouseEvent *>(event);
+      if (event->type() == QEvent::MouseButtonRelease && mouse->button() != Qt::LeftButton)
+        return false;
+      const QPointF point = mousePosition(*mouse);
       if(pending) {
-        last=mouse->position();lastModifiers=modifiers(mouse->modifiers());
+        last=point;lastModifiers=modifiers(mouse->modifiers());
         if(event->type()==QEvent::MouseButtonRelease) released=true;else moved=true;
       } else nxs_scroller_send(native, event->type() == QEvent::MouseButtonRelease ? NXS_RELEASE : NXS_MOVE,
-        mouse->position().x(), mouse->position().y(), modifiers(mouse->modifiers()));
+        point.x(), point.y(), modifiers(mouse->modifiers()));
       return true;
     }
     if (event->type() == QEvent::MouseButtonPress || event->type()==QEvent::MouseButtonDblClick) {
       auto *mouse = static_cast<QMouseEvent *>(event);
       if (mouse->button() != Qt::LeftButton) return false;
-      if(pending || nxs_scroller_tracking(native)) return true;
-      down=mouse->position();downModifiers=modifiers(mouse->modifiers());pending=true;moved=released=false;
+      if (pending || tracking) return true;
+      down=mousePosition(*mouse);downModifiers=modifiers(mouse->modifiers());pending=true;moved=released=false;
       // Finish Qt's mouse dispatch before pumping a nested native tracking loop.
-      QTimer::singleShot(0,this,[this] {
-        pending=false;if(!bar || !bar->isVisible()) return;sync();
+      const unsigned generation = ++pressGeneration;
+      QTimer::singleShot(0,this,[this, generation] {
+        if (generation != pressGeneration) return;
+        pending = false;
+        if (!bar || !bar->isVisible()) return;
+        sync();
+        tracking = true;
         NXSRect slot=nxs_scroller_part(native,6);
         if(QRectF(slot.x,slot.y,slot.width,slot.height).contains(down)) bar->setSliderDown(true);
-        nxs_scroller_track(native,down.x(),down.y(),downModifiers);
-        if(bar) {bar->setSliderDown(false);bar->update();}
-        if(detached) deleteLater();
+        if (bar && bar->isVisible() && generation == pressGeneration)
+          nxs_scroller_track(native, down.x(), down.y(), downModifiers);
+        if (bar) bar->setSliderDown(false);
+        tracking = false;
+        if (bar) bar->update();
+        else deleteLater();
       });
       return true;
     }
@@ -143,8 +170,12 @@ public:
 };
 
 class Adapter : public QObject {
+#ifdef NEXTSPACE_QT_NATIVE_CONTEXT_MENUS
+  NativeContextMenus contextMenus;
+#endif
   NativeEditing editing;
   NativeShortcuts shortcuts;
+  NativeWindowFit windowFit;
   bool pending = false;
   bool arranging=false;
   QList<QPointer<QAbstractScrollArea>> areas;
@@ -193,15 +224,35 @@ class Adapter : public QObject {
     }
   }
   bool eventFilter(QObject *object, QEvent *event) override {
+#ifdef NEXTSPACE_QT_NATIVE_CONTEXT_MENUS
+    if (contextMenus.filter(object, event)) return true;
+#endif
     auto *widget = qobject_cast<QWidget *>(object);
     if (!widget) return false;
+    windowFit.observe(widget, event->type());
     if (qgetenv("NEXTSPACE_NATIVE_EDITING") != "off" && editing.filter(widget, event))
       return true;
     if (shortcuts.filter(widget, event))
       return true;
-    if (event->type() == QEvent::Polish)
+    if (event->type() == QEvent::Polish) {
       if (auto *button = qobject_cast<QAbstractButton *>(widget))
         NativeButtonStyle::attach(button);
+      else if (auto *combo = qobject_cast<QComboBox *>(widget))
+        NativeChoiceStyle::attach(combo);
+      else if (auto *spin = qobject_cast<QAbstractSpinBox *>(widget))
+        NativeSpinStyle::attach(spin);
+      else if (auto *slider = qobject_cast<QSlider *>(widget)) {
+        if (!kdeRetainsOriginalControl(slider)) NativeSliderStyle::attach(slider);
+      }
+      else if (auto *entry = qobject_cast<QLineEdit *>(widget))
+        NativeLineEditStyle::attach(entry);
+      else if (auto *tabs = qobject_cast<QTabBar *>(widget))
+        NativeTabStyle::attach(tabs);
+      else if (qobject_cast<QTextEdit *>(widget) || qobject_cast<QPlainTextEdit *>(widget))
+        attachDocumentSelection(widget);
+      else if (auto *view = qobject_cast<QAbstractItemView *>(widget))
+        attachNativeItemView(view);
+    }
     if (qgetenv("NEXTSPACE_SCROLLBARS") == "off") return false;
     if(event->type()==QEvent::Paint) {
       for(auto *parent=widget;parent;parent=parent->parentWidget()) {
@@ -251,7 +302,7 @@ class Plugin : public QGenericPlugin {
   Q_PLUGIN_METADATA(IID QGenericPluginFactoryInterface_iid FILE "qt.json")
 public:
   QObject *create(const QString &name, const QString &) override {
-    if (name.compare("nextspace-scrollbars", Qt::CaseInsensitive) || qEnvironmentVariable("NEXTSPACE_SCROLLBARS") == "off") return nullptr;
+    if (name.compare("nextspace-scrollbars", Qt::CaseInsensitive) || qgetenv("NEXTSPACE_TOOLKIT_UI") == "off") return nullptr;
     return new Adapter(QCoreApplication::instance());
   }
 };

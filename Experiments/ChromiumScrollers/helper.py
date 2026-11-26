@@ -222,13 +222,15 @@ def run(library,path,menu_descriptor=None,menu_output=None,prepared=None,activat
         else:response(client,req,None)
     def dispatch(timeout,native_events=True):
         nonlocal menu_sources,callback_failure
-        if pending:timeout=0
         readers,writers,menu_delay=set(),set(),None
         if menu_broker:
             menu_broker.pump();readers,writers,menu_delay=menu_broker.poll()
             for descriptor in menu_sources-readers:remove_source(descriptor)
             for descriptor in readers-menu_sources:add_source(descriptor)
             menu_sources=readers
+        # An embedded callback can accept a popup after the previous outer
+        # dispatch. Present it before sleeping for another descriptor.
+        if pending or (forms and forms.menus.needs_context_dispatch()):timeout=0
         maximum=60 if timeout is None and sources else 0
         if menu_delay is not None:maximum=min(maximum,menu_delay)
         if writers:maximum=0

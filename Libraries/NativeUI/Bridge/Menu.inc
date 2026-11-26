@@ -3,7 +3,7 @@
 /* Application menu data serialization; no widget or shortcut implementation.
  * Include after Transport.inc. GPL-2.0-or-later. */
 #include "../NativeUI.h"
-static int native_menu_key_request(uint64_t control,const NXSKeyEvent *event,int mode) {
+static int native_menu_key_request(uint64_t control,const NXSKeyEvent *event,int mode,int *context_finished) {
   const char *text=event->text?event->text:"",*unmodified=event->unmodified_text?event->unmodified_text:"";
   size_t first=strlen(text),second=strlen(unmodified);
   if(first+second>65536)return 0;
@@ -15,13 +15,14 @@ static int native_menu_key_request(uint64_t control,const NXSKeyEvent *event,int
     .text_size=first,.unmodified_size=second,.focused=mode};
   memcpy(request+1,text,first);memcpy((char *)(request+1)+first,unmodified,second);
   struct NXSResponse *response=exchange_bytes(request,size);free(request);
+  if(context_finished&&response)*context_finished=response->parts[4].y==1;
   return response&&response->parts[3].x==1;
 }
 static int __attribute__((unused)) native_application_menu_key(const NXSKeyEvent *event,int execute) {
-  return native_menu_key_request(0,event,!!execute);
+  return native_menu_key_request(0,event,!!execute,NULL);
 }
 static int __attribute__((unused)) native_model_menu_key(uint64_t control,const NXSKeyEvent *event,int execute) {
-  return control&&native_menu_key_request(control,event,execute?1:-1);
+  return control&&native_menu_key_request(control,event,execute?1:-1,NULL);
 }
 static int native_menu_write_model(uint64_t control,const char *title,const NXSMenuItem *items,unsigned count,unsigned kind,uint64_t branch) {
   if(!control||!title||count>4096||(count&&!items))return 0;
@@ -74,6 +75,15 @@ static int native_menu_popup_request(uint64_t control,double x,double y)
 {
   struct NXSControlRequest request={.magic=NXS_CHROMIUM_CONTROL_MAGIC,.operation=69,
     .process=identity(),.control=control,.x=x,.y=y};
+  struct NXSResponse *response=exchange_bytes(&request,sizeof(request));
+  return response&&response->parts[3].x==1;
+}
+
+static int __attribute__((unused)) native_menu_choice_request(uint64_t control,double x,double y,
+                                                              double width,double height,int selected)
+{
+  struct NXSControlRequest request={.magic=NXS_CHROMIUM_CONTROL_MAGIC,.operation=69,
+    .process=identity(),.control=control,.state=1,.x=x,.y=y,.width=width,.height=height,.value=selected};
   struct NXSResponse *response=exchange_bytes(&request,sizeof(request));
   return response&&response->parts[3].x==1;
 }

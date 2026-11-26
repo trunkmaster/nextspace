@@ -1,0 +1,29 @@
+--- a/qxdgdesktopportalfiledialog.cpp
++++ b/qxdgdesktopportalfiledialog.cpp
+@@ -17,6 +17,7 @@
+ #include <QEventLoop>
+ #include <QFile>
+ #include <QFileInfo>
++#include <QGuiApplication>
+ #include <QMetaType>
+ #include <QMimeType>
+ #include <QMimeDatabase>
+@@ -272,6 +273,16 @@
+     auto unixServices = dynamic_cast<QGenericUnixServices *>(
+             QGuiApplicationPrivate::platformIntegration()->services());
+-    if (parent && unixServices)
+-        message << unixServices->portalWindowIdentifier(parent);
++    QWindow *portalParent = parent;
++    // A modal dialog without an explicit owner still belongs to this client's
++    // focused window. Export that window through the usual Wayland protocol.
++    if (!portalParent && windowModality != Qt::NonModal &&
++        QGuiApplication::platformName().startsWith("wayland"_L1)) {
++        QWindow *focused = QGuiApplication::focusWindow();
++        if (focused && focused->isVisible() && focused->handle() &&
++            focused->type() != Qt::Popup && focused->type() != Qt::ToolTip)
++            portalParent = focused;
++    }
++    if (portalParent && unixServices)
++        message << unixServices->portalWindowIdentifier(portalParent);
+     else
+         message << QString();

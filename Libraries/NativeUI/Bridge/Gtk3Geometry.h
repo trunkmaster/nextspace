@@ -26,6 +26,12 @@ int nxs_gtk3_activation_observe_input(NXSGtk3ActivationToken callback, void *con
  * the native host is ready to present. No token is eagerly generated. */
 int nxs_gtk3_activation_observe_requests(NXSGtk3ActivationToken callback, void *context);
 int nxs_gtk3_activation_request(void);
+/* Returns an owned GDK activation token for the last real input on this
+ * exact toplevel. The caller frees it with g_free. */
+char *nxs_gtk3_surface_activation_token(void *gdk_window);
+/* Copy the original input event for a deferred operation with the same
+ * mapped toplevel, input type and GDK timestamp. Free using gdk_event_free. */
+void *nxs_gtk3_copy_recent_input(void *gdk_window, uint32_t time, int type);
 /* Observe original pointer presses through the same already registered GTK
  * event hook. No key interpretation, pointer capture or new event reader. */
 typedef void (*NXSGtk3SourcePointer)(uintptr_t surface,void *context);

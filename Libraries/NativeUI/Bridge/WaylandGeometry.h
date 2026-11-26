@@ -59,5 +59,8 @@ const char *nxs_wayland_geometry_parent(NXSGeometrySurface *);
 typedef void (*NXSWaylandActivationToken)(void *context,const char *token);
 int nxs_wayland_activation_request(NXSGeometrySurface *, struct wl_seat *, uint32_t serial,
                                    NXSWaylandActivationToken, void *context);
+/* Cancel requests and callbacks matching this caller's context. The surface
+ * observation, geometry and exported parent remain available. */
+void nxs_wayland_activation_cancel(NXSGeometrySurface *, void *context);
 int nxs_wayland_activation_apply(NXSGeometryDisplay *, struct wl_surface *, const char *token);
 #endif

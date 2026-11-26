@@ -13,7 +13,7 @@ from common import digest, source_digest, source_files, snapshot_sources, write_
 PACKAGE = 'nextspace-foreign-scrollbars'
 
 
-def build(repo, work, output, version):
+def build(repo, work, output, version, qt6_portal_source=None):
     subprocess.run(['dpkg','--validate-version',version],check=True)
     work.mkdir(parents=True)
     output.mkdir(parents=True,exist_ok=True)
@@ -28,12 +28,15 @@ def build(repo, work, output, version):
     snapshot_sources(files,snapshot,expected)
     (snapshot/'build-inputs.json').write_text(json.dumps(expected,indent=2)+'\n')
     stage=work/'stage'
-    commands=[['cmake','-S',str(snapshot/'Libraries/ForeignScrollers'),'-B',str(work/'build'),
-               '-DCMAKE_OBJC_COMPILER=clang','-DCMAKE_BUILD_TYPE=Release'],
+    configure=['cmake','-S',str(snapshot/'Libraries/ForeignScrollers'),'-B',str(work/'build'),
+               '-DCMAKE_OBJC_COMPILER=clang','-DCMAKE_BUILD_TYPE=Release']
+    if qt6_portal_source:
+        configure.append(f'-DNEXTSPACE_QT6_PORTAL_SOURCE={qt6_portal_source.resolve()}')
+    commands=[configure,
               ['cmake','--build',str(work/'build'),'-j',os.environ.get('JOBS','2'),
                '--target', 'nextspace-native-ui-gnustep', 'nextspace-gtk3-geometry',
                'nextspace-gtk-bootstrap', 'nextspace-gtk3-scrollbars',
-               'nextspace-gtk4-scrollbars', 'nextspace-qt-scrollbars'],
+               'nextspace-gtk4-scrollbars', 'nextspace-qt-adapters'],
               ['cmake','--install',str(work/'build')]]
     with (work/'build.log').open('w') as log:
         for command in commands:
@@ -61,6 +64,12 @@ def build(repo, work, output, version):
     (work/'dependencies.log').write_text(dependencies.stdout+dependencies.stderr)
     dependencies.check_returncode()
     depends=dependencies.stdout.strip().removeprefix('shlibs:Depends=')+', python3, python3-gi, gir1.2-glib-2.0'
+    # Debian 12 ships the Qt SVG plugins inside the runtime library package.
+    depends+=', qt6-wayland, qt6-svg-plugins | libqt6svg6 (<< 6.8~)'
+    recommends='plasma-integration, qt6-xdgdesktopportal-platformtheme'
+    if (libraries/'qt5/generic/libnextspace-qt-scrollbars.so').is_file():
+        depends+=', qtwayland5'
+        recommends+=', qt5-xdgdesktopportal-platformtheme'
     docs=stage/'usr/share/doc'/PACKAGE;docs.mkdir(parents=True)
     shutil.copy2(snapshot/'LICENSE',docs/'LICENSE.nextspace')
     shutil.copy2(snapshot/'Libraries/ForeignScrollers/README.md',docs/'README.md')
@@ -69,7 +78,7 @@ def build(repo, work, output, version):
     package=output/(name+'.deb')
     result=write_binary(stage,package,dict(Package=PACKAGE,Version=version,Architecture=architecture,
         Section='gui',Priority='optional',Maintainer=maintainer,Depends=depends,
-        Recommends='plasma-integration, qt6-xdgdesktopportal-platformtheme'),
+        Recommends=recommends),
         'Use the shared NEXTSPACE controls, menus and editing bindings in GTK and Qt Widgets.\n'
         'Also supplies the optional session-owned native UI transport host.\n'
         'Applications keep their binaries, text direction, content and scroll models.')
@@ -89,5 +98,8 @@ if __name__=='__main__':
     parser.add_argument('--build-dir',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--version',required=True)
+    parser.add_argument('--qt6-portal-source', type=Path,
+                        help='xdgdesktopportal platform theme source directory from the installed Qt build')
     args=parser.parse_args()
-    print(json.dumps(build(args.repo.resolve(),args.build_dir.resolve(),args.output.resolve(),args.version),indent=2))
+    print(json.dumps(build(args.repo.resolve(),args.build_dir.resolve(),args.output.resolve(),
+                           args.version,args.qt6_portal_source),indent=2))

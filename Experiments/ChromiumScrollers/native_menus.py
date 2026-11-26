@@ -61,6 +61,9 @@ class NativeMenuServer:
             if self.native.nxs_native_ui_menu_capabilities()&32:
                 self.capabilities|=8
                 self.native.nxs_menu_popup.argtypes=[C.c_void_p,C.c_double,C.c_double];self.native.nxs_menu_popup.restype=C.c_int
+                if self.native.nxs_native_ui_menu_capabilities()&64:
+                    self.native.nxs_menu_popup_choice.argtypes=[C.c_void_p,ControlRect,C.c_int]
+                    self.native.nxs_menu_popup_choice.restype=C.c_int
                 for name in ('parent','activate'):
                     call=getattr(self.native,'nxs_menu_auxiliary_'+name);call.argtypes=[C.c_void_p,C.c_char_p];call.restype=C.c_int
                 if self.native.nxs_native_ui_menu_capabilities()&4:
@@ -99,9 +102,10 @@ class NativeMenuServer:
         if not state or not any(candidate is state for candidate in self.owned_models(pid)):return 0
         call=self.native.nxs_menu_key if execute else self.native.nxs_menu_key_query
         return call(state['native'],C.byref(event))
-    def respond(self,client,req,state=None,accepted=0,index=-1):
+    def respond(self,client,req,state=None,accepted=0,index=-1,context_finished=False):
         result=self.server.response_type();result.magic=MAGIC;result.reserved=req.reserved;result.parts[3].x=accepted
         result.parts[4].x=self.server.generation(req.process)
+        result.parts[4].y=int(context_finished)
         if state:
             native=self.native.nxs_menu_state(state['native'],index)
             result.parts[0].x=state['actions'];result.parts[0].y=bool(native.tracking or state.get('context_pending'))
@@ -188,7 +192,11 @@ class NativeMenuServer:
                     state['context_application_key']=event
                     self.native.nxs_menu_cancel(state['native'])
             if os.environ.get('NEXTSPACE_TRACE_NATIVE_CONTEXT_MENUS')=='1':self.server.log('native-context-menu-key',control=state['key'][1],key=req.key,type=req.type,mode=req.focused,modifiers=req.modifiers,text=event.text.decode('utf8') if event and event.text else '',authorized=bool(authorized),accepted=accepted)
-            self.respond(client,req,accepted=accepted);return
+            # A key can close NSMenu synchronously while its GTK close receipt
+            # is still queued. Report that transition in the original reply.
+            finished=bool(authorized and req.focused==1 and state.get('context_activated')
+                          and not self.native.nxs_menu_state(state['native'],-1).visible)
+            self.respond(client,req,accepted=accepted,context_finished=finished);return
         if operation==27 and not req.kind and not req.control and self.application_key:
             owner=self.server.notifiers.get(req.process)
             authorized=(req.magic==MAGIC and req.focused in (0,1) and owner and owner['client'] is client
@@ -196,7 +204,8 @@ class NativeMenuServer:
                 and self.server.input_owner and self.server.input_owner(pid))
             event=self.key_event(req,data) if authorized else None
             accepted=self.application_key(event,bool(req.focused)) if event else 0
-            self.respond(client,req,accepted=accepted);return
+            self.respond(client,req,accepted=accepted,
+                         context_finished=bool(authorized and not self.context_queue));return
         if req.magic!=MAGIC or not self.owner(client,req,pid):self.respond(client,req);return
         if operation not in (28,29,30) and self.server.text_filters[req.process].get('waiting'):
             self.respond(client,req);return
@@ -218,12 +227,16 @@ class NativeMenuServer:
             accepted=key(state['native'],C.byref(event))
         elif req.text_size or len(data)!=C.sizeof(req):self.respond(client,req);return
         elif operation==69:
-            accepted=bool(self.capabilities&8 and state.get('context_popup') and not self.context_active and not self.context_queue
-                and not any((req.state,req.width,req.height,req.minimum,req.maximum,req.value,req.enabled,req.indeterminate,req.modifiers))
+            choice=req.state==1 and bool(self.native.nxs_native_ui_menu_capabilities()&64)
+            valid_geometry=(0<req.width<=32768 and 0<req.height<=32768 and -1<=req.value<4096
+                            and req.value==int(req.value)) if choice else not any((req.state,req.width,req.height,req.value))
+            accepted=bool(valid_geometry and self.capabilities&8 and state.get('context_popup') and not self.context_active and not self.context_queue
+                and not any((req.minimum,req.maximum,req.enabled,req.indeterminate,req.modifiers))
                 and math.isfinite(req.x) and math.isfinite(req.y)
                 and (not self.server.input_owner or self.server.input_owner(pid)))
             if accepted:
                 state.update(context_popup=True,requested_visible=False,context_pid=pid,context_point=(req.x,req.y),context_pending=True)
+                state['choice']=(ControlRect(req.x,req.y,req.width,req.height),int(req.value)) if choice else None
                 self.context_queue.append(state)
         elif operation==26 and req.state in (0,1):
             state['requested_visible']=bool(req.state)
@@ -259,6 +272,10 @@ class NativeMenuServer:
             self.context_failure=sys.exc_info()
             if state:self.native.nxs_menu_cancel(state['native'])
         self.server.pump(context)
+    def needs_context_dispatch(self):
+        return self.context_active is None and bool(self.context_closed or
+                    (self.context_queue and self.server.idle()))
+
     def dispatch_context(self):
         if not self.context_active and self.context_closed:
             state=self.context_closed.pop(0)
@@ -272,7 +289,10 @@ class NativeMenuServer:
         self.context_active=state;state['context_activated']=False
         try:
             self.server.log('native-context-menu-open',process=state['key'][0],control=state['key'][1],point=state['context_point'])
-            self.native.nxs_menu_popup(state['native'],*state['context_point'])
+            if state['choice']:
+                self.native.nxs_menu_popup_choice(state['native'],*state['choice'])
+            else:
+                self.native.nxs_menu_popup(state['native'],*state['context_point'])
             if self.context_failure:
                 _,error,trace=self.context_failure;self.context_failure=None;raise error.with_traceback(trace)
         finally:

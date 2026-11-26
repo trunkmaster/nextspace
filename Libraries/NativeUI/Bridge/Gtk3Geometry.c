@@ -159,12 +159,55 @@ static guint activation_idle;
 static void *activation_pending_window;
 static guint32 activation_pending_time;
 static uint64_t activation_generation;
+static void *activation_event_copy;
+static guint activation_recent_timeout;
+static void *(*copy_event)(const void *);
+static void (*free_event)(void *);
+static int (*event_button)(const void *,guint *);
 static void *(*activation_event_window)(const void *), *(*activation_toplevel)(void *);
 static guint32 (*activation_event_time)(const void *);
 static GAppLaunchContext *(*activation_launch_context)(void *);
 static void (*activation_timestamp)(void *,guint32);
 static void (*activation_sync)(void *);
 static void activation_schedule(void);
+static char *activation_token_for_window(void *gdk,guint32 timestamp,uint64_t generation)
+{
+  if (!gdk || !activation_callback ||
+      window_destroyed(gdk) || !window_viewable(gdk)) return NULL;
+  void *display = window_display(gdk);
+  activation_sync(display);
+  if (generation != activation_generation || window_destroyed(gdk) || !window_viewable(gdk)) return NULL;
+  GAppLaunchContext *context = activation_launch_context(display);
+  if (!context) return NULL;
+  activation_timestamp(context,timestamp);
+  GAppInfo *info = g_app_info_create_from_commandline("nextspace-native-ui",NULL,0,NULL);
+  char *token = info ? g_app_launch_context_get_startup_notify_id(context,info,NULL) : NULL;
+  if (info) g_object_unref(info);
+  g_object_unref(context);
+  if (generation != activation_generation || window_destroyed(gdk) || !window_viewable(gdk))
+    g_clear_pointer(&token,g_free);
+  return token;
+}
+/* A native panel in this process can obtain its grant before mapping, while
+ * GDK still owns the input focus. Remote hosts use the asynchronous path. */
+char *nxs_gtk3_surface_activation_token(void *gdk)
+{
+  if (gdk != activation_pending_window) return NULL;
+  return activation_token_for_window(gdk,activation_pending_time,activation_generation);
+}
+void *nxs_gtk3_copy_recent_input(void *gdk,guint32 time,int type)
+{
+  if(!activation_event_copy || !gdk || !time || time!=activation_last_time ||
+     type!=activation_last_type || activation_toplevel(activation_event_window(activation_event_copy))!=gdk ||
+     window_destroyed(gdk) || !window_viewable(gdk)) return NULL;
+  return copy_event(activation_event_copy);
+}
+static gboolean clear_recent_input(gpointer unused)
+{
+  activation_recent_timeout=0;
+  if(free_event)g_clear_pointer(&activation_event_copy,free_event);
+  return G_SOURCE_REMOVE;
+}
 static gboolean activation_notify(gpointer unused)
 {
   activation_idle=0;
@@ -179,27 +222,10 @@ static gboolean activation_notify(gpointer unused)
     g_printerr("native GTK token generation=%" G_GUINT64_FORMAT " at=%" G_GINT64_FORMAT "\n",generation,g_get_monotonic_time());
   if(!gdk)return G_SOURCE_REMOVE;
   activation_busy=1;
-  if(activation_callback&&!window_destroyed(gdk)&&window_viewable(gdk)) {
-    void *display=window_display(gdk);
-    /* GDK's launch context reads its cached keyboard focus and input serial.
-     * A native presentation request can arrive before GDK dispatches the
-     * corresponding Wayland enter. Let GDK consume those protocol events
-     * before it selects the source of the original activation token. */
-    activation_sync(display);
-    GAppLaunchContext *context=generation==activation_generation&&activation_callback&&
-      !window_destroyed(gdk)&&window_viewable(gdk)?activation_launch_context(display):NULL;
-    if(context) {
-      activation_timestamp(context,timestamp);
-      GAppInfo *info=g_app_info_create_from_commandline("nextspace-native-ui",NULL,0,NULL);
-      char *token=info?g_app_launch_context_get_startup_notify_id(context,info,NULL):NULL;
-      /* GDK can dispatch a newer input while obtaining the token. Never
-       * publish that older grant after the newer gesture has invalidated it. */
-      if(token&&*token&&generation==activation_generation&&activation_callback&&
-         !window_destroyed(gdk)&&window_viewable(gdk))
-        activation_callback((uintptr_t)wayland_surface(gdk),token,activation_context);
-      g_free(token);if(info)g_object_unref(info);g_object_unref(context);
-    }
-  }
+  char *token=activation_token_for_window(gdk,timestamp,generation);
+  if(token&&*token&&activation_callback)
+    activation_callback((uintptr_t)wayland_surface(gdk),token,activation_context);
+  g_free(token);
   g_object_unref(gdk);activation_busy=0;activation_schedule();return G_SOURCE_REMOVE;
 }
 static void activation_schedule(void)
@@ -222,6 +248,14 @@ static gboolean activation_event(GSignalInvocationHint *hint, guint count,
    * input grant; it must not retire a presentation requested by its child. */
   if(activation_last_event==event&&activation_last_time==timestamp&&activation_last_type==event->type)return TRUE;
   activation_last_event=event;activation_last_time=timestamp;activation_last_type=event->type;
+  if(activation_recent_timeout)g_source_remove(activation_recent_timeout);
+  clear_recent_input(NULL);
+  guint button;
+  if(activation_request_mode&&event->type==4&&copy_event&&free_event&&
+     event_button&&event_button(event,&button)&&button==3) {
+    activation_event_copy=copy_event(event);
+    activation_recent_timeout=g_timeout_add(1000,clear_recent_input,NULL);
+  }
   if(event->type==4&&source_pointer_callback)source_pointer_callback((uintptr_t)wayland_surface(gdk),source_pointer_context);
   activation_generation++;
   if(getenv("NEXTSPACE_TRACE_NATIVE_RPC"))
@@ -240,6 +274,8 @@ static int activation_observe(NXSGtk3ActivationToken callback,void *context,int 
     if(activation_hook)g_signal_remove_emission_hook(activation_signal,activation_hook);
     activation_hook=0;activation_callback=NULL;activation_context=NULL;activation_resets=0;activation_generation++;
     activation_request_mode=activation_requested=0;activation_last_event=NULL;
+    if(activation_recent_timeout)g_source_remove(activation_recent_timeout);
+    clear_recent_input(NULL);
     if(activation_idle)g_source_remove(activation_idle);
     activation_idle=0;
     if(activation_pending_window)g_object_unref(activation_pending_window);
@@ -250,6 +286,9 @@ static int activation_observe(NXSGtk3ActivationToken callback,void *context,int 
   activation_event_window=dlsym(RTLD_DEFAULT,"gdk_event_get_window");
   activation_toplevel=dlsym(RTLD_DEFAULT,"gdk_window_get_toplevel");
   activation_event_time=dlsym(RTLD_DEFAULT,"gdk_event_get_time");
+  copy_event=dlsym(RTLD_DEFAULT,"gdk_event_copy");
+  free_event=dlsym(RTLD_DEFAULT,"gdk_event_free");
+  event_button=dlsym(RTLD_DEFAULT,"gdk_event_get_button");
   activation_launch_context=dlsym(RTLD_DEFAULT,"gdk_display_get_app_launch_context");
   activation_timestamp=dlsym(RTLD_DEFAULT,"gdk_app_launch_context_set_timestamp");
   activation_sync=dlsym(RTLD_DEFAULT,"gdk_display_sync");

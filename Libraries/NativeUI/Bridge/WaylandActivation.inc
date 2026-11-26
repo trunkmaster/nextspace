@@ -9,13 +9,24 @@ struct NXSActivationRequest {
 };
 static void activation_destroy(NXSGeometryDisplay *display,void *resource,uint32_t opcode)
 {display->api.marshal_flags(resource,opcode,NULL,1,WL_MARSHAL_FLAG_DESTROY);}
-static void activation_cancel(NXSGeometrySurface *surface,int proxies_valid)
+static void cancel_requests(NXSGeometrySurface *surface,int proxies_valid,int all,void *context)
 {
-  while(surface->tokens) {
-    struct NXSActivationRequest *request=surface->tokens;surface->tokens=request->next;
+  struct NXSActivationRequest **link=&surface->tokens;
+  while(*link) {
+    struct NXSActivationRequest *request=*link;
+    if(!all&&request->context!=context){link=&request->next;continue;}
+    *link=request->next;
     if(proxies_valid)activation_destroy(surface->display,request->token,XDG_ACTIVATION_TOKEN_V1_DESTROY);
     free(request);
   }
+}
+static void activation_cancel(NXSGeometrySurface *surface,int proxies_valid)
+{cancel_requests(surface,proxies_valid,1,NULL);}
+void nxs_wayland_activation_cancel(NXSGeometrySurface *surface,void *context)
+{
+  if(!surface)return;
+  cancel_requests(surface,1,0,context);
+  surface->display->api.flush(surface->display->wayland);
 }
 static void activation_done(void *data,struct xdg_activation_token_v1 *token,const char *name)
 {

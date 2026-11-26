@@ -15,6 +15,20 @@ Recompiling each application is excluded. The branch is now
 the starting experiment. Acceptance is application-wide native integration
 across foreign toolkits and frontends.
 
+Start with the highest shared widget class or interface for each control type
+in each toolkit. Use one path for all instances that honor that contract,
+including subclasses. Reuse the same GNUstep control across toolkits and the
+toolkit's existing model and actions. If an installed app exposes a gap,
+reproduce it and identify where the shared hook stops applying. Add the
+narrowest fallback behind the same adapter and retire overlapping hooks once
+the shared path covers their behavior.
+
+Single-line editors use the same GNUstep field renderer through GTK3's
+`GtkEntry`, GTK4's `GtkEditable` delegate and Qt's `QLineEdit`. Composite
+controls reuse the field path for the editor and keep their own actions for
+their other parts. GTK4's ordinary entry paints the full field from the parent
+snapshot because the delegate clips drawing to the editable area.
+
 Implementation priority, clarified 2026-11-07: first integrate the Chromium-based
 and Firefox-based browser families, then continue with the remaining non-GNUstep applications.
 Both stages use the same native UI library and keep the no-duplication and

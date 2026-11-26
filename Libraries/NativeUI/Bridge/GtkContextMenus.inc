@@ -10,15 +10,20 @@ struct GtkContextSource {struct GtkContextSource *next;void *widget,*model;};
 static struct GtkContextSource *gtk_context_sources;
 struct GtkContextMenu {
   struct GtkContextMenu *next;void *widget,*model;uint64_t control,selected,generation;
-  NXSMenuItem *items;struct GtkContextAction *actions;unsigned count,preparing;int closing,close_deferred;
+  NXSMenuItem *items;struct GtkContextAction *actions;unsigned count,preparing;int closing,close_deferred,keys_released;
+  unsigned long deactivate_handler;
+#ifdef NXS_GTK_CONTEXT_SELECT_MENU_ITEM
+  int mapped_source;
+#endif
 };
 static struct GtkContextMenu *gtk_context_menus;
-static int gtk_context_owns_keys(void)
+static struct GtkContextMenu *gtk_context_key_owner(void)
 {
   for(struct GtkContextMenu *m=gtk_context_menus;m;m=m->next)
-    if(!m->closing&&m->generation==native_callback_generation)return 1;
-  return 0;
+    if(!m->closing&&!m->keys_released&&m->generation==native_callback_generation)return m;
+  return NULL;
 }
+static int gtk_context_owns_keys(void) {return gtk_context_key_owner()!=NULL;}
 static uint64_t gtk_context_next;
 static unsigned gtk_context_watch;
 static int gtk_context_watch_fd=-1;
@@ -51,6 +56,7 @@ GTK_CONTEXT_FUNCTION(void *,g_menu_model_get_item_attribute_value,(void *,int,co
 GTK_CONTEXT_FUNCTION(const char *,g_variant_get_string,(void *,size_t *));
 GTK_CONTEXT_FUNCTION(const char *,g_variant_get_type_string,(void *));
 GTK_CONTEXT_FUNCTION(int,g_variant_get_boolean,(void *));
+GTK_CONTEXT_FUNCTION(int,g_variant_equal,(const void *,const void *));
 GTK_CONTEXT_FUNCTION(void,g_variant_unref,(void *));
 GTK_CONTEXT_FUNCTION(int,g_action_group_has_action,(void *,const char *));
 GTK_CONTEXT_FUNCTION(int,g_action_group_get_action_enabled,(void *,const char *));
@@ -99,7 +105,7 @@ static int gtk_context_load(void)
   GTK_CONTEXT_LOAD(gtk_check_menu_item_get_active);GTK_CONTEXT_LOAD(gtk_menu_item_activate);
   GTK_CONTEXT_LOAD(gtk_widget_get_action_group);GTK_CONTEXT_LOAD(g_menu_model_get_n_items);
   GTK_CONTEXT_LOAD(g_menu_model_get_item_link);GTK_CONTEXT_LOAD(g_menu_model_get_item_attribute_value);
-  GTK_CONTEXT_LOAD(g_variant_get_string);GTK_CONTEXT_LOAD(g_variant_get_type_string);GTK_CONTEXT_LOAD(g_variant_get_boolean);GTK_CONTEXT_LOAD(g_variant_unref);
+  GTK_CONTEXT_LOAD(g_variant_get_string);GTK_CONTEXT_LOAD(g_variant_get_type_string);GTK_CONTEXT_LOAD(g_variant_get_boolean);GTK_CONTEXT_LOAD(g_variant_equal);GTK_CONTEXT_LOAD(g_variant_unref);
   GTK_CONTEXT_LOAD(g_action_group_has_action);GTK_CONTEXT_LOAD(g_action_group_get_action_enabled);
   GTK_CONTEXT_LOAD(g_action_group_get_action_state);GTK_CONTEXT_LOAD(g_action_group_activate_action);GTK_CONTEXT_LOAD(g_object_weak_ref);
   GTK_CONTEXT_LOAD(g_action_map_lookup_action);GTK_CONTEXT_LOAD(g_action_map_get_type);GTK_CONTEXT_LOAD(g_action_get_enabled);GTK_CONTEXT_LOAD(g_action_get_state);
@@ -121,7 +127,7 @@ static struct GtkContextMenu *gtk_context_find(uint64_t control,void *widget)
 }
 static void gtk_context_action_free(NXSMenuItem *item,struct GtkContextAction *a)
 {
-  free((void *)item->title);free(a->name);
+  free((void *)item->title);free((void *)item->key_equivalent);free(a->name);
   if(a->widget)nxs_g_object_unref(a->widget);
   if(a->group)nxs_g_object_unref(a->group);
   if(a->target)nxs_g_variant_unref(a->target);
@@ -189,6 +195,9 @@ static int gtk_context_project_model(struct GtkContextMenu *m,void *model,int pa
     }
     void *sub=nxs_g_menu_model_get_item_link(model,i,"submenu");
     char *label=gtk_context_attribute(model,i,"label"),*qualified=gtk_context_attribute(model,i,sub?"submenu-action":"action");
+#ifdef NXS_GTK_CONTEXT_DISPLAY_LABEL
+    NXS_GTK_CONTEXT_DISPLAY_LABEL(label);
+#endif
     struct GtkContextAction action={0};unsigned flags=sub?NXS_MENU_SUBMENU:0;
     if(qualified) {
       char *dot=strchr(qualified,'.');
@@ -199,7 +208,11 @@ static int gtk_context_project_model(struct GtkContextMenu *m,void *model,int pa
       if(!(action.action?nxs_g_action_get_enabled(action.action):action.group&&action.name&&nxs_g_action_group_has_action(action.group,action.name)&&nxs_g_action_group_get_action_enabled(action.group,action.name)))flags|=NXS_MENU_DISABLED;
       if(action.action||(action.group&&action.name)) {
         void *state=action.action?nxs_g_action_get_state(action.action):nxs_g_action_group_get_action_state(action.group,action.name);
-        if(state){if(!strcmp(nxs_g_variant_get_type_string(state),"b")&&nxs_g_variant_get_boolean(state))flags|=NXS_MENU_CHECKED;nxs_g_variant_unref(state);}
+        if(state){
+          if(action.target?nxs_g_variant_equal(state,action.target):
+             (!strcmp(nxs_g_variant_get_type_string(state),"b")&&nxs_g_variant_get_boolean(state)))flags|=NXS_MENU_CHECKED;
+          nxs_g_variant_unref(state);
+        }
       }
     }
     if(sub)action.submenu=nxs_g_object_ref(sub);
@@ -219,11 +232,14 @@ static int gtk_context_project(struct GtkContextMenu *m,void *shell,int parent,u
   for(struct GtkContextList *p=children;p&&okay;p=p->next) {
     void *widget=p->data;if(!nxs_gtk_widget_get_visible(widget))continue;
     if(m->count>=4096){okay=0;break;}
-    unsigned flags=0;const char *title="";void *sub=NULL;
+    unsigned flags=0;const char *title="";void *sub=NULL;char *child_title=NULL;
     if(nxs_g_type_check_instance_is_a(widget,nxs_gtk_separator_menu_item_get_type()))flags=NXS_MENU_SEPARATOR;
     else {
       title=nxs_gtk_menu_item_get_label(widget);void *label=nxs_gtk_bin_get_child(widget);
       if(label&&nxs_g_type_check_instance_is_a(label,nxs_gtk_label_get_type()))title=nxs_gtk_label_get_text(label);
+#ifdef NXS_GTK_CONTEXT_CHILD_TITLE
+      else if(label && (child_title=NXS_GTK_CONTEXT_CHILD_TITLE(label)))title=child_title;
+#endif
       sub=nxs_gtk_menu_item_get_submenu(widget);
       if(sub)flags|=NXS_MENU_SUBMENU;
       if(!nxs_gtk_widget_get_sensitive(widget))flags|=NXS_MENU_DISABLED;
@@ -232,7 +248,11 @@ static int gtk_context_project(struct GtkContextMenu *m,void *shell,int parent,u
     unsigned at=m->count;
     struct GtkContextAction action={.widget=nxs_g_object_ref(widget)};
     okay=gtk_context_append(m,parent,flags,title,action);
+    free(child_title);
     if(!okay){nxs_g_object_unref(action.widget);break;}
+#ifdef NXS_GTK_CONTEXT_BINDING
+    if(!(flags&(NXS_MENU_SUBMENU|NXS_MENU_SEPARATOR)))NXS_GTK_CONTEXT_BINDING(widget,&m->items[at]);
+#endif
     if(sub)okay=gtk_context_project(m,sub,at,depth+1);
   }
   nxs_g_list_free(children);return okay;
@@ -323,10 +343,20 @@ static int gtk_context_closed_idle(void *data)
   while(*link&&*link!=m)link=&(*link)->next;
   if(*link)*link=m->next;
   native_menu_request(m->control,29,0);
+  struct GtkContextAction *a=m->selected&&m->selected<=m->count?&m->actions[m->selected-1]:NULL;
+#ifdef NXS_GTK_CONTEXT_SELECT_MENU_ITEM
+  if(m->mapped_source&&a&&a->widget)NXS_GTK_CONTEXT_SELECT_MENU_ITEM(a->widget);
+#endif
+  if(m->deactivate_handler) {
+    /* A mapped GtkMenu released its grab to NSMenu. Finish the source
+     * lifecycle in GTK's order so borrowed rows return to their action group. */
+    nxs_g_signal_handler_disconnect(m->widget,m->deactivate_handler);
+    m->deactivate_handler=0;
+    nxs_g_signal_emit_by_name(m->widget,"deactivate");
+  }
   /* Execute the original GTK action only after native tracking ends. Firefox
    * still owns password actions, checked state and DOM command dispatch. */
-  if(m->selected&&m->selected<=m->count) {
-    struct GtkContextAction *a=&m->actions[m->selected-1];
+  if(a) {
     if(a->action)nxs_g_action_activate(a->action,a->target);
     else if(a->group&&a->name)nxs_g_action_group_activate_action(a->group,a->name,a->target);
     else if(a->widget)nxs_gtk_menu_item_activate(a->widget);
@@ -379,14 +409,17 @@ static int gtk_context_watch_owner(void)
   gtk_context_watch=nxs_g_unix_fd_add(native_edit_channel,1,gtk_context_callback_ready,(void *)(uintptr_t)native_callback_generation);
   return gtk_context_watch!=0;
 }
-static void gtk_context_present(void *widget,void *window,const void *rectangle,int rect_anchor,int menu_anchor,const void *event)
+static int gtk_context_present_native(void *widget,void *window,const void *rectangle)
 {
-  static void (*original)(void *,void *,const void *,int,int,const void *);
-  if(!original)original=NXS_GTK_CONTEXT_SYMBOL("gtk_menu_popup_at_rect");
   const int *rect=rectangle;
   struct GtkContextMenu *m=NULL;NXSGtk3SurfaceGeometry geometry={0};
   int loaded=gtk_context_load();
   void *top=loaded&&window?nxs_gdk_window_get_toplevel(window):NULL;
+#ifdef NXS_GTK_CONTEXT_OBSERVE
+  /* The presentation request supplies the parent even if GTK had already
+   * mapped it before the toolkit adapter loaded. */
+  if(top)NXS_GTK_CONTEXT_OBSERVE(top);
+#endif
   double anchor_x=rect?rect[0]:0,anchor_y=rect?rect[1]:0;void *local=window;
   for(unsigned depth=0;loaded&&local&&top&&local!=top&&depth<128;depth++) {
     nxs_gdk_window_coords_to_parent(local,anchor_x,anchor_y,&anchor_x,&anchor_y);
@@ -411,13 +444,28 @@ static void gtk_context_present(void *widget,void *window,const void *rectangle,
     m->next=gtk_context_menus;gtk_context_menus=m;
     /* The source toolkit remains the model/lifecycle owner. Its original
      * unmap signal closes that model; only the native NSMenu is displayed. */
-    nxs_gtk_widget_set_mapped(widget,1);
-    okay=native_menu_popup_request(m->control,geometry.x+anchor_x,geometry.y+anchor_y);
-    if(okay){note("shared native GTK context menu presented");return;}
-    gtk_context_menus=m->next;native_menu_request(m->control,29,0);nxs_gtk_widget_set_mapped(widget,0);
+    int was_mapped=nxs_gtk_widget_get_mapped(widget);
+    if(!was_mapped)nxs_gtk_widget_set_mapped(widget,1);
+#ifdef NXS_GTK_CHOICE_INDEX
+    void *combo=nxs_g_object_get_data(widget,"nextspace-popup-choice");
+    if(combo)okay=native_menu_choice_request(m->control,geometry.x+anchor_x,geometry.y+anchor_y,
+        rect[2],rect[3],NXS_GTK_CHOICE_INDEX(combo));
+    else
+#endif
+      okay=native_menu_popup_request(m->control,geometry.x+anchor_x,geometry.y+anchor_y);
+    if(okay){note("shared native GTK context menu presented");return 1;}
+    gtk_context_menus=m->next;native_menu_request(m->control,29,0);
+    if(!was_mapped)nxs_gtk_widget_set_mapped(widget,0);
   }
   if(m)gtk_context_free(m);
   note("GTK context menu binding unavailable; original retained");
+  return 0;
+}
+static void gtk_context_present(void *widget,void *window,const void *rectangle,int rect_anchor,int menu_anchor,const void *event)
+{
+  if(gtk_context_present_native(widget,window,rectangle))return;
+  static void (*original)(void *,void *,const void *,int,int,const void *);
+  if(!original)original=NXS_GTK_CONTEXT_SYMBOL("gtk_menu_popup_at_rect");
   if(original)original(widget,window,rectangle,rect_anchor,menu_anchor,event);
 }
 struct GtkContextOpen {
@@ -458,7 +506,8 @@ static int gtk_context_present_idle(void *data)
   if(r->changed)nxs_g_signal_handler_disconnect(r->model,r->changed);
   if(!r->cancelled)gtk_context_present(r->widget,r->window,r->rect,r->rect_anchor,r->menu_anchor,r->event);
   else {
-    nxs_gtk_widget_realize(r->widget);nxs_gtk_widget_set_mapped(r->widget,1);nxs_gtk_widget_unmap(r->widget);
+    nxs_gtk_widget_realize(r->widget);nxs_gtk_widget_set_mapped(r->widget,1);
+    nxs_g_signal_emit_by_name(r->widget,"selection-done");nxs_gtk_widget_unmap(r->widget);
   }
   if(r->event)nxs_gdk_event_free(r->event);
   if(r->model)nxs_g_object_unref(r->model);
@@ -466,7 +515,8 @@ static int gtk_context_present_idle(void *data)
 }
 void gtk_menu_popup_at_rect(void *widget,void *window,const void *rectangle,int rect_anchor,int menu_anchor,const void *event)
 {
-  if(!widget||!window||!rectangle||!gtk_context_load()) {
+  if(!widget||!window||!rectangle||!gtk_context_load()||
+      nxs_g_object_get_data(widget,"nextspace-original-menu")) {
     static void (*original)(void *,void *,const void *,int,int,const void *);
     if(!original)original=NXS_GTK_CONTEXT_SYMBOL("gtk_menu_popup_at_rect");
     if(original)original(widget,window,rectangle,rect_anchor,menu_anchor,event);return;

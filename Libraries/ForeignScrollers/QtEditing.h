@@ -1,6 +1,7 @@
 /* Apply GNUstep editing commands to the toolkit's focused editor.
  * GPL-2.0-or-later. */
 #include "EditCommands.h"
+#include "QtKeys.h"
 #include <QAccessible>
 #include <QAction>
 #include <QComboBox>
@@ -220,8 +221,8 @@ class NativeEditing {
       }
       if (widget->isWindow()) break;
     }
-    auto key = sequence[0];
-    QKeyEvent native(QEvent::KeyPress, key.key(), key.keyboardModifiers());
+    const auto [key, modifiers] = qtKeyStroke(sequence);
+    QKeyEvent native(QEvent::KeyPress, key, modifiers);
     QCoreApplication::sendEvent(editor, &native);
   }
 
@@ -238,7 +239,7 @@ class NativeEditing {
       return area->verticalScrollBar();
     // A custom editor may expose a separate view and scrollbar.
     if (auto *parent = editor->parentWidget())
-      for (auto *bar : parent->findChildren<QScrollBar *>(Qt::FindDirectChildrenOnly))
+      for (auto *bar : parent->findChildren<QScrollBar *>(QString(), Qt::FindDirectChildrenOnly))
         if (bar->orientation() == Qt::Vertical && bar->isVisible())
           return bar;
     return nullptr;
@@ -326,7 +327,7 @@ class NativeEditing {
     if (command == EditKillLine) {
       const auto hints = Qt::InputMethodHints(editor->inputMethodQuery(Qt::ImHints).toInt());
       auto *entry = qobject_cast<QLineEdit *>(editor);
-      const bool sensitive = hints.testAnyFlags(Qt::ImhHiddenText | Qt::ImhSensitiveData) ||
+      const bool sensitive = (hints & (Qt::ImhHiddenText | Qt::ImhSensitiveData)) ||
                              (entry && entry->echoMode() != QLineEdit::Normal);
       if (selection.isEmpty()) {
         selection = text.mid(caret, end - caret);
@@ -428,33 +429,12 @@ class NativeEditing {
     applyStandard(editor, standard(command));
   }
 
-  static unsigned logicalKey(int key)
-  {
-    switch (key) {
-      case Qt::Key_Left: return NXS_KEY_LEFT;
-      case Qt::Key_Right: return NXS_KEY_RIGHT;
-      case Qt::Key_Up: return NXS_KEY_UP_ARROW;
-      case Qt::Key_Down: return NXS_KEY_DOWN_ARROW;
-      case Qt::Key_Home: return NXS_KEY_HOME;
-      case Qt::Key_End: return NXS_KEY_END;
-      case Qt::Key_PageUp: return NXS_KEY_PAGE_UP;
-      case Qt::Key_PageDown: return NXS_KEY_PAGE_DOWN;
-      case Qt::Key_Insert: return NXS_KEY_INSERT;
-      case Qt::Key_Backspace: return NXS_KEY_BACKSPACE;
-      case Qt::Key_Delete: return NXS_KEY_DELETE;
-      case Qt::Key_Escape: return NXS_KEY_ESCAPE;
-      case Qt::Key_Return: case Qt::Key_Enter: return NXS_KEY_ENTER;
-      case Qt::Key_Tab: case Qt::Key_Backtab: return NXS_KEY_TAB;
-      default: return key >= Qt::Key_F1 && key <= Qt::Key_F24 ? NXS_KEY_F1 + key - Qt::Key_F1 : NXS_KEY_TEXT;
-    }
-  }
-
   void resolve(QKeyEvent *key)
   {
     pending = {};
     pendingKey = 0;
     const auto modifiers = key->modifiers();
-    const auto logical = logicalKey(key->key());
+    const auto logical = qtLogicalKey(key->key());
     if (modifiers.testFlag(Qt::GroupSwitchModifier) ||
         (logical == NXS_KEY_TEXT && (key->key() < Qt::Key_Space || key->key() > 0x10ffff)))
       return;
@@ -470,7 +450,11 @@ class NativeEditing {
     if (!nextspace_edit_key(logical, event.modifiers))
       return;
     if (logical == NXS_KEY_TEXT) {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
       const char32_t character = key->key();
+#else
+      const uint character = key->key();
+#endif
       plain = QString::fromUcs4(&character, 1).toLower().toUtf8();
       event.unmodified_text = plain.constData();
     }
@@ -505,8 +489,7 @@ public:
     QWidget *editor = widget;
     if (auto *combo = qobject_cast<QComboBox *>(widget))
       editor = combo->lineEdit();
-    if (!editor || editor->layoutDirection() == Qt::RightToLeft ||
-        editor->property("nextspaceOriginalEditing").toBool() ||
+    if (!editor || editor->property("nextspaceOriginalEditing").toBool() ||
         (!qobject_cast<QLineEdit *>(editor) && !qobject_cast<QPlainTextEdit *>(editor) &&
          !qobject_cast<QTextEdit *>(editor) &&
          (!editor->inputMethodQuery(Qt::ImCursorPosition).isValid() ||
@@ -515,6 +498,9 @@ public:
     auto *key = static_cast<QKeyEvent *>(event);
     if (event->type() == QEvent::ShortcutOverride) {
       resolve(key);
+      if (editor->layoutDirection() == Qt::RightToLeft && pending.count &&
+          !nextspace_direction_independent(&pending))
+        pendingKey = 0;
       if (pendingKey)
         key->accept();
       return pendingKey != 0;

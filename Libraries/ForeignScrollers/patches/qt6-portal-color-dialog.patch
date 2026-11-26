@@ -1,0 +1,29 @@
+--- a/qxdgdesktopportaltheme.cpp
++++ b/qxdgdesktopportaltheme.cpp
+@@ -2,6 +2,7 @@
+ // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
+ 
+ #include "qxdgdesktopportaltheme.h"
++#include "QtColorDialog.h"
+ #include "qxdgdesktopportalfiledialog_p.h"
+ 
+ #include <private/qguiapplication_p.h>
+@@ -176,6 +177,9 @@
+     if (type == FileDialog)
+         return true;
+ 
++    if (type == ColorDialog && NextSpaceColorDialog::enabled())
++        return true;
++
+     return d->baseTheme->usePlatformNativeDialog(type);
+ }
+ 
+@@ -183,6 +187,8 @@
+ {
+     Q_D(const QXdgDesktopPortalTheme);
+ 
++    if (type == ColorDialog && NextSpaceColorDialog::enabled())
++        return new NextSpaceColorDialog;
+     if (type == FileDialog && d->fileChooserPortalVersion) {
+         // Older versions of FileChooser portal don't support opening directories, therefore we fallback
+         // to native file dialog opened inside the sandbox to open a directory.
