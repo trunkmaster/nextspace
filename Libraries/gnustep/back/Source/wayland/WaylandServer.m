@@ -108,7 +108,7 @@ handle_global(void *data, struct wl_registry *registry, uint32_t name,
   NSDebugLog(@"wayland: registering interface '%s'", interface);
   if (strcmp(interface, nextspace_application_v1_interface.name) == 0)
   {
-      wlconfig->application_manager = wl_registry_bind(registry, name, &nextspace_application_v1_interface, MIN(version, 9));
+      wlconfig->application_manager = wl_registry_bind(registry, name, &nextspace_application_v1_interface, MIN(version, 11));
     WaylandSetupApplicationManager(wlconfig);
   }
   else if (strcmp(interface, wp_fractional_scale_manager_v1_interface.name) == 0)

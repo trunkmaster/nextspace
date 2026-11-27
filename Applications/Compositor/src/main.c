@@ -77,6 +77,7 @@ struct nextspace_application_window;
 struct nextspace_drag_context;
 struct output_configuration;
 struct nextspace_decoration;
+struct nextspace_switcher;
 enum maximize_axis { MAXIMIZE_HORIZONTAL = 1, MAXIMIZE_VERTICAL = 2, MAXIMIZE_BOTH = 3 };
 
 struct nextspace_server {
@@ -137,6 +138,8 @@ struct nextspace_server {
   char *input_model, *input_layout, *input_variant, *input_options;
   unsigned input_delay, input_rate;
   uint32_t shortcuts[18][2];
+  struct nextspace_switcher *switcher;
+  bool switcher_click, switcher_solid_background;
   bool input_numlock;
   double pointer_speed;
   uint32_t pointer_profile;
@@ -297,6 +300,7 @@ struct nextspace_toplevel {
   bool xdg_modal;
   struct wl_list geometry_observers;
   bool mapped;
+  bool switcher_seen;
   bool automatically_placed;
   bool compact_menu;
   bool menu_revealed;
@@ -364,6 +368,8 @@ static void color_pick_cancel(struct wl_client *client, struct wl_resource *reso
 static void color_pick_finish(struct nextspace_server *server, uint32_t phase, uint32_t argb);
 static void focus_toplevel(struct nextspace_toplevel *view, struct wlr_surface *surface);
 static void activate_toplevel(struct nextspace_toplevel *view);
+static bool request_application_close(struct nextspace_toplevel *view);
+static void switcher_cancel(struct nextspace_server *server);
 static void shell_window_changed(struct nextspace_toplevel *view);
 static void shell_window_closed(struct nextspace_toplevel *view);
 static void shell_focus_changed(struct nextspace_server *server);
@@ -516,6 +522,7 @@ static struct wlr_scene_buffer *view_buffer(struct nextspace_toplevel *view) {
 #include "shell.h"
 #include "drag.h"
 #include "decorations.h"
+#include "switcher.h"
 #include "scene-color.h"
 #include "color-pick.h"
 
@@ -681,6 +688,15 @@ static void keyboard_handle_modifiers(
 	 */
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
 
+  struct nextspace_switcher *sw = keyboard->server->switcher;
+  if (sw && sw->keyboard == keyboard && !sw->windows) {
+    uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
+    if ((modifiers & sw->command) != sw->command) {
+      /* Alt is Command by default. Super then supplies the separate Option chord. */
+      uint32_t option = sw->command & WLR_MODIFIER_ALT ? WLR_MODIFIER_LOGO : WLR_MODIFIER_ALT;
+      switcher_release(keyboard->server, modifiers & option);
+    }
+  }
   struct wlr_input_method_keyboard_grab_v2 *grab = input_method_keyboard_grab(keyboard);
   if (grab) {
     wlr_input_method_keyboard_grab_v2_send_modifiers(grab, &keyboard->wlr_keyboard->modifiers);
@@ -707,43 +723,54 @@ static bool text_input_owns_navigation(struct nextspace_server *server, xkb_keys
   }
 }
 
-static bool request_foreign_application_close(struct nextspace_server *server)
+static bool request_application_close(struct nextspace_toplevel *target)
 {
-  struct wlr_seat *seat = server->seat;
-  struct nextspace_toplevel *focused = view_for_surface(server, seat->keyboard_state.focused_surface);
-  if (!focused || focused->application_window || focused->xdg_toplevel->parent) return false;
-
-  /* Close the focused app's menus so their grab cannot intercept Quit. */
-  policy_dismiss_popups(focused);
-  if (wlr_seat_keyboard_has_grab(seat)) return false;
-
-  struct wl_client *owner = wl_resource_get_client(view_surface(focused)->resource);
-  const char *app_id = focused->xdg_toplevel->app_id ?: "";
+  struct nextspace_server *server = target->server;
+  struct wl_client *owner = wl_resource_get_client(view_surface(target)->resource);
+  const char *app_id = view_app_id(target);
+  if (target->application_window) {
+    if (!strcmp(app_id, "org.nextspace.Workspace")) return false;
+    struct wl_resource *resource = target->application_window->resource;
+    if (wl_resource_get_version(resource) >= NEXTSPACE_WINDOW_V1_QUIT_REQUESTED_SINCE_VERSION) {
+      nextspace_window_v1_send_quit_requested(resource);
+      return true;
+    }
+  }
+  bool sent = false;
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &server->toplevels, link) {
-    if (!view->mapped || view->application_window || view->xdg_toplevel->parent ||
-        wl_resource_get_client(view_surface(view)->resource) != owner ||
-        strcmp(view->xdg_toplevel->app_id ?: "", app_id) != 0)
+    if (!switcher_document(view) || wl_resource_get_client(view_surface(view)->resource) != owner ||
+        strcmp(view_app_id(view), app_id) != 0)
       continue;
     /* The client handles its own save prompts and may decline the request. */
     wlr_xdg_toplevel_send_close(view->xdg_toplevel);
+    sent = true;
   }
-  return true;
+  return sent;
 }
 
-static bool handle_keybinding(struct nextspace_server *server, xkb_keysym_t sym, uint32_t modifiers) {
+static bool handle_keybinding(struct nextspace_keyboard *keyboard, xkb_keysym_t sym, uint32_t modifiers)
+{
+  struct nextspace_server *server = keyboard->server;
   bool default_quit = sym == XKB_KEY_q &&
     (modifiers & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2)) == WLR_MODIFIER_ALT;
   modifiers &= WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_SHIFT | WLR_MODIFIER_LOGO;
-  if (sym == XKB_KEY_Escape && !modifiers && policy_cancel_attached_menu(server)) return true;
   if (sym == XKB_KEY_l && modifiers == (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT) && server->shell_broker_fd >= 0) {
     session_lock_request(server, true); return true;
   }
+  if (switcher_key(server, sym, modifiers)) return true;
+  if (sym == XKB_KEY_Escape && !modifiers && policy_cancel_attached_menu(server)) return true;
   unsigned action;
   for (action = 0; action < 18; action++)
     if (server->shortcuts[action][0] && server->shortcuts[action][0] == sym &&
         server->shortcuts[action][1] == modifiers) break;
-  if (action == 18) return default_quit && request_foreign_application_close(server);
+  if (action == 18) {
+    if (!default_quit) return false;
+    struct nextspace_toplevel *focused = view_for_surface(server, server->seat->keyboard_state.focused_surface);
+    if (!focused || focused->application_window || focused->xdg_toplevel->parent) return false;
+    policy_dismiss_popups(focused);
+    return !wlr_seat_keyboard_has_grab(server->seat) && request_application_close(focused);
+  }
   if (action >= NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_DESKTOP_1) {
     desktop_switch(server, action - NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_DESKTOP_1);
     return true;
@@ -762,19 +789,10 @@ static bool handle_keybinding(struct nextspace_server *server, xkb_keysym_t sym,
     if (focused) { policy_order(focused, action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_RAISE, NULL); policy_refresh_pointer(server); }
     return true;
   }
-  bool reverse = action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_APPLICATION ||
-    action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_WINDOW;
-  bool same_application = action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_NEXT_WINDOW ||
-    action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_WINDOW;
-  struct wl_list *head = &server->toplevels;
-  for (struct wl_list *link = reverse ? head->next : head->prev; link != head;
-       link = reverse ? link->next : link->prev) {
-    struct nextspace_toplevel *view = wl_container_of(link, view, link);
-    if (view == focused || !view->mapped || !policy_visible(view) ||
-        (view->application_window && !view->application_window->accepts_focus)) continue;
-    if (focused && ((view_pid(view) == view_pid(focused)) != same_application)) continue;
-    focus_toplevel(view, view_surface(view)); break;
-  }
+  if (action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_NEXT_APPLICATION ||
+      action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_APPLICATION)
+    switcher_begin(keyboard, modifiers, action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_APPLICATION);
+  else switcher_cycle_window(server, focused, action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_WINDOW);
   return true;
 }
 
@@ -840,7 +858,7 @@ static void keyboard_handle_key(
     const xkb_keysym_t *base;
     xkb_layout_index_t layout = xkb_state_key_get_layout(keyboard->wlr_keyboard->xkb_state, keycode);
     int count = xkb_keymap_key_get_syms_by_level(keyboard->wlr_keyboard->keymap, keycode, layout, 0, &base);
-    for (int i = 0; i < count && !handled; i++) handled = handle_keybinding(server, base[i], modifiers);
+    for (int i = 0; i < count && !handled; i++) handled = handle_keybinding(keyboard, base[i], modifiers);
 	}
   if (handled && event->state == WL_KEYBOARD_KEY_STATE_PRESSED && event->keycode < 768)
     keyboard->consumed_keys[event->keycode] = true;
@@ -885,6 +903,7 @@ static void keyboard_handle_destroy(struct wl_listener *listener, void *data) {
 	struct nextspace_keyboard *keyboard =
 		wl_container_of(listener, keyboard, destroy);
   struct nextspace_server *server = keyboard->server;
+  if (server->switcher && server->switcher->keyboard == keyboard) switcher_cancel(server);
   bool selected = wlr_seat_get_keyboard(server->seat) == keyboard->wlr_keyboard;
 	wl_list_remove(&keyboard->modifiers.link);
 	wl_list_remove(&keyboard->key.link);
@@ -1046,7 +1065,7 @@ static struct nextspace_toplevel *desktop_toplevel_at(
 	 * We only care about surface nodes as we are specifically looking for a
 	 * surface in the surface tree of a nextspace_toplevel. */
 	struct wlr_scene_node *node = wlr_scene_node_at(
-		&server->scene->tree.node, lx, ly, sx, sy);
+		&server->desktop_tree->node, lx, ly, sx, sy);
 	if (node == NULL) {
 		return NULL;
 	}
@@ -1274,6 +1293,7 @@ static void server_cursor_motion(struct wl_listener *listener, void *data) {
 	 * the cursor around without any input. */
 	wlr_cursor_move(server->cursor, &event->pointer->base,
 			event->delta_x, event->delta_y);
+  if (!server->locked && !server->color_pick_window) switcher_pointer(server);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -1290,6 +1310,7 @@ static void server_cursor_motion_absolute(
 	struct wlr_pointer_motion_absolute_event *event = data;
 	wlr_cursor_warp_absolute(server->cursor, &event->pointer->base, event->x,
 		event->y);
+  if (!server->locked && !server->color_pick_window) switcher_pointer(server);
 	process_cursor_motion(server, event->time_msec);
 }
 
@@ -1303,6 +1324,22 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
     server->input_serial = wl_display_next_serial(server->wl_display);
   if (color_pick_button(server, event)) return;
   if (server->locked) { session_lock_pointer_button(server, event); return; }
+  if (event->button == BTN_LEFT && event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
+      server->switcher_click) {
+    server->switcher_click = false;
+    return;
+  }
+  if (event->button == BTN_LEFT && event->state == WL_POINTER_BUTTON_STATE_PRESSED &&
+      server->switcher && !server->seat->drag && !server->seat->pointer_state.button_count) {
+    if (server->switcher->tree && !server->switcher->dismiss_at) {
+      bool selection = switcher_pointer(server);
+      server->switcher_click = true;
+      if (selection) switcher_activate(server, false);
+      else switcher_cancel(server);
+      return;
+    }
+    switcher_cancel(server);
+  }
 	double sx, sy;
 	struct wlr_surface *surface = NULL;
 	struct nextspace_toplevel *toplevel = desktop_toplevel_at(server,
@@ -1720,6 +1757,7 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
     }
     wlr_scene_node_reparent(&toplevel->scene_tree->node, policy_layer(toplevel->server, toplevel->level));
   }
+  switcher_unmap(toplevel);
   shell_window_closed(toplevel);
 	/* Reset the cursor mode if the grabbed toplevel was unmapped. */
 	if (toplevel == toplevel->server->grabbed_toplevel) {
@@ -2362,6 +2400,7 @@ int main(int argc, char *argv[]) {
   server.output_timer = NULL;
 
   color_pick_finish(&server, NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_CANCELLED, 0);
+  switcher_cancel(&server);
 	wl_display_destroy_clients(server.wl_display);
   /* Client unmap callbacks still hit-test the locked scene during shutdown. */
   session_lock_finish(&server);

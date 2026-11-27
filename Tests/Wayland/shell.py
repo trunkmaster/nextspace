@@ -9,6 +9,7 @@ import select
 import socket
 import subprocess
 import tempfile
+import time
 from integration import until
 
 
@@ -266,8 +267,20 @@ def run(compositor, shell_probe, registry_probe, artifacts, gui_probe=None, work
             shell.wait(lambda: shell.windows[first["id"]]["flags"] & 1, "authorized activation")
             until(lambda: next(w for w in command("windows") if w["id"] == first["id"])["focused"],
                   "compositor keyboard focus")
-            keys((56, 1), (15, 1), (15, 0), (56, 0))
-            shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 1, "Command+Tab selects the next process group")
+            keys((56, 1), (15, 1), (15, 0))
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
+            keys((1, 1), (1, 0), (56, 0))
+            time.sleep(.12)  # A cancelled gesture must leave no reveal callback.
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
+            keys((56, 1), (15, 1), (15, 0), (15, 1), (15, 0), (56, 0))
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
+            keys((56, 1), (15, 1), (15, 0), (35, 1), (35, 0), (56, 0))
+            shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 32, "Hide selected app")
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
+            keys((56, 1), (15, 1), (15, 0), (48, 1), (48, 0), (48, 1), (48, 0))
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
+            keys((56, 0))
+            shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 1, "background changes preserve selection")
             keys((56, 1), (42, 1), (15, 1), (15, 0), (42, 0), (56, 0))
             shell.wait(lambda: shell.windows[first["id"]]["flags"] & 1, "Command+Shift+Tab reverses process groups")
             assert command("hit 240 160")["id"] == floating["id"], "Focus must preserve window levels"
@@ -277,6 +290,12 @@ def run(compositor, shell_probe, registry_probe, artifacts, gui_probe=None, work
             shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 8, "shell observes minimization")
             assert command("hit 240 160")["id"] == first["id"], "Minimized windows must leave hit testing"
             assert command("pointer-focus")["id"] == first["id"], "Pointer focus must leave the hidden surface without motion"
+            keys((56, 1), (15, 1), (15, 0), (56, 0))
+            assert next(w for w in command("windows") if w["id"] == floating["id"])["minimized"]
+            keys((56, 1), (15, 1), (15, 0), (125, 1), (56, 0), (125, 0))
+            shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 1, "Option restores the minimized app")
+            shell.send(f"minimize {floating['id']} 1")
+            shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 8, "minimized again before shell activation")
             shell.send(f"activate {floating['id']}")
             shell.wait(lambda: shell.windows[floating["id"]]["flags"] & 1 and
                        not shell.windows[floating["id"]]["flags"] & 8, "activation restores a minimized window")
@@ -325,6 +344,21 @@ def run(compositor, shell_probe, registry_probe, artifacts, gui_probe=None, work
             replacement.process.kill(); replacement.process.wait(timeout=5)
             restarted = connect()
             assert restarted.snapshot() == recovered
+            with (artifacts / "switcher-quit.log").open("w") as log:
+                quitter = subprocess.Popen([registry_probe, "--window", "SwitcherQuit", "0"],
+                    env=env, stdout=log, stderr=log)
+            processes.append(quitter)
+            quit_window = restarted.wait(lambda: next((w for w in restarted.windows.values()
+                if w["title"] == "SwitcherQuit"), None), "quit fixture has a window")
+            for target in (quit_window["id"], first["id"]):
+                restarted.send(f"activate {target}")
+                until(lambda: any(w["id"] == target and w["focused"] for w in command("windows")),
+                      "switcher quit fixture focus")
+            keys((56, 1), (15, 1), (15, 0), (16, 1), (16, 0), (56, 0))
+            assert quitter.wait(timeout=5) == 0
+            restarted.wait(lambda: quit_window["id"] not in restarted.windows, "quit removes selected app")
+            keys((56, 1), (15, 1), (15, 0), (1, 1), (1, 0), (56, 0))
+            assert next(w for w in command("windows") if w["focused"])["id"] == first["id"]
             restarted.send("close 4294967295")  # A stale ID is harmless.
             restarted.snapshot()
             restarted.send(f"close {first['id']}")

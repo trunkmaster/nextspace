@@ -415,7 +415,7 @@ static void bind_application(struct wl_client *client, void *data, uint32_t vers
 
 static void create_application_global(struct nextspace_server *server)
 {
-  wl_global_create(server->wl_display, &nextspace_application_v1_interface, 10, server, bind_application);
+  wl_global_create(server->wl_display, &nextspace_application_v1_interface, 11, server, bind_application);
 }
 
 static void application_layout_changed(struct wl_listener *listener, void *data)

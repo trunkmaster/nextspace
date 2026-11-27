@@ -60,7 +60,9 @@ Native titles support shade/unshade, Control/Shift axis toggles, selection
 gestures and wheel pairs, including high-resolution wheel steps. Workspace
 publishes the existing toolkit double-click interval through shell v15;
 Mouse Preferences changes apply without adding a new preference.
-Frame rendering adds the `pangocairo` build/runtime dependency. Building also
+Frame rendering adds the `pangocairo` build/runtime dependency. The app
+switcher uses GTK's icon theme, GIO's desktop entries and libtiff for choosing
+icon representations at the output's scale. Building also
 requires Python 3 with Pillow (`python3-pil` on Debian) and `rsvg-convert`
 (`librsvg2-bin`) to compile the shared magnifier master. Generated artwork retains the repository's asset provenance and
 is not relicensed by the compositor's source notices. Set
@@ -87,3 +89,13 @@ reuse and protocol provenance are recorded in `Protocols/manifest.json`.
 See [`Tests/Wayland`](../../Tests/Wayland/README.md) for reproducible tests and open
 migration gates, and [`Protocols`](../../Protocols/README.md) for coordinate and
 controller contracts.
+
+Hold the configured Command modifier and tap Tab to browse running apps.
+Release Command to activate the selection. Shift+Tab and the grave key move
+back, arrows select apps or open their window overview, H toggles hiding, and
+Q requests normal Quit. The icon fades once the app's last window closes.
+While the switcher is open, B toggles between the default translucent
+background and solid gray for the current session.
+Escape or period cancels. With the default Alt-based
+Command mapping, hold guest Super as you release Command to restore a
+minimized window. When Command is Super, use guest Alt for that chord.

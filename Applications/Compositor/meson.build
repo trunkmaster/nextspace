@@ -5,6 +5,7 @@ cc = meson.get_compiler('c')
 wlroots = dependency('wlroots-0.18', version: '=0.18.2')
 wayland = dependency('wayland-server', version: '>=1.23')
 title_dependencies = [dependency('pangocairo'), dependency('pangofc', version: '>=1.48'), dependency('fontconfig')]
+switcher_icon_dependencies = [dependency('cairo'), dependency('gtk+-3.0'), dependency('libtiff-4')]
 scanner = find_program('wayland-scanner')
 python = find_program('python3')
 test('artwork-fidelity', python, args: [files('../../Tests/Wayland/artwork_fidelity.py'),
@@ -92,8 +93,11 @@ appmenu_code = custom_target('appmenu-code', input: appmenu_xml,
 compositor = executable('nextspace-compositor', ['src/main.c', frame_controls, color_cursor, xdg_shell, xdg_code, decoration_server_header, application_header, application_code,
   shell_header, shell_code, appmenu_header, appmenu_code, dialog_header, dialog_code],
   include_directories: geometry, c_args: ['-DWLR_USE_UNSTABLE'],
-  dependencies: [wlroots, wayland, dependency('xkbcommon'), dependency('threads'), dependency('libinput')] + title_dependencies + [cc.find_library('m')],
+  dependencies: [wlroots, wayland, dependency('xkbcommon'), dependency('threads'), dependency('libinput')] +
+    title_dependencies + switcher_icon_dependencies + [dependency('gio-unix-2.0'), cc.find_library('m')],
   install: true, install_rpath: get_option('wlroots_rpath'))
+test('switcher-icon', executable('test-switcher-icon', '../../Tests/Wayland/switcher-icon.c',
+  include_directories: include_directories('src'), dependencies: switcher_icon_dependencies))
 executable('nextspace-session', '../Session/main.c', dependencies: dependency('libsystemd'), install: true)
 install_data('../../OS/Linux/usr/NextSpace/bin/nextspace-wayland-session',
   '../../OS/Linux/usr/NextSpace/bin/nextspace-wayland-greeter',

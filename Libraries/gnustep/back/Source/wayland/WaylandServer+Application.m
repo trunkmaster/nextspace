@@ -209,9 +209,15 @@ static void color_pick(void *data, struct nextspace_window_v1 *object,
     if (phase == NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_UNAVAILABLE) NSBeep();
   }
 }
+static void quit_requested(void *data, struct nextspace_window_v1 *object)
+{
+  // Run after Wayland dispatch so termination can close this connection safely.
+  [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0];
+}
+
 static const struct nextspace_window_v1_listener application_listener = {
   .position = position, .preferred_output = preferred_output, .closed = closed, .minimized = minimized,
-  .drag_context = drag_context, .color_pick = color_pick
+  .drag_context = drag_context, .color_pick = color_pick, .quit_requested = quit_requested
 };
 
 void WaylandUpdateTitleState(struct window *w)

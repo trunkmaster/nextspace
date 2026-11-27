@@ -25,7 +25,7 @@ XML retains its license notices. `manifest.json` records provenance and hashes.
 | primary-selection-unstable-v1 | Focused primary offers, separate from the persistent clipboard |
 | text-input-unstable-v3 | Native text-client focus, UTF-8 surrounding text, preedit, commit and deletion |
 | input-method-unstable-v2 + virtual-keyboard-unstable-v1 | Session-authorized IME, candidate surfaces and forwarding of unconsumed keys |
-| nextspace_application_v1 v1–10 | Owned placement, preferred output, focus hints, levels, ordering, minimization, frame metadata/extents, validated drag context, retained presentation, read-only work areas, gesture-authorized color selection, explicit auxiliary activation fallback and read-only owned surface geometry |
+| nextspace_application_v1 v1–11 | Owned placement, preferred output, focus hints, levels, ordering, minimization, frame metadata/extents, validated drag context, retained presentation, read-only work areas, gesture-authorized color selection, explicit auxiliary activation fallback, read-only owned surface geometry and normal application Quit from the switcher |
 | nextspace_shell_v1 v1–18 | Authorized window enumeration, placement, activation, window state, desktop assignment/shortcuts, icon tracking, output transactions, input settings, desktop color, work areas, maximized dragging, frame click timing/appearance, session locking and hardware gamma |
 | wlr-layer-shell v1 client | Upstream client support; not advertised by the prototype compositor |
 
