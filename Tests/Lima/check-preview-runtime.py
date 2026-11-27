@@ -121,6 +121,14 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
 
     session = root/'session'
     session.mkdir()
+    module.use_packaged_network_preferences(stage, session)
+    check('older-payload-skips-network-pane', not (session/'empty-library').exists())
+    network = stage/'Network.preferences'
+    network.mkdir()
+    module.use_packaged_network_preferences(stage, session)
+    check('preferences-discovers-packaged-network-pane', (session/'empty-library'/network.name).samefile(network))
+    module.use_packaged_network_preferences(stage, session)
+    check('repeated-network-pane-setup-reuses-the-link', (session/'empty-library'/network.name).samefile(network))
     config = session/'GNUstep.conf'
     config.write_text('GNUSTEP_USER_CONFIG_FILE=\n')
     env = dict(os.environ, GNUSTEP_CONFIG_FILE=str(config))

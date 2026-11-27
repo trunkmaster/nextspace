@@ -40,6 +40,9 @@ BuildRequires:	libXrender-devel
 BuildRequires:	libXdamage-devel
 #
 Requires:	nextspace-frameworks
+Requires:       python3-dbus
+Requires:       iproute
+Recommends:     NetworkManager-wifi
 Requires:	libcorefoundation
 Requires:	fontconfig
 Requires:	libXft

@@ -46,6 +46,17 @@ def use_preview_audio_services(env):
             env.setdefault(key, value)
 
 
+def use_packaged_network_preferences(stage, runtime):
+    """Expose the verified bundle in the preview user's private library domain."""
+    bundle = Path(stage) / 'Network.preferences'
+    if bundle.is_dir():
+        library = Path(runtime) / 'empty-library'
+        library.mkdir(exist_ok=True)
+        link = library / bundle.name
+        if not (link.is_symlink() and link.resolve() == bundle.resolve()):
+            link.symlink_to(bundle.resolve())
+
+
 def use_packaged_color_picker(stage, runtime, env):
     """Select the shipped slider picker only inside this preview session."""
     bundle = Path(stage) / 'native-ui/StandardPicker.bundle'

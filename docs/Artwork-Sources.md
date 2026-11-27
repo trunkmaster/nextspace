@@ -915,3 +915,7 @@ needed. The entire original 100% widget canvas matches exactly. The permanent
 test passes six fresh native comparisons at 100–200% and back to 100%, with zero
 channel difference against independent vector geometry. The original native
 crop and atlas hash are pinned under `Tests/Wayland/artwork-originals`.
+
+## Network Preferences
+
+The Network pane uses Gaël Elegoët’s original [NeXTSpirit WWW globe](../Applications/Artwork/NeXTSpirit/set2/www-RETINA.icns). A centered 43-point circle defines its silhouette inside the 48-point toolbar cell. The artwork builder renders the five native sizes directly from the 1024-pixel original.
