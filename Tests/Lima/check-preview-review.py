@@ -81,7 +81,7 @@ elif args[0]=='edit':
  if current=='Running':sys.exit('FATA[0000] cannot edit a running instance')
  assert current=='Stopped',args
  if args[1:3]==['nextspace-gui','--disk']:
-  assert args[3] in ('28','32'),args
+  assert args[3] in ('28','32','34'),args
   Path(os.environ['NXS_REVIEW_CONFIGURED_DISK']).write_text(str(int(args[3])*1024**3))
  else:
   assert args[1:3]==['nextspace-gui','--set'],args
@@ -97,7 +97,8 @@ elif args[0]=='shell':
   script=sys.stdin.read();assert 'preview_identity' in script or 'End the preview' in script
  else:
   assert args[4:]==['sudo','-n','/usr/bin/setpriv','--reuid=501','--regid=44','--init-groups','--reset-env','--','python3','/workspace/.build/native-ui/macbook-preview.py'],args
-  if os.environ.get('NXS_REVIEW_RECOVER_SPACE') and int(Path(os.environ['NXS_REVIEW_ACTUAL_DISK']).read_text())<32*1024**3:
+  required_disk=int(os.environ.get('NXS_REVIEW_RECOVER_SPACE','0'))*1024**3
+  if int(Path(os.environ['NXS_REVIEW_ACTUAL_DISK']).read_text())<required_disk:
    sys.exit(75)
   sys.exit(int(os.environ.get('NXS_REVIEW_GUEST_EXIT','0')))
 else:raise AssertionError(args)
@@ -162,19 +163,20 @@ else:raise AssertionError(args)
         repeated=[json.loads(line) for line in log.read_text().splitlines()[calls_before:]]
         check('previously-patched-launcher-remains-idempotent',result.returncode==0 and l.read_bytes()==prior and
               all(c['arguments'][0] not in ('edit','stop','start') for c in repeated))
-    for label,guest_exit,recover,expected,targets in (
-        ('low-space',0,True,0,['32']),
-        ('persistent-low-space',75,False,75,['32']),
-        ('unrelated-error',3,False,3,[]),
-        ('already-at-limit',75,False,1,[]),
+    for label,initial_disk,guest_exit,recover,expected,targets in (
+        ('low-space',28,0,32,0,['32']),
+        ('low-space-at-32',32,0,34,0,['34']),
+        ('persistent-low-space',32,75,0,75,['34']),
+        ('unrelated-error',28,3,0,3,[]),
+        ('already-at-limit',34,75,0,1,[]),
     ):
         d,s,l,r,status,log,env,saved=fixture(label,'Running')
-        size=str((32 if label=='already-at-limit' else 28)*1024**3)
+        size=str(initial_disk*1024**3)
         for field in ('NXS_REVIEW_ACTUAL_DISK','NXS_REVIEW_CONFIGURED_DISK'):
             Path(env[field]).write_text(size)
         env['NXS_REVIEW_GUEST_EXIT']=str(guest_exit)
         if recover:
-            env['NXS_REVIEW_RECOVER_SPACE']='1'
+            env['NXS_REVIEW_RECOVER_SPACE']=str(recover)
         result=subprocess.run(['/bin/bash',str(r)],env=env,capture_output=True,text=True,timeout=30)
         calls=[json.loads(line) for line in log.read_text().splitlines()]
         growth=[c for c in calls if c['arguments'][:3]==['edit','nextspace-gui','--disk']]

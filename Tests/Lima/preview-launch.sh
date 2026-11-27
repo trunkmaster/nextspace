@@ -18,6 +18,6 @@ else
 fi
 # The guest reserves EX_TEMPFAIL for failed space preflight, before GUI startup.
 [ "$status" -eq 75 ] || exit "$status"
-/bin/sh "$script_dir/preview-capacity.sh" "$vm_lima" "$vm_instance" 32
+/bin/sh "$script_dir/preview-capacity.sh" "$vm_lima" "$vm_instance" recovery
 "$vm_lima" --tty=false start nextspace-gui
 launch_desktop

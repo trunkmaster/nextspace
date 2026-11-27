@@ -5,12 +5,7 @@ set -eu
 umask 077
 vm_lima=${1:?Pass the bundled limactl path}
 vm_instance=$(CDPATH= cd -- "${2:?Pass the existing preview instance}" && pwd -P)
-vm_goal=${3:-28}
-case "$vm_goal" in
-  28) vm_backup_name=lima.yaml.before-preview-disk-growth ;;
-  32) vm_backup_name=lima.yaml.before-preview-disk-recovery ;;
-  *) exit 2 ;;
-esac
+vm_mode=${3:-initial}
 if [ "${vm_instance##*/}" != nextspace-gui ] ||
    [ "$(stat -f %u "$vm_instance")" != "$(id -u)" ]; then
   echo 'Only the owned nextspace-gui preview instance can be expanded.' >&2
@@ -27,10 +22,25 @@ done
 vm_bytes=$(stat -f %z "$vm_disk")
 case "$vm_bytes" in ''|*[!0-9]*) echo 'Invalid preview disk size.' >&2; exit 1 ;; esac
 if [ "$vm_bytes" -le 0 ]; then echo 'The preview disk is empty.' >&2; exit 1; fi
-vm_target=$((vm_goal * 1073741824))
+vm_gib=1073741824
+case "$vm_mode" in
+  initial)
+    vm_goal=28
+    vm_backup_name=lima.yaml.before-preview-disk-growth ;;
+  recovery)
+    if [ "$vm_bytes" -lt "$((32 * vm_gib))" ]; then
+      vm_goal=32
+      vm_backup_name=lima.yaml.before-preview-disk-recovery
+    else
+      vm_goal=34
+      vm_backup_name=lima.yaml.before-preview-disk-recovery-34
+    fi ;;
+  *) exit 2 ;;
+esac
+vm_target=$((vm_goal * vm_gib))
 if [ "$vm_bytes" -ge "$vm_target" ]; then
-  if [ "$vm_goal" = 32 ]; then
-    echo 'The preview disk is already 32 GiB or larger. The low-space retry cannot expand it further.' >&2
+  if [ "$vm_mode" = recovery ]; then
+    echo "The preview disk is already $vm_goal GiB or larger. The low-space retry cannot expand it further." >&2
     exit 1
   fi
   exit 0

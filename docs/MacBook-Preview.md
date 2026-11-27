@@ -47,9 +47,10 @@ Before starting the desktop, the launcher checks space inside the VM for the
 runtime, private browser resources and profile growth. If needed, it removes
 only closed previews' disposable profiles/caches and verified unused runtime
 copies. Live sessions, the current runtime, evidence and uncertain files stay
-intact. If space remains insufficient, the launcher reports the shortfall,
-grows the existing VM disk to 32GiB if the Mac has room, and retries once.
-Disks already at least 32GiB stay at their current size.
+intact. If space remains insufficient, the launcher reports the shortfall and
+retries once, growing the existing VM disk to 32GiB or, if it already has 32GiB,
+to 34GiB. The Mac must have room for the growth plus 2GiB of headroom, so a
+32-to-34GiB retry requires 4GiB free. Disks at or above 34GiB keep their capacity.
 The cleaner recognizes the original, intermediate and current shipped teardown
 receipt formats. Older receipts do not need fields introduced by later
 launchers. Every accepted format still requires completed process exits and no

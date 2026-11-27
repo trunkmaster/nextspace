@@ -39,9 +39,9 @@ if a[:2]==['list','--format'] and a[3:]==['nextspace-gui']:
  print(values[a[2]])
 elif a==['stop','nextspace-gui']:
  if not v.get('stop_failed'):v['state']='Stopped'
-elif a==['edit','nextspace-gui','--disk','28']:
+elif a[:3]==['edit','nextspace-gui','--disk'] and a[3] in ('28','34'):
  assert v['state']=='Stopped'
- v['configured']=(27 if v.get('wrong_capacity') else 28)*1024**3
+ v['configured']=(27 if v.get('wrong_capacity') else int(a[3]))*1024**3
  Path(v['instance'],'lima.yaml').write_text('disk: '+str(v['configured']//1024**3)+'GiB\\n')
 else:raise AssertionError(a)
 p.write_text(json.dumps(v))
@@ -70,9 +70,9 @@ print('/dev/fixture 16777216 0 '+str(v['free']//1024)+' 0% /fixture')
         env = dict(os.environ, PATH=str(tools)+':'+os.environ['PATH'], NXS_CAPACITY_FIXTURE=str(receipt))
         return instance, receipt, env
 
-    def run(data):
+    def run(data, *mode):
         instance, receipt, env = data
-        result = subprocess.run(['/bin/sh', str(script), str(lima), str(instance)],
+        result = subprocess.run(['/bin/sh', str(script), str(lima), str(instance), *mode],
                                 env=env, text=True, capture_output=True, timeout=20)
         return result, json.loads(receipt.read_text())
 
@@ -124,6 +124,18 @@ print('/dev/fixture 16777216 0 '+str(v['free']//1024)+' 0% /fixture')
     (data[0]/'disk').unlink();(data[0]/'disk').symlink_to(target);result, value=run(data)
     check('symlink-disk-target-is-preserved', result.returncode!=0 and target.read_bytes()==b'preserve')
     check('no-ssh-shell-start-or-delete-is-used-by-repair', all(c[0] in ('list','stop','edit') for c in repeated['calls']))
+
+    data = fixture('recovery-at-32', actual=32, configured=32, free=4*GIB)
+    old_backup = data[0]/'lima.yaml.before-preview-disk-recovery'
+    old_backup.write_text('disk: 28GiB\n')
+    result, value = run(data, 'recovery')
+    check('32GiB-recovery-preserves-prior-backup', result.returncode==0 and value['configured']==34*GIB and
+          old_backup.read_text()=='disk: 28GiB\n' and
+          (data[0]/'lima.yaml.before-preview-disk-recovery-34').read_text()=='disk: 32GiB\n')
+    data = fixture('recovery-low-host', actual=32, configured=32, free=4*GIB-1024)
+    result, value = run(data, 'recovery')
+    check('32GiB-recovery-requires-4GiB-free-on-the-host', result.returncode!=0 and
+          all(c[0]=='list' for c in value['calls']) and '4096 MiB' in result.stderr)
 
 args.output.parent.mkdir(parents=True, exist_ok=True)
 args.output.write_text(json.dumps(dict(complete=True, checks=checks, real_vm_changed=False), indent=2)+'\n')
