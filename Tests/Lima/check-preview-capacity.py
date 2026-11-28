@@ -90,10 +90,15 @@ print('/dev/fixture 16777216 0 '+str(v['free']//1024)+' 0% /fixture')
     check('interrupted-restart-is-idempotent', result.returncode==0 and
           repeated['calls'].count(['edit','nextspace-gui','--disk','28'])==1)
 
-    for name, values in [('already-expanded',dict(actual=28,configured=28,free=0)),
-                         ('larger',dict(actual=32,configured=32,free=0))]:
+    for name, values in [('already-expanded',dict(actual=28,configured=28,free=2*GIB)),
+                         ('larger',dict(actual=32,configured=32,free=2*GIB))]:
         data = fixture(name, **values); result, value = run(data)
         check(name+'-is-not-resized-or-interrupted', result.returncode==0 and not value['calls'])
+
+    data = fixture('existing-disk-low-host', actual=34, configured=34, free=2*GIB-1024)
+    result, value = run(data)
+    check('prevents-starting-an-existing-preview-on-a-full-mac-volume',
+          result.returncode!=0 and not value['calls'] and '2048 MiB' in result.stderr)
 
     data = fixture('low-host', free=6*GIB-1024); result, value = run(data)
     check('host-space-guard-precedes-all-mutations', result.returncode!=0 and

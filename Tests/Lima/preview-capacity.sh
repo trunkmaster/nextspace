@@ -23,6 +23,16 @@ vm_bytes=$(stat -f %z "$vm_disk")
 case "$vm_bytes" in ''|*[!0-9]*) echo 'Invalid preview disk size.' >&2; exit 1 ;; esac
 if [ "$vm_bytes" -le 0 ]; then echo 'The preview disk is empty.' >&2; exit 1; fi
 vm_gib=1073741824
+vm_headroom=$((2 * vm_gib))
+require_host_space() {
+  vm_required=$1
+  vm_free_kib=$(LC_ALL=C df -kP "$vm_instance" | awk 'NR == 2 {print $4}')
+  case "$vm_free_kib" in ''|*[!0-9]*) echo 'Cannot measure Mac free space.' >&2; exit 1 ;; esac
+  if [ "$((vm_free_kib * 1024))" -lt "$vm_required" ]; then
+    echo "NEXTSPACE preview requires $((vm_required / 1048576)) MiB free on the Mac volume holding its disk; $((vm_free_kib / 1024)) MiB is available. The VM was not changed." >&2
+    exit 1
+  fi
+}
 case "$vm_mode" in
   initial)
     vm_goal=28
@@ -43,6 +53,7 @@ if [ "$vm_bytes" -ge "$vm_target" ]; then
     echo "The preview disk is already $vm_goal GiB or larger. The low-space retry cannot expand it further." >&2
     exit 1
   fi
+  require_host_space "$vm_headroom"
   exit 0
 fi
 if [ "$(od -An -tx1 -N4 "$vm_disk" | tr -d ' \n')" = 514649fb ]; then
@@ -61,13 +72,7 @@ case "$vm_configured" in ''|*[!0-9]*) echo 'Invalid configured preview disk size
 # Preserve an existing larger configuration, including an interrupted restart.
 vm_desired=$vm_target
 if [ "$vm_configured" -gt "$vm_desired" ]; then vm_desired=$vm_configured; fi
-vm_free_kib=$(LC_ALL=C df -kP "$vm_instance" | awk 'NR == 2 {print $4}')
-case "$vm_free_kib" in ''|*[!0-9]*) echo 'Cannot measure Mac free space.' >&2; exit 1 ;; esac
-vm_required=$((vm_desired - vm_bytes + 2147483648))
-if [ "$((vm_free_kib * 1024))" -lt "$vm_required" ]; then
-  echo "Preview disk expansion requires $((vm_required / 1048576)) MiB free on this Mac; $((vm_free_kib / 1024)) MiB is available. The VM was not changed." >&2
-  exit 1
-fi
+require_host_space "$((vm_desired - vm_bytes + vm_headroom))"
 vm_identity=$(stat -f '%d:%i:%z' "$vm_disk")
 vm_uuid=$(shasum -a 256 "$vm_instance/vz-identifier")
 vm_state=$("$vm_lima" list --format '{{.Status}}' nextspace-gui)

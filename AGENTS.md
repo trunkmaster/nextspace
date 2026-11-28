@@ -6,6 +6,10 @@ Whenever the user is asked to review or test work, reuse the established preview
 setup, update workflow and launch entry point. This applies to every NEXTSPACE
 change across all components and features.
 
+- Use the existing `nextspace-gui` Lima VM for all NEXTSPACE integration,
+  regression testing and review. Consolidate changes from every component into
+  its preview package. Do not create, clone or maintain a second test VM for
+  another feature, toolkit, renderer or benchmark.
 - Keep the user's commands, public filenames, installation paths and VM identity
   stable across features and revisions.
 - Prepare and verify the latest reviewable result behind those existing entry
