@@ -40,9 +40,8 @@ layer_surface_configure(void *data, struct zwlr_layer_surface_v1 *surface,
   window->configured = YES;
   if (window->buffer_needs_attach)
     {
-      [window->instance flushwindowrect:NSMakeRect(window->pos_x, window->pos_y,
-						   window->width, window->height
-						   ):window->window_id];
+      [window->instance flushwindowrect:NSMakeRect(0, 0, window->width, window->height)
+                                      :window->window_id];
     }
 }
 

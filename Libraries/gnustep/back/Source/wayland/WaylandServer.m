@@ -1069,8 +1069,7 @@ WaylandServer (WindowOps)
         nextspace_window_v1_order(window->application_window, op,
           other ? other->application_window : NULL);
       }
-      NSRect rect = NSMakeRect(window->pos_x, window->pos_y, window->width,
-			       window->height);
+      NSRect rect = NSMakeRect(0, 0, window->width, window->height);
       [window->instance flushwindowrect:rect:window->window_id];
     }
   wl_display_flush(window->wlconfig->display);
@@ -1122,7 +1121,8 @@ WaylandServer (WindowOps)
   if (window->application_window)
     nextspace_window_v1_set_position(window->application_window, window->pos_x, window->pos_y);
 
-	[window->instance flushwindowrect:rect:window->window_id];
+	[window->instance flushwindowrect:NSMakeRect(0, 0, window->width, window->height)
+                                        :window->window_id];
 	if (window->xdg_surface)
 	  {
       NSSize content = WaylandSurfaceSize(window);

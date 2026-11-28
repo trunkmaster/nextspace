@@ -131,8 +131,7 @@ xdg_surface_on_configure(void *data, struct xdg_surface *xdg_surface,
 
   if (window->buffer_needs_attach)
     {
-      [window->instance flushwindowrect:NSMakeRect(window->pos_x, window->pos_y,
-                                                   window->width, window->height)
+      [window->instance flushwindowrect:NSMakeRect(0, 0, window->width, window->height)
                                       :window->window_id];
       window = get_window_with_id(config, windowID);
       if (!window) return;

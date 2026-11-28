@@ -297,7 +297,7 @@ BOOL WaylandMenuActivationFallback(struct window *window);
 NSSize WaylandSurfaceSize(struct window *window);
 NSPoint WaylandSurfacePoint(struct window *window, NSPoint point);
 NSPoint WaylandSurfaceOrigin(struct window *window);
-void WaylandConfigureViewport(struct window *window, int width, int height);
+struct ns_pixel_rect WaylandConfigureViewport(struct window *window, int width, int height);
 void WaylandOutputsChanged(WaylandConfig *config);
 void WaylandSetupApplicationManager(WaylandConfig *config);
 void WaylandAbandonColorPick(WaylandConfig *config, int window_id);
