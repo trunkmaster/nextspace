@@ -103,16 +103,17 @@ python3 "$repo/Tests/Wayland/pasteboard.py" --server "$build/back/Tools/obj/gpbs
 python3 "$repo/Tests/Wayland/wlroots.py" "$repo" "$build" > "$build/wlroots-build.log" 2>&1 || {
   tail -60 "$build/wlroots-build.log"; exit 1;
 }
-wlroots_libdir=$(pkg-config --variable=libdir wlroots-0.18)
-test "$(pkg-config --variable=prefix wlroots-0.18)" = /usr/local
-# The distro GNUstep environment also adds its system library directory. Keep
-# the qualified dependency ahead of that unpatched library at runtime.
-export LD_LIBRARY_PATH="$wlroots_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+PKG_CONFIG_PATH=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pkgconfig"])' \
+  "$build/wlroots-build.json")
+export PKG_CONFIG_PATH
+wlroots_libdir=$(pkg-config --variable=libdir wlroots-0.20)
 if [ ! -d "$build/compositor" ]; then
-  meson setup "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true
+  meson setup "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true \
+    -Dwlroots_rpath="$wlroots_libdir"
 else
   # A restored source snapshot can be older than cached generated headers.
-  meson setup --wipe "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true
+  meson setup --wipe "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true \
+    -Dwlroots_rpath="$wlroots_libdir"
 fi
 meson compile -C "$build/compositor"
 ldd "$build/compositor/nextspace-compositor" > "$build/compositor-libraries.txt"

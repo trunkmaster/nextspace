@@ -39,6 +39,8 @@
 #include <wlr/backend/session.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/render/allocator.h>
+#include <wlr/render/interface.h>
+#include <wlr/render/pixman.h>
 #include <wlr/render/wlr_renderer.h>
 #include <wlr/types/wlr_cursor.h>
 #include <wlr/types/wlr_compositor.h>
@@ -92,7 +94,7 @@ struct nextspace_server {
   struct wlr_scene_tree *desktop_tree, *lock_tree;
   struct wl_list lock_surfaces;
   bool locked;
-  bool sleep_guard, sleep_acknowledged;
+  bool lock_acknowledged, sleep_guard, sleep_acknowledged;
   uint64_t sleep_protected_ms;
   uint32_t lock_epoch, lock_previous_focus;
   bool lock_pixel_check;
@@ -105,7 +107,8 @@ struct nextspace_server {
   struct nextspace_text_input *active_text_input;
   struct wl_list text_inputs, input_popups;
   struct wl_listener new_text_input, new_input_method, new_virtual_keyboard, text_focus;
-  struct wl_listener input_method_commit, input_method_destroy, input_method_popup, input_method_grab;
+  struct wl_protocol_logger *input_method_requests;
+  struct wl_listener input_method_destroy, input_method_popup, input_method_grab;
   unsigned desktop, desktop_count;
   int shell_broker_fd;
   struct wl_event_source *shell_broker_source;
@@ -193,6 +196,7 @@ struct nextspace_server {
 	struct wl_list toplevels;
 	struct wl_list popups;
   struct wl_list layers;
+  struct wl_list shadow_buffers;
 
 	struct wlr_cursor *cursor;
 	struct wlr_xcursor_manager *cursor_mgr;
@@ -450,7 +454,7 @@ static pid_t view_pid(struct nextspace_toplevel *view) {
   return pid;
 }
 static void view_geometry(struct nextspace_toplevel *view, struct wlr_box *box) {
-  wlr_xdg_surface_get_geometry(view->xdg_toplevel->base, box);
+  *box = view->xdg_toplevel->base->geometry;
   if (decoration_visible(view)) {
     box->x = box->y = 0;
     box->width += ns_frame_horizontal(view->frame);
@@ -489,7 +493,7 @@ static void view_activate(struct nextspace_toplevel *view, bool active) {
     /* A zero hint allows GTK to choose its saved default size. Activation is
        not a resize: preserve the client's actual committed window geometry. */
     struct wlr_box geometry;
-    wlr_xdg_surface_get_geometry(xdg->base, &geometry);
+    geometry = xdg->base->geometry;
     if (geometry.width > 0 && geometry.height > 0)
       wlr_xdg_toplevel_set_size(xdg, geometry.width, geometry.height);
   }
@@ -2184,6 +2188,7 @@ int main(int argc, char *argv[]) {
 		wlr_log(WLR_ERROR, "failed to create wlr_renderer");
 		return 1;
 	}
+  server.renderer = window_shadow_renderer(&server, server.renderer);
 
 	wlr_renderer_init_wl_display(server.renderer, server.wl_display);
   server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
@@ -2240,6 +2245,7 @@ int main(int argc, char *argv[]) {
   const float desktop_color[4] = {83.0f / 255, 83.0f / 255, 116.0f / 255, 1};
   server.background = wlr_scene_rect_create(server.desktop_tree, 1, 1, desktop_color);
   wl_list_init(&server.layers);
+  wl_list_init(&server.shadow_buffers);
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);
 
 	/* Set up xdg-shell version 3. The xdg-shell is a Wayland protocol which is
@@ -2329,7 +2335,7 @@ int main(int argc, char *argv[]) {
     wl_signal_add(&server.seat->keyboard_state.events.focus_change, &server.shortcut_focus);
   }
   wl_display_set_global_filter(server.wl_display, filter_global, &server);
-  clipboard_init(&server);
+  if (!clipboard_init(&server)) return 1;
 	if (control_fd >= 0) {
     /* Only the inherited test capability can inject input. No public global. */
     static const struct wlr_keyboard_impl impl = {.name = "nextspace-control"};
@@ -2349,28 +2355,22 @@ int main(int argc, char *argv[]) {
   wl_signal_add(&server.seat->events.request_set_primary_selection, &server.request_set_primary_selection);
 
 	/* Add a Unix socket to the Wayland display. */
+	int status = EXIT_FAILURE;
 	const char *socket = wl_display_add_socket_auto(server.wl_display);
-	if (!socket) {
-		wlr_backend_destroy(server.backend);
-		return 1;
-	}
+	if (!socket) goto shutdown;
 
   server.output_timer = wl_event_loop_add_timer(wl_display_get_event_loop(server.wl_display),
     output_timeout, &server);
 	/* Start the backend. This will enumerate outputs and inputs, become the DRM
 	 * master, etc */
-	if (!wlr_backend_start(server.backend)) {
-		wlr_backend_destroy(server.backend);
-		wl_display_destroy(server.wl_display);
-		return 1;
-	}
+	if (!wlr_backend_start(server.backend)) goto shutdown;
 
 	server.rollback_timer = wl_event_loop_add_timer(
 		wl_display_get_event_loop(server.wl_display), rollback_scale, &server);
 	if (control_fd >= 0) {
 		int type; socklen_t size = sizeof(type);
 		if (getsockopt(control_fd, SOL_SOCKET, SO_TYPE, &type, &size) || type != SOCK_SEQPACKET)
-			return 1;
+			goto shutdown;
 		fcntl(control_fd, F_SETFD, FD_CLOEXEC);
 		fcntl(control_fd, F_SETFL, fcntl(control_fd, F_GETFL) | O_NONBLOCK);
 		server.control_source = wl_event_loop_add_fd(
@@ -2386,27 +2386,48 @@ int main(int argc, char *argv[]) {
 	wlr_log(WLR_INFO, "Running Wayland compositor on WAYLAND_DISPLAY=%s",
 			socket);
 	wl_display_run(server.wl_display);
+	status = EXIT_SUCCESS;
 
+shutdown:
 	/* Once wl_display_run returns, we destroy all clients then shut down the
 	 * server. */
 	if (server.control_source) wl_event_source_remove(server.control_source);
 	if (server.control_fd >= 0) close(server.control_fd);
-	wl_event_source_remove(server.rollback_timer);
+	if (server.rollback_timer) wl_event_source_remove(server.rollback_timer);
   clipboard_finish(&server);
   shell_finish(&server);
   if (server.output_idle) wl_event_source_remove(server.output_idle);
   server.output_idle = NULL;
-  wl_event_source_remove(server.output_timer);
+  if (server.output_timer) wl_event_source_remove(server.output_timer);
   server.output_timer = NULL;
 
   color_pick_finish(&server, NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_CANCELLED, 0);
   switcher_cancel(&server);
+  wl_protocol_logger_destroy(server.input_method_requests);
 	wl_display_destroy_clients(server.wl_display);
   /* Client unmap callbacks still hit-test the locked scene during shutdown. */
   session_lock_finish(&server);
+  wl_list_remove(&server.new_text_input.link);
+  wl_list_remove(&server.new_input_method.link);
+  wl_list_remove(&server.new_virtual_keyboard.link);
+  wl_list_remove(&server.text_focus.link);
+  if (server.shortcut_manager) wl_list_remove(&server.shortcut_focus.link);
+  wl_list_remove(&server.request_cursor.link);
+  wl_list_remove(&server.request_start_drag.link);
+  wl_list_remove(&server.request_set_selection.link);
+  wl_list_remove(&server.request_set_primary_selection.link);
+  wl_list_remove(&server.request_activate.link);
+  wl_list_remove(&server.new_xdg_toplevel.link);
+  wl_list_remove(&server.new_xdg_popup.link);
+  wl_list_remove(&server.new_decoration.link);
   server.background = NULL; /* Backend output teardown can still notify layout recovery. */
 	wlr_scene_node_destroy(&server.scene->tree.node);
   policy_finish(&server);
+  wl_list_remove(&server.cursor_motion.link);
+  wl_list_remove(&server.cursor_motion_absolute.link);
+  wl_list_remove(&server.cursor_button.link);
+  wl_list_remove(&server.cursor_axis.link);
+  wl_list_remove(&server.cursor_frame.link);
 	wlr_xcursor_manager_destroy(server.cursor_mgr);
 	wlr_cursor_destroy(server.cursor);
 	if (control_fd >= 0) wlr_keyboard_finish(&server.control_keyboard);
@@ -2414,11 +2435,13 @@ int main(int argc, char *argv[]) {
 	wlr_allocator_destroy(server.allocator);
 	wlr_renderer_destroy(server.renderer);
 	wl_list_remove(&server.layout_change.link);
+	wl_list_remove(&server.new_input.link);
+	wl_list_remove(&server.new_output.link);
 	wlr_backend_destroy(server.backend);
   input_settings_finish(&server);
 	wl_event_source_remove(sigterm);
 	wl_event_source_remove(sigint);
 	wl_display_destroy(server.wl_display);
   title_font_destroy(server.title_font);
-	return 0;
+	return status;
 }

@@ -138,6 +138,15 @@ assert len(compositors)==1,compositors
 pid,mapped=compositors[0]
 assert hashlib.sha256(mapped.read_bytes()).digest()==hashlib.sha256((payload/'nextspace-compositor').read_bytes()).digest()
 checks.append(dict(case='exact-delivery-compositor-running',passed=True,pid=pid,path=str(mapped)))
+paths={Path(line.split()[-1]) for line in (Path('/proc')/str(pid)/'maps').read_text().splitlines()
+       if len(line.split())>=6}
+private_libraries='compositor-libs'
+library_names={path.name for path in (payload/private_libraries).iterdir() if '.so' in path.name}
+assert 'libpixman-1.so.0' in library_names and any(name.startswith('libwlroots-') for name in library_names)
+for name in sorted(library_names):
+ library,=[path for path in paths if path.name==name]
+ assert library==stage/private_libraries/name and digest(library)==digest(payload/private_libraries/name),library
+ checks.append(dict(case='exact-delivery-compositor-library-mapped',passed=True,pid=pid,path=str(library)))
 workspace=next(w for w in windows if w['app_id']=='org.nextspace.Workspace')
 pid=workspace['pid'];mapped=(Path('/proc')/str(pid)/'exe').resolve()
 assert mapped==stage/'Workspace.app/Workspace',mapped

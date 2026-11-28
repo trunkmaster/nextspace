@@ -212,7 +212,7 @@ static bool output_backend_state(struct nextspace_server *server, struct output_
       struct nextspace_output *output;
       wl_list_for_each(output, &server->outputs, link)
         if (output->wlr_output == states[i].output && output->wlr_output->enabled &&
-            output->gamma_set && !(states[i].base.committed & WLR_OUTPUT_STATE_GAMMA_LUT))
+            output->gamma_set && !(states[i].base.committed & WLR_OUTPUT_STATE_COLOR_TRANSFORM))
           ok = output_apply_gamma(output, output->gamma);
     }
   }

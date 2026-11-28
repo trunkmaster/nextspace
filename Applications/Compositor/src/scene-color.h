@@ -1,5 +1,5 @@
 /* Cursor-independent scene sampling. MIT; raster-box/texture handling follows
- * the pinned wlroots 0.18.2 scene renderer (see LICENSE.wlroots). */
+ * the wlroots scene renderer (see LICENSE.wlroots). */
 #include <limits.h>
 #include <math.h>
 #include <wlr/render/drm_format_set.h>
@@ -35,7 +35,7 @@ static struct wlr_texture *scene_color_texture(struct scene_color_render *render
 {
   /* wlroots keeps imported textures after releasing a scene buffer's source.
    * Read its pinned cache, without changing ownership or scene state. */
-  if (buffer->texture) return buffer->texture;
+  if (buffer->WLR_PRIVATE.texture) return buffer->WLR_PRIVATE.texture;
   if (!buffer->buffer) return NULL;
   struct wlr_client_buffer *client = wlr_client_buffer_get(buffer->buffer);
   if (client) return client->texture;
@@ -69,7 +69,7 @@ static bool scene_color_node(struct scene_color_render *render,
     if (!buffer->opacity) return true;
     width = buffer->dst_width; height = buffer->dst_height;
     if (!width || !height) {
-      width = buffer->buffer_width; height = buffer->buffer_height;
+      width = buffer->WLR_PRIVATE.buffer_width; height = buffer->WLR_PRIVATE.buffer_height;
       if (buffer->transform & 1) { int swap = width; width = height; height = swap; }
     }
   }

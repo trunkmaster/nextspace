@@ -9,7 +9,7 @@ def build(repo, destination):
     if not Path('/.dockerenv').exists():
         raise RuntimeError('Use the disposable Linux test image')
     subprocess.run([sys.executable, str(repo / 'Applications/Compositor/build-wlroots.py'),
-                    str(repo), str(destination), '--update-loader-cache'], check=True)
+                    str(repo), str(destination)], check=True)
 
 
 if __name__ == '__main__':

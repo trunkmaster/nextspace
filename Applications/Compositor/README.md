@@ -4,15 +4,18 @@ Native Wayland C/wlroots compositor. Build it with
 Meson; keep NEXTSPACE applications on GNUmake:
 
 ```sh
-meson setup .build/compositor Applications/Compositor
+python3 Applications/Compositor/build-wlroots.py "$PWD" "$PWD/.build/compositor-sdk"
+export PKG_CONFIG_PATH=$(python3 -c 'import json; print(json.load(open(".build/compositor-sdk/wlroots-build.json"))["pkgconfig"])')
+meson setup .build/compositor Applications/Compositor \
+  -Dwlroots_rpath="$(pkg-config --variable=libdir wlroots-0.20)"
 meson compile -C .build/compositor
 meson test -C .build/compositor --print-errorlogs
 ```
 
-The initial target is Debian 13 with wlroots **0.18.2**. The unstable wlroots API
-is pinned exactly. The production dependency disables Xwayland and the X11
-backend. The disposable runner builds it
-from its verified upstream archive; its source hashes are retained with results.
+The Debian 13 build uses unmodified wlroots **0.20.2** and Pixman **0.46.4**.
+The SDK builds the checksum-pinned sources and the required newer Wayland,
+libdrm and xkbcommon privately. Building xkbcommon requires Bison. The
+wlroots build disables Xwayland and its X11 backend.
 `wlr_backend_autocreate` selects a nested Wayland or hardware
 backend from the environment. Automated tests select `WLR_BACKENDS=headless` and
 `WLR_RENDERER=pixman`; DRM/KMS and GPU support have not been qualified.

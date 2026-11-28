@@ -339,6 +339,21 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             assert [e["state"] for e in text.events[start:] if e["event"] == "key"] == [1, 0]
             no_event(method, "key", method_start)
 
+            # A delayed edit between two forwarded keys stays between them on
+            # the receiving connection, even when the method has newer context.
+            prior_serial = [e['serial'] for e in method.events if e['event'] == 'done'][-1]
+            method_start = method.sync()
+            text.send('state 5 5 12 14 2 18 order'); text.sync()
+            assert method.wait('done', method_start)['serial'] != prior_serial
+            start = text.sync()
+            method.send('forward 30 1')
+            method.send('commit ordered'); method.send(f'done {prior_serial}')
+            method.send('forward 30 0'); method.sync(); text.sync()
+            edits = [e for e in text.events[start:] if e['event'] in ('key', 'commit')]
+            assert [e['event'] for e in edits] == ['key', 'commit', 'key'], edits
+            assert edits[0]['state'] == 1 and edits[2]['state'] == 0, edits
+            assert edits[1]['hex'] == b'ordered'.hex(), edits
+
             method.send("popup"); method.wait("rectangle")
             window = next(w for w in command("windows") if w["title"] == "TextInputProbe")
             for scale in (120, 150, 180, 210, 240):

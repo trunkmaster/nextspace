@@ -1054,11 +1054,9 @@ All 47 scenarios pass in the modern GNUstep Lima runtime. Each native case owns
 its session pasteboard process. Full modifier/action policy, promises, broader
 failure stress, return animation and application file operations remain open.
 
-The runner builds wlroots 0.18.2 from its checksum-pinned source plus the manifest's
-XDND patches. These fix MIME advertisement and completion in its existing
-XWM and add incoming-source handling. Clipboard
-text aliases keep their previous behavior. Source-cache hashes
-are checked before reuse and retained with the validation results.
+The runner builds the manifest's unmodified wlroots and Pixman releases in a
+private SDK. Source-cache hashes are checked before reuse and retained with
+the validation results.
 
 The full NEXTSPACE runner also builds the default X11 backend and Workspace,
 checks that the latter has no Wayland link dependency, and exercises the shared

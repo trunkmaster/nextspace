@@ -62,6 +62,24 @@ def chord(key, *, shift=False):
     modifiers = (command_modifier, 42) if shift else (command_modifier,)
     desktop.chord(key, *modifiers)
 
+def detached_edit(app, label):
+    chromium = app == 'chromium-browser'
+    titles = ('Chromium',) if chromium else ('Firefox ESR', 'firefox-esr')
+    def menus():
+        return [w for w in command('windows') if w['visible'] and w['level'] == 20]
+    root, = wait_result(menus, lambda rows: len(rows) == 1 and rows[0]['title'] in titles)
+    # Observed logical row centers in the pinned English menus. Chromium
+    # groups these commands under Find and edit and Firefox under Edit.
+    if not command('popups'):
+        desktop.click(root['x'] + 30, root['y'] + (331 if chromium else 50))
+    popup, = wait_result(lambda: command('popups'), lambda rows: len(rows) == 1)
+    row = ('Cut', 'Copy', 'Paste').index(label)
+    x, y = popup['x'] + 26, popup['y'] + (70 if chromium else 90) + row * 20
+    hit = command(f'hit {x} {y}')
+    assert hit == {'id': root['id'], 'popup': True}, (app, label, popup, hit)
+    desktop.click(x, y)
+    assert window(app)['focused'], (app, label, 'detached menu took document focus')
+
 front = window('firefox-esr')
 x,y = front['x']+front['width']//2,front['y']+10
 for event in (f'pointer {x} {y}', 'button 272 1', f'pointer {x+78} {y+60}', 'button 272 0'):
@@ -148,6 +166,20 @@ for app in ('chromium-browser','firefox-esr'):
     chord(30)
     chord(47)
     wait_result(lambda:model(app)['pastedURL'],bool)
+    chord(30)
+    previous = command('selection-state')['serial']
+    detached_edit(app, 'Copy')
+    wait_result(lambda:command('selection-state'),
+                lambda state:state['serial']!=previous and state['owned'] and not state['pending'])
+    wait_result(lambda:model(app)['pastedURL'],bool)
+    previous = command('selection-state')['serial']
+    detached_edit(app, 'Cut')
+    wait_result(lambda:model(app)['editor'], lambda editor:editor == [0, 0, 0])
+    wait_result(lambda:command('selection-state'),
+                lambda state:state['serial']!=previous and state['owned'] and not state['pending'])
+    detached_edit(app, 'Paste')
+    wait_result(lambda:model(app)['pastedURL'],bool)
+    desktop.key(1)
     if app == 'firefox-esr':
         before_zoom = model(app)['density']
         chord(13)  # Command+= uses the alternate Zoom In key from Firefox.
@@ -164,6 +196,7 @@ for app in ('chromium-browser','firefox-esr'):
     desktop.key(1)
     wait_result(menu,lambda value:value is None)
     checks.append(dict(browser=app, original_editor_select_all=True, original_address_clipboard=True,
+                       detached_copy_cut_paste=True,
                        native_context_menu=True))
 
     def fixture_state():

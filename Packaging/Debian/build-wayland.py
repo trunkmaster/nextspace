@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build an opt-in compositor package with its private pinned wlroots library."""
+"""Build an opt-in compositor package with its private pinned graphics libraries."""
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -54,12 +55,14 @@ def build(repo, work, output, version, maintainer, dependency):
     expected = {name: source_digest(path) for name, path in files.items()}
     with (work / 'dependency-build.log').open('w') as log:
         run([sys.executable, str(repo / 'Applications/Compositor/build-wlroots.py'),
-             str(repo), str(dependency), '--prefix', '/' + PREFIX, '--libdir', LIBDIR, '--no-install'], log)
+             str(repo), str(dependency)], log)
     metadata = json.loads((dependency / 'wlroots-build.json').read_text())
-    manifest = json.loads((repo / 'Protocols/manifest.json').read_text())['wlroots']
-    upstream = dependency / ('wlroots-' + manifest['version'] + '.tar.bz2')
-    files['sources/' + upstream.name] = upstream
-    expected['sources/' + upstream.name] = manifest['sha256']
+    manifest = json.loads((repo / 'Protocols/manifest.json').read_text())
+    specs = {**manifest['wlroots_prerequisites'], 'pixman': manifest['pixman'], 'wlroots': manifest['wlroots']}
+    for specification in specs.values():
+        archive = specification['archive']
+        files['sources/' + archive] = Path(metadata['archives'][archive])
+        expected['sources/' + archive] = specification['sha256']
     assert all(source_digest(path) == expected[name] for name, path in files.items()), 'Build inputs changed'
     key = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()[:16]
     build_root = work / key
@@ -77,7 +80,6 @@ def build(repo, work, output, version, maintainer, dependency):
             '-Dwlroots_rpath=$ORIGIN/../' + LIBDIR], log, env=env)
         run(['meson', 'compile', '-C', str(build_dir), '-j', os.environ.get('JOBS', '4')], log, env=env)
         run(['meson', 'test', '-C', str(build_dir), '--print-errorlogs'], log, env=env)
-        run(['meson', 'install', '-C', metadata['build'], '--destdir', str(stage)], log, env=env)
         run(['meson', 'install', '-C', str(build_dir), '--destdir', str(stage)], log, env=env)
     architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
     name = f'{PACKAGE}_{version}_{architecture}'
@@ -88,31 +90,46 @@ def build(repo, work, output, version, maintainer, dependency):
     with tempfile.TemporaryDirectory(prefix='deb-', dir=build_root) as temporary:
         temporary = Path(temporary)
         package = temporary / PACKAGE
-        private_library = 'libwlroots-' + '.'.join(manifest['version'].split('.')[:2]) + '.so'
         payload = [PREFIX + '/bin/' + name for name in ('nextspace-compositor', 'nextspace-session', *LAUNCHERS)]
-        payload.append(PREFIX + '/' + LIBDIR + '/' + private_library)
         for relative in payload:
             target = package / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(stage / relative, target)
+        private_libraries = package / PREFIX / LIBDIR
+        private_libraries.mkdir(parents=True)
+        for name, library in metadata['runtime'].items():
+            shutil.copy2(library, private_libraries / name)
         menu = package / MENU_PATH
         menu.parent.mkdir(parents=True)
         shutil.copy2(stage / MENU_PATH, menu)
         docs = package / 'usr/share/doc' / PACKAGE
         docs.mkdir(parents=True)
         shutil.copy2(source / 'LICENSE', docs / 'LICENSE.nextspace')
-        shutil.copy2(Path(metadata['source']) / 'LICENSE', docs / 'LICENSE.wlroots')
+        for name, directory in metadata['sources'].items():
+            for license_file in Path(directory).iterdir():
+                if license_file.is_file() and license_file.name.startswith(('LICENSE', 'COPYING')):
+                    shutil.copy2(license_file, docs / f'{license_file.name}.{name}')
+        libdrm = Path(metadata['sources']['libdrm'])
+        with (docs / 'LICENSE.libdrm').open('w') as notices:
+            for name in ('xf86drm.c', 'xf86drmHash.c', 'xf86drmMode.c', 'xf86drmRandom.c', 'xf86drmSL.c'):
+                header = (libdrm / name).read_text().split('#include', 1)[0]
+                comments = re.findall(r'/\*.*?\*/', header, re.DOTALL)
+                license_text = next(comment for comment in comments if 'Permission is hereby granted' in comment)
+                notices.write(f'{name}\n{license_text}\n\n')
         (docs / 'build-inputs.json').write_text(json.dumps(expected, indent=2) + '\n')
         debian = temporary / 'debian'
         debian.mkdir()
         (debian / 'control').write_text(f'Source: {PACKAGE}\nSection: x11\nPriority: optional\nMaintainer: {maintainer}\n\n'
             f'Package: {PACKAGE}\nArchitecture: any\nDescription: NEXTSPACE Wayland compositor and supervisor\n')
-        abi = '.'.join(manifest['version'].split('.')[:2])
         overrides = debian / 'shlibs.local'
-        overrides.write_text(f'libwlroots {abi} {PACKAGE} (= {version})\n')
+        abi = '.'.join(manifest['wlroots']['version'].split('.')[:2])
+        shlibs = [('libwlroots', abi)]
+        shlibs.extend(name.split('.so.') for name in metadata['runtime'] if '.so.' in name)
+        overrides.write_text(''.join(f'{name} {major} {PACKAGE} (= {version})\n' for name, major in shlibs))
         dependencies = subprocess.check_output(['dpkg-shlibdeps', '-O', '-L' + str(overrides),
-            '-l' + str(package / PREFIX / LIBDIR), '-x' + PACKAGE,
-            *['-e' + str(package / relative) for relative in payload[:2] + payload[-1:]]],
+            '-l' + str(private_libraries), '-x' + PACKAGE,
+            *['-e' + str(package / relative) for relative in payload[:2]],
+            *['-e' + str(private_libraries / name) for name in metadata['runtime']]],
             cwd=temporary, text=True, stderr=subprocess.PIPE).strip()
         assert dependencies.startswith('shlibs:Depends='), dependencies
         dependencies = dependencies.split('=', 1)[1] + ', dbus-daemon, swaylock (>= 1.8.2)'
@@ -121,7 +138,7 @@ def build(repo, work, output, version, maintainer, dependency):
             Recommends='mate-polkit'),
             'NEXTSPACE Wayland compositor and supervised sessions\n'
             'Wayland compositor and session supervisor for an existing NEXTSPACE\n'
-            'installation, including a private pinned wlroots library.',
+            'installation, including its private pinned graphics libraries.',
             conffiles=('/' + MENU_PATH,))
         payload_hashes = built['payload_hashes']
     with tarfile.open(source_package, 'w:gz') as archive:

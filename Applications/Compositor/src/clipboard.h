@@ -1,13 +1,11 @@
 /* Bounded, asynchronous clipboard ownership. SPDX-License-Identifier: MIT */
 #include <linux/input-event-codes.h>
+#include <dlfcn.h>
 #include <pthread.h>
 
 #define CLIPBOARD_LIMIT (64 * 1024 * 1024)
 
-/* Optional in the pinned wlroots build. Stock wlroots keeps normal selection
- * validation, including for applications using the detached menu. */
-extern void wlr_seat_set_selection_serial_resolver(struct wlr_seat *,
-  uint32_t (*)(struct wlr_seat_client *, uint32_t, void *), void *) __attribute__((weak));
+static __typeof__(&wlr_seat_request_set_selection) clipboard_request_selection;
 
 static void clipboard_cancel_menu_gesture(struct nextspace_server *server)
 {
@@ -43,7 +41,6 @@ static struct nextspace_toplevel *clipboard_menu_focus(struct nextspace_server *
 static void clipboard_menu_button(struct nextspace_server *server, struct nextspace_toplevel *view,
     const struct wlr_pointer_button_event *event)
 {
-  if (!wlr_seat_set_selection_serial_resolver) return;
   if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) clipboard_cancel_menu_gesture(server);
   if (event->button != BTN_LEFT) return;
   uint32_t pressed = server->detached_menu.pressed_focus;
@@ -64,9 +61,9 @@ static void clipboard_menu_button(struct nextspace_server *server, struct nextsp
   }
 }
 
-static uint32_t clipboard_menu_serial(struct wlr_seat_client *client, uint32_t serial, void *data)
+static uint32_t clipboard_menu_serial(struct nextspace_server *server,
+    struct wlr_seat_client *client, uint32_t serial)
 {
-  struct nextspace_server *server = data;
   if (!server->detached_menu.selection_focus || server->locked ||
       server->detached_menu.input != server->input_serial ||
       clipboard_menu_time() >= server->detached_menu.expires) return serial;
@@ -75,6 +72,17 @@ static uint32_t clipboard_menu_serial(struct wlr_seat_client *client, uint32_t s
       client != server->seat->keyboard_state.focused_client) return serial;
   server->detached_menu.selection_focus = 0;
   return wlr_seat_client_next_serial(client);
+}
+
+/* The shared wlroots library calls this exported API before emitting the
+ * selection signal. A detached menu receives the pointer release on its own
+ * connection, so issue the focused client a serial only for its delegated
+ * selection. Stock wlroots then validates the serial and source as usual. */
+void wlr_seat_request_set_selection(struct wlr_seat *seat, struct wlr_seat_client *client,
+    struct wlr_data_source *source, uint32_t serial)
+{
+  if (client && seat->data) serial = clipboard_menu_serial(seat->data, client, serial);
+  clipboard_request_selection(seat, client, source, serial);
 }
 
 struct clipboard_item {
@@ -328,13 +336,18 @@ static void clipboard_changed(struct wl_listener *listener, void *data)
   }
 }
 
-static void clipboard_init(struct nextspace_server *server)
+static bool clipboard_init(struct nextspace_server *server)
 {
+  clipboard_request_selection = dlsym(RTLD_NEXT, "wlr_seat_request_set_selection");
+  if (!clipboard_request_selection) {
+    wlr_log(WLR_ERROR, "Unable to resolve wlroots clipboard selection: %s", dlerror());
+    return false;
+  }
+  server->seat->data = server;
   wl_list_init(&server->clipboard_writes);
-  if (wlr_seat_set_selection_serial_resolver)
-    wlr_seat_set_selection_serial_resolver(server->seat, clipboard_menu_serial, server);
   server->clipboard_selection.notify = clipboard_changed;
   wl_signal_add(&server->seat->events.set_selection, &server->clipboard_selection);
+  return true;
 }
 
 static void clipboard_finish(struct nextspace_server *server)

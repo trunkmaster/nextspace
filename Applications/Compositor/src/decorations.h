@@ -14,6 +14,10 @@ enum decoration_part { DECORATION_NONE, DECORATION_TITLE, DECORATION_MINIMIZE,
 struct decoration_buffer {
   struct wlr_buffer base;
   cairo_surface_t *image;
+  struct wl_list shadow_link;
+  struct wl_list shadow_masks;
+  size_t shadow_mask_bytes;
+  int shadow_scale;
 };
 
 struct nextspace_decoration {
@@ -22,7 +26,8 @@ struct nextspace_decoration {
   struct wl_listener request, destroy, outputs_update, buffer_destroy;
   struct wlr_scene_buffer *content, *title;
   struct wlr_scene_buffer *shadow[9];
-  int shadow_scale;
+  int shadow_width, shadow_height, shadow_scale;
+  bool shadow_visible;
   struct wlr_scene_tree *tree;
   struct wlr_scene_rect *left, *right, *bottom, *bottom_edge, *grooves[2], *selection[3];
   struct wl_event_source *idle;
@@ -33,9 +38,15 @@ struct nextspace_decoration {
   uint32_t title_revision;
 };
 
+static void window_shadow_drop_masks(struct decoration_buffer *buffer);
+
 static void decoration_buffer_destroy(struct wlr_buffer *buffer)
 {
   struct decoration_buffer *frame = wl_container_of(buffer, frame, base);
+  if (frame->shadow_scale) {
+    wl_list_remove(&frame->shadow_link);
+    window_shadow_drop_masks(frame);
+  }
   cairo_surface_destroy(frame->image);
   free(frame);
 }
@@ -375,7 +386,7 @@ static void decoration_commit(struct nextspace_toplevel *view)
      * after requesting a server frame. Keep those pixels and their input
      * region out of the frame, including after a client geometry change. */
     struct wlr_box content;
-    wlr_xdg_surface_get_geometry(view->xdg_toplevel->base, &content);
+    content = view->xdg_toplevel->base->geometry;
     wlr_scene_subsurface_tree_set_clip(&view->content_tree->node,
       decoration_visible(view) ? &content : NULL);
   }

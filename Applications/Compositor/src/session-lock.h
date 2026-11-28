@@ -23,7 +23,7 @@ static void session_lock_state_json(FILE *stream, struct nextspace_server *serve
     if (output->wlr_output->enabled && output->lock_pending_frame) pending++;
   fprintf(stream, "{\"locked\":%s,\"active\":%s,\"acknowledged\":%s,\"pending_outputs\":%u,\"surfaces\":%d,\"epoch\":%u,\"sleep_guard\":%s,\"sleep_protected_ms\":%llu,\"desktop_visible\":%s}",
     server->locked ? "true" : "false", server->session_lock ? "true" : "false",
-    server->session_lock && server->session_lock->locked_sent ? "true" : "false", pending,
+    server->lock_acknowledged ? "true" : "false", pending,
     wl_list_length(&server->lock_surfaces), server->lock_epoch, server->sleep_guard ? "true" : "false",
     (unsigned long long)server->sleep_protected_ms,
     server->desktop_tree->node.enabled ? "true" : "false");
@@ -84,7 +84,8 @@ static void session_lock_check_presented(struct nextspace_server *server)
     server->sleep_acknowledged = true;
     session_lock_notify(server, 'S');
   }
-  if (server->session_lock && !server->session_lock->locked_sent) {
+  if (server->session_lock && !server->lock_acknowledged) {
+    server->lock_acknowledged = true;
     wlr_session_lock_v1_send_locked(server->session_lock);
     session_lock_notify(server, 'K');
   }
@@ -216,6 +217,7 @@ static void session_lock_destroyed(struct wl_listener *listener, void *data)
   struct nextspace_server *server = wl_container_of(listener, server, lock_destroy);
   wl_list_remove(&server->lock_new_surface.link); wl_list_remove(&server->lock_unlock.link);
   wl_list_remove(&server->lock_destroy.link); server->session_lock = NULL;
+  server->lock_acknowledged = false;
   if (server->locked) {
     wlr_seat_keyboard_notify_clear_focus(server->seat);
     wlr_seat_pointer_notify_clear_focus(server->seat);
@@ -263,7 +265,7 @@ static void session_lock_begin(struct nextspace_server *server)
   if (previous) view_activate(previous, false);
   wlr_seat_keyboard_notify_clear_focus(server->seat); wlr_seat_pointer_notify_clear_focus(server->seat);
   while (server->seat->pointer_state.button_count) {
-    uint32_t button = server->seat->pointer_state.buttons[server->seat->pointer_state.button_count - 1];
+    uint32_t button = server->seat->pointer_state.buttons[server->seat->pointer_state.button_count - 1].button;
     wlr_seat_pointer_notify_button(server->seat, 0, button, WL_POINTER_BUTTON_STATE_RELEASED);
   }
   wlr_cursor_set_surface(server->cursor, NULL, 0, 0);
