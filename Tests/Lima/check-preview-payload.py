@@ -25,10 +25,11 @@ def verify_webui(family,executable,receipt_path):
  prefix=receipt['adapter_prefix']
  common=(bridge/'NativeWebControls.js').read_text()+'\n'+(bridge/f'{family.capitalize()}WebUI.js').read_text()
  if family=='firefox':
-  from firefox_webui import PANEL_PATH, TOOLTIP_PATH, EDITOR_PATH
+  from firefox_webui import PANEL_PATH, PANEL_VIEWS_PATH, PANEL_VIEW_STYLE, TOOLTIP_PATH, EDITOR_PATH
   common=common.replace('__NXS_WEBUI_PREFIX__',prefix or '')
   if args.browser_platform:
-   assert prefix is None and receipt['shared_base_resources']==[PANEL_PATH,TOOLTIP_PATH,EDITOR_PATH]
+   assert prefix is None and receipt['shared_base_resources']==[
+    PANEL_PATH, PANEL_VIEWS_PATH, PANEL_VIEW_STYLE, TOOLTIP_PATH, EDITOR_PATH]
   else:
    common+='\nnxsNativeFirefox(document);\n'
   assert digest(private/'omni.ja')==receipt['private_pack_sha256']
