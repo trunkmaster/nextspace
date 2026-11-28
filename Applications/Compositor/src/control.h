@@ -41,6 +41,42 @@ static void json_string(FILE *f, const char *s)
   fputc('"', f);
 }
 
+static uint32_t read_pixel(const char *address, bool opaque, bool swap_red_blue)
+{
+  uint32_t pixel;
+  memcpy(&pixel, address, sizeof(pixel));
+  if (swap_red_blue)
+    pixel = (pixel & 0xff00ff00) | ((pixel & 0x00ff0000) >> 16) | ((pixel & 0x000000ff) << 16);
+  return opaque ? pixel | 0xff000000 : pixel;
+}
+
+static void collect_pixels(const char *pixels, size_t stride, int width, int height,
+    uint32_t format, uint32_t samples[5], uint64_t counts[3], uint64_t *hash)
+{
+  bool opaque = format == DRM_FORMAT_XRGB8888 || format == DRM_FORMAT_XBGR8888;
+  bool swap_red_blue = format == DRM_FORMAT_ABGR8888 || format == DRM_FORMAT_XBGR8888;
+  for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    samples[y*2+x] = read_pixel(pixels + stride * ((2*y+1) * height / 4) +
+      sizeof(uint32_t) * ((2*x+1) * width / 4), opaque, swap_red_blue);
+  }
+  samples[4] = read_pixel(pixels + stride * (height / 2) + sizeof(uint32_t) * (width / 2),
+    opaque, swap_red_blue);
+  if (!counts && !hash) return;
+
+  if (counts) counts[0] = counts[1] = counts[2] = 0;
+  if (hash) *hash = UINT64_C(14695981039346656037);
+  for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+    uint32_t pixel = read_pixel(pixels + stride * y + sizeof(uint32_t) * x, opaque, swap_red_blue);
+    if (counts) counts[pixel == 0xff000000 ? 0 : pixel == 0xff204080 ? 1 : 2]++;
+    if (hash) {
+      for (unsigned shift = 0; shift < 32; shift += 8) {
+        *hash ^= (pixel >> shift) & 255;
+        *hash *= UINT64_C(1099511628211);
+      }
+    }
+  }
+}
+
 static bool read_buffer_pixels(struct wlr_buffer *buffer, uint32_t samples[5], uint64_t counts[3], uint64_t *hash)
 {
   struct wlr_client_buffer *client = buffer ? wlr_client_buffer_get(buffer) : NULL;
@@ -49,34 +85,35 @@ static bool read_buffer_pixels(struct wlr_buffer *buffer, uint32_t samples[5], u
   bool valid = false;
   if (buffer && wlr_buffer_begin_data_ptr_access(buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ, &pixels, &format, &stride)) {
     if (format == DRM_FORMAT_ARGB8888 || format == DRM_FORMAT_XRGB8888) {
-      for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-        memcpy(&samples[y*2+x], (char *)pixels + stride * ((2*y+1) * buffer->height / 4) +
-          sizeof(uint32_t) * ((2*x+1) * buffer->width / 4), sizeof(uint32_t));
-      }
-      memcpy(&samples[4], (char *)pixels + stride * (buffer->height / 2) +
-        sizeof(uint32_t) * (buffer->width / 2), sizeof(uint32_t));
-      if (format == DRM_FORMAT_XRGB8888) for (int i = 0; i < 5; i++) samples[i] |= 0xff000000;
-      if (counts || hash) {
-        if (counts) counts[0] = counts[1] = counts[2] = 0;
-        if (hash) *hash = UINT64_C(14695981039346656037);
-        for (int y = 0; y < buffer->height; y++) for (int x = 0; x < buffer->width; x++) {
-          uint32_t pixel;
-          memcpy(&pixel, (char *)pixels + stride * y + sizeof(uint32_t) * x, sizeof(pixel));
-          if (format == DRM_FORMAT_XRGB8888) pixel |= 0xff000000;
-          if (counts) counts[pixel == 0xff000000 ? 0 : pixel == 0xff204080 ? 1 : 2]++;
-          if (hash) {
-            for (unsigned shift = 0; shift < 32; shift += 8) {
-              *hash ^= (pixel >> shift) & 255;
-              *hash *= UINT64_C(1099511628211);
-            }
-          }
-        }
-      }
+      collect_pixels(pixels, stride, buffer->width, buffer->height, format, samples, counts, hash);
       valid = true;
     }
     wlr_buffer_end_data_ptr_access(buffer);
   }
   return valid;
+}
+
+static bool read_gpu_output_pixels(struct nextspace_output *output, struct wlr_buffer *buffer)
+{
+  if (!buffer || buffer->width <= 0 || buffer->height <= 0 ||
+      (size_t)buffer->width > UINT32_MAX / sizeof(uint32_t)) return false;
+  uint32_t stride = (uint32_t)buffer->width * sizeof(uint32_t);
+  if ((size_t)buffer->height > SIZE_MAX / stride) return false;
+  void *pixels = malloc((size_t)stride * buffer->height);
+  if (!pixels) return false;
+
+  struct wlr_texture *texture = wlr_texture_from_buffer(output->server->renderer, buffer);
+  uint32_t format = texture ? wlr_texture_preferred_read_format(texture) : DRM_FORMAT_INVALID;
+  if (format != DRM_FORMAT_XRGB8888 && format != DRM_FORMAT_ARGB8888 &&
+      format != DRM_FORMAT_XBGR8888 && format != DRM_FORMAT_ABGR8888) format = DRM_FORMAT_XRGB8888;
+  bool ok = texture && wlr_texture_read_pixels(texture, &(struct wlr_texture_read_pixels_options){
+    .data = pixels, .format = format, .stride = stride,
+  });
+  wlr_texture_destroy(texture);
+  if (ok) collect_pixels(pixels, stride, buffer->width, buffer->height, format,
+    output->samples, output->pixel_counts, NULL);
+  free(pixels);
+  return ok;
 }
 
 static bool read_buffer_samples(struct wlr_buffer *buffer, uint32_t samples[5])

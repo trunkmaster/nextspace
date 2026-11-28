@@ -17,13 +17,16 @@ from shell import Shell
 from text_input import Client, stop_process
 
 
-def run(compositor, probe, shell_probe, registry_probe, lock_probe, client, artifacts, sample_color=False, fullscreen_client=False):
+def run(compositor, probe, shell_probe, registry_probe, lock_probe, client, artifacts,
+        sample_color=False, fullscreen_client=False, renderer='pixman'):
     artifacts.mkdir(parents=True)
     records, clients, processes, shells = [], [], [], []
     transforms = {}
     with tempfile.TemporaryDirectory(prefix='nextspace-capture-') as runtime:
         env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS='headless',
-            WLR_HEADLESS_OUTPUTS='2', WLR_RENDERER='pixman', XDG_SESSION_CLASS='user')
+            WLR_HEADLESS_OUTPUTS='2', WLR_RENDERER=renderer, XDG_SESSION_CLASS='user')
+        if renderer != 'pixman':
+            env['NEXTSPACE_LOCK_PIXEL_CHECK'] = '1'
         for key in ('DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET'): env.pop(key, None)
         control, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         broker, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -66,7 +69,9 @@ def run(compositor, probe, shell_probe, registry_probe, lock_probe, client, arti
             owner = capture_client('capture-initial')
             hidden = subprocess.run([probe,'--bind',str(owner.events[0]['global'])],env=env,
                 capture_output=True,text=True,timeout=10)
-            assert hidden.returncode==2 and 'invalid global' in hidden.stderr, hidden
+            assert hidden.returncode==2 and ('invalid global' in hidden.stderr or
+                'global zwlr_screencopy_manager_v1' in hidden.stderr and
+                'is unavailable' in hidden.stderr), hidden
             shell = Shell(shell_probe,broker,env,artifacts,0,version=18); shells.append(shell)
             shell.wait(lambda:shell.output_batches,'capture shell inventory')
             with (artifacts/'client.log').open('w') as log:
@@ -140,4 +145,5 @@ if __name__=='__main__':
     p.add_argument('--artifacts',type=Path,required=True)
     p.add_argument('--sample-color',action='store_true')
     p.add_argument('--fullscreen-client',action='store_true')
+    p.add_argument('--renderer', choices=('auto','gles2','pixman'), default='pixman')
     run(**vars(p.parse_args()))

@@ -133,6 +133,10 @@ static void output_committed(struct wl_listener *listener, void *data)
   if (output->server->control_fd >= 0 && (event->state->committed & WLR_OUTPUT_STATE_BUFFER)) {
     output->samples_valid = read_buffer_pixels(event->state->buffer, output->samples,
       output->server->lock_pixel_check ? output->pixel_counts : NULL, NULL);
+    if (!output->samples_valid && output->server->lock_pixel_check &&
+        wlr_renderer_is_gles2(output->server->renderer)) {
+      output->samples_valid = read_gpu_output_pixels(output, event->state->buffer);
+    }
     output->pixels_valid = output->samples_valid && output->server->lock_pixel_check;
     if (output->pixels_valid) {
       output->pixel_width = event->state->buffer->width; output->pixel_height = event->state->buffer->height;

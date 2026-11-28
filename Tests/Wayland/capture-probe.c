@@ -39,7 +39,11 @@ static void buffer(void *data, struct zwlr_screencopy_frame_v1 *frame,
 {
   struct probe *probe = data;
   if (!width || !height || width > 16384 || height > 16384 || stride > 65536 ||
-      stride < width * 4 || (format != WL_SHM_FORMAT_XRGB8888 && format != WL_SHM_FORMAT_ARGB8888)) exit(1);
+      stride < width * 4 || (format != WL_SHM_FORMAT_XRGB8888 && format != WL_SHM_FORMAT_ARGB8888 &&
+      format != WL_SHM_FORMAT_XBGR8888 && format != WL_SHM_FORMAT_ABGR8888)) {
+    fprintf(stderr, "Unsupported capture buffer %ux%u stride %u format %#x\n", width, height, stride, format);
+    exit(1);
+  }
   probe->format = format; probe->width = width; probe->height = height; probe->stride = stride;
   probe->size = (size_t)stride * height;
   int fd = memfd_create("nextspace-capture-probe", MFD_CLOEXEC);
@@ -56,10 +60,24 @@ static void ready(void *data, struct zwlr_screencopy_frame_v1 *frame,
     uint32_t seconds_hi, uint32_t seconds_lo, uint32_t nanoseconds)
 {
   struct probe *probe = data;
+  uint32_t format = probe->format;
+  if (format == WL_SHM_FORMAT_XBGR8888 || format == WL_SHM_FORMAT_ABGR8888) {
+    /* Keep the fixture's raw BGRA/BGRX format for callers on every renderer. */
+    for (uint32_t y = 0; y < probe->height; y++) {
+      uint8_t *row = (uint8_t *)probe->pixels + y * probe->stride;
+      for (uint32_t x = 0; x < probe->width; x++) {
+        uint8_t *pixel = row + x * 4;
+        uint8_t red = pixel[0];
+        pixel[0] = pixel[2];
+        pixel[2] = red;
+      }
+    }
+    format = format == WL_SHM_FORMAT_ABGR8888 ? WL_SHM_FORMAT_ARGB8888 : WL_SHM_FORMAT_XRGB8888;
+  }
   FILE *file = fopen(probe->path, "wb");
   if (!file || fwrite(probe->pixels, 1, probe->size, file) != probe->size || fclose(file)) exit(1);
   printf("{\"event\":\"frame\",\"width\":%u,\"height\":%u,\"stride\":%u,\"format\":%u,\"flags\":%u}\n",
-    probe->width, probe->height, probe->stride, probe->format, probe->flags); fflush(stdout);
+    probe->width, probe->height, probe->stride, format, probe->flags); fflush(stdout);
   finish_frame(probe);
 }
 static void failed(void *data, struct zwlr_screencopy_frame_v1 *frame)

@@ -278,3 +278,78 @@ browser gate passed 35 checks at each of the five densities with clean
 shutdowns. The live compositor mapped all six private libraries from the
 verified payload. Raw timings, captures and receipts are in
 `.build/rendering-qa/latest-libraries/`.
+
+## Automatic renderer selection on VZ
+
+The existing Apple Virtualization guest advertises a DRM render node but
+reports `-virgl -resource_blob`. Mesa 25.0.7 opened EGL on this device
+using llvmpipe. NEXTSPACE checks the active GLES2 renderer and starts
+Pixman when it detects software GL or cannot create the GPU allocator.
+[Mesa EGL](https://docs.mesa3d.org/egl.html) ·
+[Mesa drivers](https://docs.mesa3d.org/systems.html)
+
+The 2026-11-28 comparison held the physical mode at 1464×918 and the client
+window at 562×380 logical pixels. Both builds used the same stock wlroots
+and Pixman binaries. Each cell averages two 180-update runs, with forced
+Pixman on the stock build followed by automatic Pixman fallback on the
+candidate. CPU is total compositor process time as a percentage of one core.
+Presentation intervals use DRM page-flip timestamps.
+
+| Scale | Drag CPU % | Drag interval p95, ms | Repaint CPU % | Repaint interval p95, ms |
+| --- | ---: | ---: | ---: | ---: |
+| 100% | 4.27 → 4.43 | 18.28 → 18.55 | 2.44 → 1.96 | 22.03 → 21.95 |
+| 125% | 6.88 → 6.72 | 18.17 → 18.09 | 2.94 → 3.10 | 21.89 → 23.14 |
+| 150% | 7.55 → 7.54 | 17.80 → 17.98 | 3.10 → 3.75 | 22.06 → 21.79 |
+| 175% | 9.52 → 8.86 | 18.26 → 18.52 | 2.77 → 2.94 | 21.38 → 22.54 |
+| 200% | 8.54 → 7.71 | 19.15 → 18.54 | 2.78 → 3.10 | 22.56 → 22.22 |
+
+There were zero failed commits or rejected presentations in either build.
+At the nominal 60Hz rate, the per-scale estimates averaged six to seven
+skipped refresh slots for drags and zero to 2.5 for repaints. The estimates
+use gaps between presentations and include scheduling jitter.
+
+All ten repaint captures and sixteen of twenty Workspace captures matched
+exactly. The other four were at 100% and differed within one small region
+of the File Viewer. The native capture fixture checked 80 frames across
+eight transforms and five scales. Capture permission revocation and session
+locking passed. Raw evidence is in `.build/rendering-qa/gpu/`.
+
+## GLES2 on VirGL
+
+The separate ARM64 UTM guest used Mesa 25.0.7, stock wlroots 0.20.2, and
+the same NEXTSPACE build for both renderers. Its kernel advertised
+`+virgl`. With automatic selection, the live compositor held
+`/dev/dri/renderD128` and reported `virgl (ANGLE (Apple, Apple M1,
+OpenGL 4.1 Metal - 89.4))`. Forced Pixman used the same virtual KMS
+output and geometry. [Mesa VirGL](https://docs.mesa3d.org/drivers/virgl.html) ·
+[UTM Linux graphics](https://docs.getutm.app/guest-support/linux/)
+
+Both renderers ran the same 180 updates at 60Hz on the guest's 1464×918,
+75Hz output. The first two passes included Pixman drag input scheduling
+stalls of up to 853ms at p95. The table reports the matched repeat with
+only the GPU guest running. Drag input scheduling p95 stayed below
+1.9ms. CPU is guest compositor time as a percentage of one core.
+Skipped refresh slots are estimates from DRM presentation gaps. They
+include the difference between input cadence and output refresh.
+
+| Scale | Drag CPU % | Drag interval p95, ms | Drag skipped slots | Repaint CPU % | Repaint interval p95, ms | Repaint skipped slots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100% | 4.60 → 2.30 | 18.86 → 21.04 | 10 → 22 | 2.61 → 2.28 | 21.68 → 20.71 | 29 → 22 |
+| 125% | 4.92 → 6.25 | 18.57 → 22.31 | 10 → 27 | 1.30 → 10.11 | 19.99 → 21.63 | 9 → 24 |
+| 150% | 4.28 → 5.91 | 21.36 → 22.03 | 13 → 28 | 2.29 → 11.77 | 21.06 → 21.87 | 17 → 31 |
+| 175% | 5.90 → 5.59 | 17.93 → 21.12 | 13 → 23 | 1.96 → 11.44 | 21.30 → 21.57 | 23 → 17 |
+| 200% | 5.59 → 5.26 | 18.09 → 21.80 | 10 → 34 | 2.94 → 13.08 | 20.72 → 20.56 | 14 → 13 |
+
+There were zero failed commits or rejected presentations. VirGL increased
+drag p95 presentation intervals and raised native repaint CPU from 125%
+through 200%. These timings describe the virtual graphics stack, including
+its DMA-BUF and presentation behavior. Bare-metal Linux remains untested.
+
+The updated capture helper accepts both channel orders from wlroots.
+All ten paired repaint captures differed by at most four levels per
+8-bit color channel. The twenty Workspace captures had the same geometry,
+with larger color differences confined to the disk-status label at
+100% and 175%. GLES2 passed the 80-frame capture and eyedropper fixture,
+capture revocation while locked, and the lock pixel, input and recovery
+fixture. Both headless fixtures accept `--renderer gles2`. Logs and
+captures are in `.build/rendering-qa/gpu/`.

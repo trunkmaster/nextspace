@@ -20,6 +20,7 @@
 #include <wlr/types/wlr_server_decoration.h>
 #include <wlr/types/wlr_session_lock_v1.h>
 #include <wlr/types/wlr_screencopy_v1.h>
+#include <wlr/types/wlr_linux_dmabuf_v1.h>
 #include <wlr/types/wlr_foreign_toplevel_management_v1.h>
 #include "nextspace-geometry.h"
 #include "nextspace-application-v1-server-protocol.h"
@@ -39,6 +40,8 @@
 #include <wlr/backend/session.h>
 #include <wlr/interfaces/wlr_keyboard.h>
 #include <wlr/render/allocator.h>
+#include <wlr/render/egl.h>
+#include <wlr/render/gles2.h>
 #include <wlr/render/interface.h>
 #include <wlr/render/pixman.h>
 #include <wlr/render/wlr_renderer.h>
@@ -391,6 +394,7 @@ static void output_work_area(struct nextspace_output *output, struct wlr_box *bo
 static void application_work_areas(struct nextspace_server *server);
 static bool read_buffer_samples(struct wlr_buffer *buffer, uint32_t samples[5]);
 static bool read_buffer_pixels(struct wlr_buffer *buffer, uint32_t samples[5], uint64_t counts[3], uint64_t *hash);
+static bool read_gpu_output_pixels(struct nextspace_output *output, struct wlr_buffer *buffer);
 static void reset_cursor_mode(struct nextspace_server *server);
 static void finish_cursor_mode(struct nextspace_server *server, bool cancelled);
 static void shell_interactive_move(struct nextspace_toplevel *view, uint32_t phase);
@@ -1508,7 +1512,7 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 
 	/* Configures the output created by the backend to use our allocator
 	 * and our renderer. Must be done once, before commiting the output */
-	wlr_output_init_render(wlr_output, server->allocator, server->renderer);
+	if (!wlr_output_init_render(wlr_output, server->allocator, server->renderer)) return;
 
 	/* The output may be disabled, switch it on. */
 	struct wlr_output_state state;
@@ -1530,7 +1534,10 @@ static void server_new_output(struct wl_listener *listener, void *data) {
 	/* Atomically applies the new output state. */
 	bool committed = wlr_output_commit_state(wlr_output, &state);
 	wlr_output_state_finish(&state);
-	if (!committed) return;
+	if (!committed) {
+		wlr_log(WLR_ERROR, "Cannot enable output %s", wlr_output->name);
+		return;
+	}
 
 	/* Backends without a physical size, including virtual displays, need
 	 * finite dimensions for clients which derive DPI from wl_output. Use
@@ -2115,6 +2122,57 @@ static int terminate_signal(int signal_number, void *data) {
 	return 0;
 }
 
+static bool gles2_uses_gpu(struct wlr_renderer *renderer) {
+  struct wlr_egl *egl = wlr_gles2_renderer_get_egl(renderer);
+  EGLDisplay display = wlr_egl_get_display(egl);
+  if (!eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, wlr_egl_get_context(egl))) {
+    wlr_log(WLR_ERROR, "Cannot query the OpenGL ES renderer");
+    return false;
+  }
+
+  /* Mesa can fall back to kms_swrast on a DRM device without advertising
+   * EGL_MESA_device_software. Query the actual renderer in that context. */
+  const char *name = (const char *)glGetString(GL_RENDERER);
+  bool accelerated = name && *name && !strcasestr(name, "llvmpipe") &&
+    !strcasestr(name, "softpipe") && !strcasestr(name, "swrast") &&
+    !strcasestr(name, "software rasterizer");
+  if (!accelerated)
+    wlr_log(WLR_INFO, "OpenGL ES hardware acceleration unavailable (%s)", name ? name : "unknown");
+  eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+  return accelerated;
+}
+
+static bool graphics_init(struct nextspace_server *server) {
+  const char *requested = getenv("WLR_RENDERER");
+  bool explicit_renderer = requested && (strcmp(requested, "gles2") == 0 ||
+    strcmp(requested, "pixman") == 0 || strcmp(requested, "vulkan") == 0);
+  struct wlr_renderer *renderer = wlr_renderer_autocreate(server->backend);
+  if (renderer && wlr_renderer_is_gles2(renderer) && !gles2_uses_gpu(renderer)) {
+    wlr_renderer_destroy(renderer);
+    renderer = NULL;
+  }
+  struct wlr_allocator *allocator = renderer ?
+    wlr_allocator_autocreate(server->backend, renderer) : NULL;
+
+  /* wlroots can stop after EGL fails if the backend has a render node.
+   * A render node alone does not guarantee acceleration or usable buffers. */
+  if (!allocator && !explicit_renderer && (!renderer || !wlr_renderer_is_pixman(renderer))) {
+    wlr_renderer_destroy(renderer);
+    wlr_log(WLR_INFO, "Trying Pixman software rendering");
+    renderer = wlr_pixman_renderer_create();
+    if (renderer) allocator = wlr_allocator_autocreate(server->backend, renderer);
+  }
+  if (!allocator) {
+    wlr_renderer_destroy(renderer);
+    wlr_log(WLR_ERROR, "Cannot initialize a renderer and allocator for this backend");
+    return false;
+  }
+
+  server->allocator = allocator;
+  server->renderer = window_shadow_renderer(server, renderer);
+  return true;
+}
+
 /* Optional activation diagnostics include wlroots rejection reasons, without
  * logging bearer tokens or enabling unrelated protocol/render debug traffic. */
 static void activation_trace_log(enum wlr_log_importance importance, const char *format, va_list args) {
@@ -2179,31 +2237,10 @@ int main(int argc, char *argv[]) {
 		return 1;
 	}
 
-	/* Autocreates a renderer, either Pixman, GLES2 or Vulkan for us. The user
-	 * can also specify a renderer using the WLR_RENDERER env var.
-	 * The renderer is responsible for defining the various pixel formats it
-	 * supports for shared memory, this configures that for clients. */
-	server.renderer = wlr_renderer_autocreate(server.backend);
-	if (server.renderer == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_renderer");
-		return 1;
-	}
-  server.renderer = window_shadow_renderer(&server, server.renderer);
-
-	wlr_renderer_init_wl_display(server.renderer, server.wl_display);
+	if (!graphics_init(&server) ||
+	    !wlr_renderer_init_wl_shm(server.renderer, server.wl_display)) return 1;
   server.screencopy_manager = wlr_screencopy_manager_v1_create(server.wl_display);
   if (!server.screencopy_manager) return 1;
-
-	/* Autocreates an allocator for us.
-	 * The allocator is the bridge between the renderer and the backend. It
-	 * handles the buffer creation, allowing wlroots to render onto the
-	 * screen */
-	server.allocator = wlr_allocator_autocreate(server.backend,
-		server.renderer);
-	if (server.allocator == NULL) {
-		wlr_log(WLR_ERROR, "failed to create wlr_allocator");
-		return 1;
-	}
 
 	/* This creates some hands-off wlroots interfaces. The compositor is
 	 * necessary for clients to allocate surfaces, the subcompositor allows to
@@ -2238,6 +2275,14 @@ int main(int argc, char *argv[]) {
 	 * necessary.
 	 */
 	server.scene = wlr_scene_create();
+	if (!server.scene) return 1;
+	if (wlr_renderer_get_texture_formats(server.renderer, WLR_BUFFER_CAP_DMABUF) &&
+	    wlr_renderer_get_drm_fd(server.renderer) >= 0) {
+		struct wlr_linux_dmabuf_v1 *linux_dmabuf =
+			wlr_linux_dmabuf_v1_create_with_renderer(server.wl_display, 4, server.renderer);
+		if (!linux_dmabuf) return 1;
+		wlr_scene_set_linux_dmabuf_v1(server.scene, linux_dmabuf);
+	}
   server.desktop_tree = wlr_scene_tree_create(&server.scene->tree);
   server.lock_tree = wlr_scene_tree_create(&server.scene->tree);
   if (!server.desktop_tree || !server.lock_tree) return 1;

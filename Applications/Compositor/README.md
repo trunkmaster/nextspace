@@ -16,9 +16,18 @@ The Debian 13 build uses unmodified wlroots **0.20.2** and Pixman **0.46.4**.
 The SDK builds the checksum-pinned sources and the required newer Wayland,
 libdrm and xkbcommon privately. Building xkbcommon requires Bison. The
 wlroots build disables Xwayland and its X11 backend.
-`wlr_backend_autocreate` selects a nested Wayland or hardware
-backend from the environment. Automated tests select `WLR_BACKENDS=headless` and
-`WLR_RENDERER=pixman`; DRM/KMS and GPU support have not been qualified.
+`wlr_backend_autocreate` selects a nested Wayland or DRM/KMS backend from
+the environment. Automatic rendering uses stock wlroots GLES2 with a
+compatible allocator. If EGL, the driver or allocator cannot provide
+accelerated rendering, the compositor starts with Pixman. The GPU path
+accepts both Wayland shared memory and DMA-BUF.
+
+On Linux, install the distribution's Mesa EGL and DRI drivers and grant the
+desktop session access to the render node. Use `WLR_RENDER_DRM_DEVICE` to
+select a different render node. The compositor log reports the actual
+`GL_RENDERER` name. `WLR_RENDERER=pixman` forces the software path, and
+`WLR_RENDERER=gles2` requires an accelerated GLES2 renderer.
+Automated fixtures default to headless Pixman.
 
 The compositor clears inherited `DISPLAY` and X11 authority. Its session uses
 native Wayland clients exclusively; no X server or selection bridge is started.
@@ -52,8 +61,7 @@ density-aware title, close/minimize controls and move/resize input. Explicit
 client-side preferences are honored; unspecified preferences select the server
 frame. GTK3's older KDE decoration protocol is also advertised through wlroots;
 its committed mode selects this same frame. When both protocols exist,
-xdg-decoration takes precedence. No alternate renderer or window-action code is
-introduced. GNUstep's application-v7 adapter preserves its logical frame metrics and
+xdg-decoration takes precedence. GNUstep's application-v7 adapter preserves its logical frame metrics and
 submits its content through a viewport while the compositor draws the frame.
 Owned edited-document metadata selects the existing NextSpace clean/broken-X
 close artwork, including its pressed variant. Bezel and artwork edges use the
