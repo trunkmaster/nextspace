@@ -100,7 +100,7 @@ struct nextspace_server {
   bool lock_acknowledged, sleep_guard, sleep_acknowledged;
   uint64_t sleep_protected_ms;
   uint32_t lock_epoch, lock_previous_focus;
-  bool lock_pixel_check;
+  bool lock_pixel_check, lock_shortcut;
   struct wlr_text_input_manager_v3 *text_input_manager;
   struct wlr_input_method_manager_v2 *input_method_manager;
   struct wlr_virtual_keyboard_manager_v1 *virtual_keyboard_manager;
@@ -763,7 +763,9 @@ static bool handle_keybinding(struct nextspace_keyboard *keyboard, xkb_keysym_t 
   bool default_quit = sym == XKB_KEY_q &&
     (modifiers & ~(WLR_MODIFIER_CAPS | WLR_MODIFIER_MOD2)) == WLR_MODIFIER_ALT;
   modifiers &= WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_SHIFT | WLR_MODIFIER_LOGO;
-  if (sym == XKB_KEY_l && modifiers == (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT) && server->shell_broker_fd >= 0) {
+  /* The XKB keymap maps the chosen Main Modifier to logical Alt. */
+  if (server->lock_shortcut && server->shell_broker_fd >= 0 && sym == XKB_KEY_q &&
+      modifiers == (WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT)) {
     session_lock_request(server, true); return true;
   }
   if (switcher_key(server, sym, modifiers)) return true;
@@ -2225,6 +2227,8 @@ int main(int argc, char *argv[]) {
   if (control_fd >= 0 && control_fd == shell_broker_fd) return 1;
 	struct nextspace_server server = {.control_fd = control_fd, .shell_broker_fd = -1,
     .desktop_count = 4, .double_click_time = 350};
+  const char *lock_shortcut = getenv("NEXTSPACE_SESSION_LOCK_SHORTCUT");
+  server.lock_shortcut = lock_shortcut && strcmp(lock_shortcut, "1") == 0;
   server.lock_pixel_check = control_fd >= 0 && getenv("NEXTSPACE_LOCK_PIXEL_CHECK") &&
     strcmp(getenv("NEXTSPACE_LOCK_PIXEL_CHECK"), "1") == 0;
 	/* The Wayland display is managed by libwayland. It handles accepting

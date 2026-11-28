@@ -61,9 +61,9 @@ def run(command,context,session,viewer):
             (w['buffer_width'],w['buffer_height'])==(viewer['buffer_width'],viewer['buffer_height'])),None),
             'same Workspace viewer returns after VT switch')
         assert (Path('/proc')/str(session['compositor_pid'])).exists()
-        device.key(29,1);device.key(56,1);device.key(38,1)
-        device.key(38,0);device.key(56,0);device.key(29,0)
-        locked_before=until(locked,'kernel Ctrl-Alt-L maps the native PAM locker')
+        device.key(29,1);device.key(56,1);device.key(16,1)
+        device.key(16,0);device.key(56,0);device.key(29,0)
+        locked_before=until(locked,'kernel Control–Main Modifier–Q maps the native PAM locker')
         locked_inactive=round_trip();locked_after=until(locked,'locker remains mapped after VT return')
         assert locked_before['epoch']==locked_after['epoch']
         device.text(context['secret']+'\n')

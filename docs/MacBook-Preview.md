@@ -43,6 +43,9 @@ The support folder stays at `~/Downloads/nextspace-preview-support`. The existin
 VM stays at `~/Downloads/nextspace-lima/nextspace-gui`. Ordinary updates reuse
 that VM disk and the existing preview app and launcher.
 
+If the preview account has no password, the launcher offers to set one in Terminal.
+Lock Screen is available once that guest password is set.
+
 Before starting the desktop, the launcher checks space inside the VM for the
 runtime, private browser resources and profile growth. If needed, it removes
 only closed previews' disposable profiles/caches and verified unused runtime

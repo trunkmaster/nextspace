@@ -59,6 +59,8 @@ int WSConsumeShellDescriptor(void);
    All use, notifications and destruction belong to the creating thread. */
 - (id)initWithFileDescriptor:(int)descriptor;
 - (BOOL)isConnected;
+- (BOOL)canLockScreen;
+- (void)lockScreen;
 - (NSArray *)windows;
 - (NSNumber *)pointerWindow;
 - (NSDictionary *)windowForID:(NSNumber *)identifier;

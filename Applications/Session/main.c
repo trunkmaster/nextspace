@@ -101,7 +101,8 @@ static pid_t launch_client_fds(int broker, char role, char *const arguments[], i
 static pid_t launch_client(int broker, char role, char *const arguments[])
 { return launch_client_fds(broker, role, arguments, -1); }
 
-static pid_t launch_workspace(int broker, char *const arguments[], bool initial, int native_menu)
+static pid_t launch_workspace(int broker, char *const arguments[], bool initial, int native_menu,
+    bool has_locker)
 {
   /* Login does not consume the Workspace protocol. Do not grant it a shell
      connection that toolkit helpers could inherit before it is marked CLOEXEC. */
@@ -111,7 +112,7 @@ static pid_t launch_workspace(int broker, char *const arguments[], bool initial,
   pid_t pid = -1;
   size_t count = 0;
   while (arguments[count]) count++;
-  char **shell_arguments = calloc(count + 6, sizeof(char *));
+  char **shell_arguments = calloc(count + 7, sizeof(char *));
   if (shell_arguments) {
     memcpy(shell_arguments, arguments, count * sizeof(char *));
     shell_arguments[count] = "--nextspace-shell-fd";
@@ -121,7 +122,8 @@ static pid_t launch_workspace(int broker, char *const arguments[], bool initial,
       shell_arguments[next++] = "--nextspace-native-menu-fd";
       shell_arguments[next++] = "4";
     }
-    if (initial) shell_arguments[next] = "--nextspace-restore-settings";
+    if (initial) shell_arguments[next++] = "--nextspace-restore-settings";
+    if (has_locker) shell_arguments[next] = "--nextspace-lock-available";
     pid = launch_client_fds(broker, 'C', shell_arguments, native_menu);
     free(shell_arguments);
   }
@@ -546,7 +548,10 @@ int main(int argc, char **argv)
     goto cleanup;
   }
   char *compositor_arguments[] = {(char *)compositor, "-S", "3", NULL};
-  pid_t server = launch(compositor_arguments, broker[1], output[1], false);
+  pid_t server = -1;
+  if (setenv("NEXTSPACE_SESSION_LOCK_SHORTCUT", locker_command ? "1" : "0", 1) == 0)
+    server = launch(compositor_arguments, broker[1], output[1], false);
+  unsetenv("NEXTSPACE_SESSION_LOCK_SHORTCUT");
   close(broker[1]); close(output[1]);
   if (server < 0) goto cleanup;
   pid_t workspace = -1;
@@ -636,7 +641,7 @@ int main(int argc, char **argv)
         if (agent < 0) fprintf(stderr, "[session] Cannot start authentication agent.\n");
       }
       int menu = native_ui_workspace(&native);
-      workspace = launch_workspace(broker[0], argv + optind, initial, menu);
+      workspace = launch_workspace(broker[0], argv + optind, initial, menu, locker_command != NULL);
       if (menu >= 0) close(menu);
       if (workspace < 0) break;
       initial = false;

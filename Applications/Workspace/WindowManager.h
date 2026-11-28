@@ -42,6 +42,10 @@
 - (BOOL)shouldRestoreWorkspaceWindows;
 - (NSWindow *)newRecyclerIconForRecycler:(Recycler *)recycler;
 - (void)finishStartup;
+#if NEXTSPACE_BUILD_WAYLAND
+- (BOOL)canLockScreen;
+- (void)lockScreen;
+#endif
 - (void)setFocusEventsEnabled:(BOOL)enabled;
 - (void)updateScreenParameters;
 - (NSNotificationCenter *)notificationCenter;

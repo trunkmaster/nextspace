@@ -46,7 +46,7 @@ The capability-scoped `ext-session-lock-v1` path hides ordinary surfaces, input,
 IME grabs/popups and virtual-keyboard forwarding while locked. Every enabled
 output presents an opaque blank frame before acknowledgement; locker loss keeps
 the desktop hidden until an authorized replacement unlocks. Shell version 17 and
-Ctrl-Alt-L ask the session supervisor to start its foreground PAM locker. Greeter
+Control+Main Modifier+Q ask the session supervisor to start its foreground PAM locker. Greeter
 sessions ignore user lock requests. Headless tests cover five densities, native
 GNUstep input/repeat isolation, newly opened apps, eight transforms, mixed and
 negative layouts, output enable/hotplug and recovery. Physical modesets,

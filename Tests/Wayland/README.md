@@ -543,8 +543,8 @@ fractional-sharp locker artwork and installed session locking remain open.
 The integrated candidate adds shell version 17's immediate blanking request,
 ordinary apps opened while locked, and a separate `--greeter` request-isolation
 case. `lock_pam.py --supervisor /path/to/nextspace-session` tests the actual
-supervisor and installed foreground launcher. It checks Ctrl-Alt-L and supervisor
-SIGUSR1, real PAM rejection/success at five densities, blocked password-free
+supervisor and installed foreground launcher. It checks Control+Main Modifier+Q
+and supervisor SIGUSR1, real PAM rejection/success at five densities, blocked password-free
 locker SIGUSR1, crash recovery, three bounded zero-status exits, ten-second
 startup timeout, manual recovery and cleanup. Actual loaded compositor/locker/PAM
 libraries and authentication module hashes are recorded. The final supervisor

@@ -361,6 +361,15 @@ static NSString *commandForPID(pid_t pid)
     modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES];
 }
 - (NSString *)serverVersion { return @"NEXTSPACE Wayland compositor (shell v11)"; }
+- (BOOL)canLockScreen
+{
+  return [_connection canLockScreen] &&
+    [[[NSProcessInfo processInfo] arguments] containsObject:@"--nextspace-lock-available"];
+}
+- (void)lockScreen
+{
+  if ([self canLockScreen]) [_connection lockScreen];
+}
 - (NSDictionary *)metadataForWindow:(NSWindow *)window
 {
   for (NSDictionary *entry in [_connection windows]) {

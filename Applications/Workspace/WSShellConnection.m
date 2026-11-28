@@ -445,6 +445,15 @@ static BOOL shellRoundtrip(struct wl_display *display)
   return [self nextspaceDisplayLayoutStatus:token];
 }
 - (BOOL)isConnected { return _display && _ready; }
+- (BOOL)canLockScreen
+{
+  return _shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_LOCK_SINCE_VERSION;
+}
+- (void)lockScreen
+{
+  nextspace_shell_v1_lock(_shell);
+  [self flush];
+}
 - (NSArray *)windows { return orderedValues(_windows); }
 - (NSDictionary *)windowForID:(NSNumber *)identifier
 {
