@@ -1346,7 +1346,13 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
       else switcher_cancel(server);
       return;
     }
+    bool clicked_panel = server->switcher->tree && wlr_box_contains_point(&server->switcher->panel,
+      server->cursor->x, server->cursor->y);
     switcher_cancel(server);
+    if (clicked_panel) {
+      server->switcher_click = true;
+      return;
+    }
   }
 	double sx, sy;
 	struct wlr_surface *surface = NULL;

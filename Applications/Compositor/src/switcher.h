@@ -11,9 +11,14 @@ struct switcher_app {
   cairo_surface_t *icon;
   int icon_pixels;
   bool quit_requested;
-  gint64 closed_at;
-  struct wlr_scene_buffer *departure;
-  struct wlr_box icon_box;
+  double center, reflow_from;
+};
+
+struct switcher_departure {
+  cairo_surface_t *icon;
+  double x, y;
+  int size;
+  gint64 started;
 };
 
 enum {
@@ -29,13 +34,14 @@ struct nextspace_switcher {
   struct wl_event_source *reveal, *quit_timer;
   struct wlr_scene_tree *tree;
   GtkIconTheme *theme;
-  GArray *apps, *windows;
+  GArray *apps, *windows, *departures;
   unsigned app, window;
   uint32_t command, output;
   struct wlr_box panel, caption;
   unsigned first, visible;
-  int step;
-  gint64 dismiss_at;
+  int step, icon_size, reflow_width;
+  double icon_center_y;
+  gint64 dismiss_at, reflow_started;
   bool enlarged, commit_on_release;
 };
 
@@ -64,6 +70,12 @@ static void switcher_app_clear(void *data)
   g_free(app->resources);
   g_clear_object(&app->desktop);
   g_clear_pointer(&app->icon, cairo_surface_destroy);
+}
+
+static void switcher_departure_clear(void *data)
+{
+  struct switcher_departure *departure = data;
+  cairo_surface_destroy(departure->icon);
 }
 
 static GDesktopAppInfo *switcher_desktop_info(struct nextspace_toplevel *view, char **resources)
@@ -184,14 +196,16 @@ static void switcher_cancel(struct nextspace_server *server)
   g_clear_object(&sw->theme);
   g_array_unref(sw->apps);
   g_clear_pointer(&sw->windows, g_array_unref);
+  g_clear_pointer(&sw->departures, g_array_unref);
   free(sw);
 }
 
 static struct nextspace_toplevel *switcher_app_view(struct nextspace_server *server)
 {
   struct nextspace_switcher *sw = server->switcher;
+  if (!sw->apps->len) return NULL;
   struct switcher_app *app = &g_array_index(sw->apps, struct switcher_app, sw->app);
-  return app->closed_at ? NULL : shell_view(server, app->window);
+  return shell_view(server, app->window);
 }
 
 static void switcher_round_rect(cairo_t *cr, double x, double y, double width, double height, double radius)
@@ -254,30 +268,27 @@ static cairo_surface_t *switcher_fallback_icon(const char *label, int pixels)
   return icon;
 }
 
-static struct wlr_scene_buffer *switcher_icon_buffer(struct wlr_scene_tree *tree, cairo_surface_t *icon)
+static double switcher_quit_progress(gint64 started, gint64 now)
 {
-  struct decoration_buffer *buffer = calloc(1, sizeof(*buffer));
-  if (!buffer) return NULL;
-  buffer->image = cairo_surface_reference(icon);
-  wlr_buffer_init(&buffer->base, &decoration_buffer_impl,
-    cairo_image_surface_get_width(icon), cairo_image_surface_get_height(icon));
-  struct wlr_scene_buffer *scene = wlr_scene_buffer_create(tree, &buffer->base);
-  wlr_buffer_drop(&buffer->base);
-  return scene;
+  return CLAMP((now - started) / (SWITCHER_QUIT_MS * 1000.), 0, 1);
 }
 
-static void switcher_update_departure(struct switcher_app *app, gint64 now)
+static void switcher_draw_icon(cairo_t *cr, cairo_surface_t *icon, double x, double y,
+    double size, double x_scale, double y_scale, double opacity)
 {
-  if (!app->departure) return;
-  double elapsed = CLAMP((now - app->closed_at) / (SWITCHER_QUIT_MS * 1000.), 0, 1);
-  double remaining = 1 - elapsed;
-  int width = MAX(1, lround(app->icon_box.width * (.5 + .5 * remaining)));
-  int height = MAX(1, lround(app->icon_box.height * (.5 + .5 * remaining)));
-  wlr_scene_buffer_set_opacity(app->departure, remaining * remaining);
-  wlr_scene_buffer_set_dest_size(app->departure, width, height);
-  wlr_scene_node_set_position(&app->departure->node,
-    app->icon_box.x + (app->icon_box.width - width) / 2,
-    app->icon_box.y + (app->icon_box.height - height) / 2);
+  int w = cairo_image_surface_get_width(icon), h = cairo_image_surface_get_height(icon);
+  double factor = size / MAX(w, h);
+  int width = MAX(1, lround(w * factor)), height = MAX(1, lround(h * factor));
+  cairo_save(cr);
+  cairo_identity_matrix(cr);
+  cairo_translate(cr, lround(x * x_scale - width * .5), lround(y * y_scale - height * .5));
+  cairo_scale(cr, (double)width / w, (double)height / h);
+  cairo_set_source_surface(cr, icon, 0, 0);
+  cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR);
+  cairo_rectangle(cr, 0, 0, w, h);
+  cairo_clip(cr);
+  cairo_paint_with_alpha(cr, opacity);
+  cairo_restore(cr);
 }
 
 struct switcher_thumbnail {
@@ -345,9 +356,15 @@ static void switcher_render(struct nextspace_server *server)
   sw->visible = sw->enlarged ? 1 : MIN(entries->len, (unsigned)((bounds.width - 4 * inset) / sw->step));
   sw->first = MIN(sw->first, entries->len - sw->visible);
   if (selected < sw->first) sw->first = selected;
-  if (selected >= sw->first + sw->visible) sw->first = selected - sw->visible + 1;
+  if (sw->visible && selected >= sw->first + sw->visible) sw->first = selected - sw->visible + 1;
 
-  int width = sw->visible * sw->step + 2 * inset;
+  gint64 now = g_get_monotonic_time();
+  bool reflowing = !sw->windows && sw->reflow_started;
+  double progress = reflowing ? switcher_quit_progress(sw->reflow_started, now) : 1;
+  double remaining = 1 - progress * progress * (3 - 2 * progress);
+  int target_width = MAX(1, sw->visible) * sw->step + 2 * inset;
+  int width = target_width;
+  if (reflowing) width += lround((sw->reflow_width - target_width) * remaining);
   int height = MIN(bounds.height - 24, sw->enlarged ? 362 : sw->windows ? 198 : 182);
   sw->panel = (struct wlr_box){
     bounds.x + (bounds.width - width) / 2, bounds.y + (bounds.height - height) / 2, width, height
@@ -386,18 +403,34 @@ static void switcher_render(struct nextspace_server *server)
 
   struct wlr_scene_node *child, *next;
   wl_list_for_each_safe(child, next, &sw->tree->children, link) wlr_scene_node_destroy(child);
-  for (unsigned i = 0; i < sw->apps->len; ++i)
-    g_array_index(sw->apps, struct switcher_app, i).departure = NULL;
   wlr_scene_node_set_position(&sw->tree->node, sw->panel.x, sw->panel.y);
   wlr_buffer_init(&backing->base, &decoration_buffer_impl, pixels, rows);
   int content_top = sw->windows ? 9 : 17;
   int caption_top = height - (sw->windows ? 29 : 26);
   int content_height = caption_top - content_top - 5;
+  int target_left = bounds.x + (bounds.width - target_width) / 2;
+  sw->icon_size = MIN(MIN(110, content_height - 12), sw->step - 16);
+  sw->icon_center_y = content_top + (content_height - sw->icon_size) / 2 + sw->icon_size * .5;
+  double x_scale = (double)pixels / width, y_scale = (double)rows / height;
   sw->caption = (struct wlr_box){.y = sw->panel.y + caption_top};
-  for (unsigned i = 0; i < sw->visible; ++i) {
-    unsigned index = sw->first + i;
-    int x = inset + i * sw->step;
+  if (reflowing) {
+    cairo_rectangle(cr, 2, 0, width - 4, height);
+    cairo_clip(cr);
+  }
+  unsigned first = sw->windows ? sw->first : 0;
+  unsigned end = sw->windows ? sw->first + sw->visible : entries->len;
+  for (unsigned index = first; index < end; ++index) {
+    int x = inset + ((int)index - (int)sw->first) * sw->step;
     int center = x + sw->step / 2;
+    struct switcher_app *app = NULL;
+    if (!sw->windows) {
+      app = &g_array_index(entries, struct switcher_app, index);
+      double target = target_left + center;
+      app->center = reflowing ? target + (app->reflow_from - target) * remaining : target;
+      center = lround(app->center) - sw->panel.x;
+      x = center - sw->step / 2;
+      if (x + sw->step <= inset || x >= width - inset) continue;
+    }
     bool active = index == selected;
     if (active) {
       switcher_round_rect(cr, x + 4, content_top, sw->step - 8, content_height, 12);
@@ -414,55 +447,38 @@ static void switcher_render(struct nextspace_server *server)
       label = view_title(view);
       switcher_thumbnail(sw->tree, view, center, content_top + 7, sw->step - 26, content_height - 14);
     } else {
-      struct switcher_app *app = &g_array_index(entries, struct switcher_app, index);
       if (!app->name) {
         struct nextspace_toplevel *view = shell_view(server, app->window);
         if (!view) continue;
         switcher_app_info(app, view);
       }
       label = app->name;
-      int size = MIN(MIN(110, content_height - 12), sw->step - 16);
-      int top = content_top + (content_height - size) / 2;
-      int icon_pixels = ns_scale_edge(size, scale);
+      int icon_pixels = ns_scale_edge(sw->icon_size, scale);
       if (app->icon_pixels != icon_pixels) {
         g_clear_pointer(&app->icon, cairo_surface_destroy);
         app->icon_pixels = icon_pixels;
         app->icon = switcher_fit_icon(switcher_load_app_icon(app, sw, icon_pixels, scale), icon_pixels);
         if (!app->icon) app->icon = switcher_fallback_icon(label, icon_pixels);
       }
-      if (app->icon && app->closed_at) {
-        int w = cairo_image_surface_get_width(app->icon), h = cairo_image_surface_get_height(app->icon);
-        double fit = (double)size / MAX(w, h);
-        int logical_width = MAX(1, lround(w * fit)), logical_height = MAX(1, lround(h * fit));
-        app->icon_box = (struct wlr_box){center - logical_width / 2,
-          top + (size - logical_height) / 2, logical_width, logical_height};
-        app->departure = switcher_icon_buffer(sw->tree, app->icon);
-        switcher_update_departure(app, g_get_monotonic_time());
-      } else if (app->icon) {
-        int w = cairo_image_surface_get_width(app->icon), h = cairo_image_surface_get_height(app->icon);
-        double factor = (double)icon_pixels / MAX(w, h);
-        int draw_width = MAX(1, lround(w * factor));
-        int draw_height = MAX(1, lround(h * factor));
-        int left = lround(center * (double)pixels / width - draw_width * .5);
-        int upper = lround((top + size * .5) * rows / height - draw_height * .5);
-        cairo_save(cr);
-        cairo_identity_matrix(cr);
-        cairo_translate(cr, left, upper);
-        cairo_scale(cr, (double)draw_width / w, (double)draw_height / h);
-        cairo_set_source_surface(cr, app->icon, 0, 0);
-        cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_BILINEAR);
-        cairo_rectangle(cr, 0, 0, w, h);
-        cairo_fill(cr);
-        cairo_restore(cr);
-      }
+      if (app->icon)
+        switcher_draw_icon(cr, app->icon, app->center - sw->panel.x, sw->icon_center_y,
+          icon_pixels, x_scale, y_scale, 1);
     }
     if (active) {
       g_autofree char *valid = g_utf8_make_valid(label, -1);
+      center = CLAMP(center, inset, width - inset);
       int label_width = MIN(210, 2 * MIN(center, width - center) - 12);
       sw->caption.width = switcher_label(cr, valid, center, caption_top, label_width);
       sw->caption.x = sw->panel.x + center - sw->caption.width / 2;
       sw->caption.height = SWITCHER_CAPTION_HEIGHT;
     }
+  }
+  if (!sw->windows && sw->departures) for (unsigned i = 0; i < sw->departures->len; ++i) {
+    const struct switcher_departure *departure = &g_array_index(sw->departures, struct switcher_departure, i);
+    double fade = 1 - switcher_quit_progress(departure->started, now);
+    if (fade > 0)
+      switcher_draw_icon(cr, departure->icon, departure->x - sw->panel.x, departure->y - sw->panel.y,
+        ns_scale_edge(departure->size, scale) * (.5 + .5 * fade), x_scale, y_scale, fade * fade);
   }
   cairo_destroy(cr);
   cairo_surface_flush(backing->image);
@@ -480,6 +496,7 @@ static void switcher_remove_app(struct nextspace_switcher *sw, unsigned index)
   g_array_remove_index(sw->apps, index);
   if (index < sw->app) --sw->app;
   if (sw->app >= sw->apps->len) sw->app = 0;
+  if (!sw->windows && index < sw->first) --sw->first;
 }
 
 static int switcher_quit_tick(void *data)
@@ -487,27 +504,22 @@ static int switcher_quit_tick(void *data)
   struct nextspace_server *server = data;
   struct nextspace_switcher *sw = server->switcher;
   gint64 now = g_get_monotonic_time();
-  bool changed = false, animating = false, awaiting_close = false;
-  for (unsigned i = sw->apps->len; i > 0; --i) {
-    struct switcher_app *app = &g_array_index(sw->apps, struct switcher_app, i - 1);
-    if (!app->closed_at) {
-      awaiting_close |= app->quit_requested;
-      continue;
-    }
-    if (now - app->closed_at >= SWITCHER_QUIT_MS * 1000) {
-      switcher_remove_app(sw, i - 1);
-      changed = true;
-    } else {
-      switcher_update_departure(app, now);
-      animating = true;
-    }
-  }
-  if (!sw->apps->len || (sw->dismiss_at &&
+  bool repaint = sw->reflow_started || (sw->departures && sw->departures->len);
+  if (sw->departures) for (unsigned i = sw->departures->len; i > 0; --i)
+    if (switcher_quit_progress(g_array_index(sw->departures, struct switcher_departure, i - 1).started, now) >= 1)
+      g_array_remove_index(sw->departures, i - 1);
+  if (sw->reflow_started && switcher_quit_progress(sw->reflow_started, now) >= 1)
+    sw->reflow_started = 0;
+  bool animating = sw->reflow_started || (sw->departures && sw->departures->len);
+  bool awaiting_close = false;
+  for (unsigned i = 0; i < sw->apps->len; ++i)
+    awaiting_close |= g_array_index(sw->apps, struct switcher_app, i).quit_requested;
+  if ((!sw->apps->len && !animating) || (sw->dismiss_at &&
       (now >= sw->dismiss_at || (!animating && !awaiting_close)))) {
     switcher_cancel(server);
     return 0;
   }
-  if (changed) {
+  if (repaint && !sw->windows) {
     switcher_render(server);
     if (!server->switcher) return 0;
   }
@@ -537,13 +549,14 @@ static void switcher_release(struct nextspace_server *server, bool restore)
     return;
   }
   if (sw->dismiss_at) return;
+  bool quitting = sw->departures && sw->departures->len;
   for (unsigned i = 0; i < sw->apps->len; ++i) {
-    struct switcher_app *app = &g_array_index(sw->apps, struct switcher_app, i);
-    if (!app->quit_requested) continue;
+    quitting |= g_array_index(sw->apps, struct switcher_app, i).quit_requested;
+  }
+  if (quitting) {
     sw->dismiss_at = g_get_monotonic_time() + SWITCHER_QUIT_GRACE_MS * 1000;
     if (switcher_schedule_quit(server, sw->quit_timer ? 16 : SWITCHER_QUIT_GRACE_MS))
       return;
-    break;
   }
   switcher_cancel(server);
 }
@@ -679,19 +692,20 @@ static bool switcher_key(struct nextspace_server *server, xkb_keysym_t key, uint
 {
   struct nextspace_switcher *sw = server->switcher;
   if (!sw) return false;
-  if (sw->dismiss_at) {
-    switcher_cancel(server);
-    return false;
-  }
   if (key == XKB_KEY_Escape || key == XKB_KEY_period) {
     switcher_cancel(server);
     return true;
+  }
+  if (sw->dismiss_at) {
+    switcher_cancel(server);
+    return false;
   }
   if (key == XKB_KEY_b || key == XKB_KEY_B) {
     server->switcher_solid_background = !server->switcher_solid_background;
     switcher_render(server);
     return true;
   }
+  if (!sw->apps->len) return true;
   if (key == XKB_KEY_Return || key == XKB_KEY_KP_Enter || (key == XKB_KEY_space && !sw->windows)) {
     switcher_activate(server, false);
     return true;
@@ -730,11 +744,7 @@ static bool switcher_key(struct nextspace_server *server, xkb_keysym_t key, uint
     GArray *items = sw->windows ?: sw->apps;
     unsigned *selected = sw->windows ? &sw->window : &sw->app;
     bool previous = back || key == XKB_KEY_Up;
-    unsigned start = *selected;
-    do {
-      *selected = (*selected + (previous ? items->len - 1 : 1)) % items->len;
-    } while (!sw->windows && *selected != start &&
-        g_array_index(items, struct switcher_app, *selected).closed_at);
+    *selected = (*selected + (previous ? items->len - 1 : 1)) % items->len;
   } else {
     return true;
   }
@@ -768,15 +778,31 @@ static void switcher_unmap(struct nextspace_toplevel *view)
       }
     }
     if (app->window == view->id) {
-      if (app->quit_requested && app->icon && !sw->windows &&
-          i >= sw->first && i < sw->first + sw->visible && switcher_schedule_quit(server, 16)) {
-        app->closed_at = g_get_monotonic_time();
+      if (app->quit_requested && sw->tree && !sw->windows && app->icon &&
+          app->center + sw->step * .5 > sw->panel.x + SWITCHER_INSET &&
+          app->center - sw->step * .5 < sw->panel.x + sw->panel.width - SWITCHER_INSET &&
+          switcher_schedule_quit(server, 16)) {
+        gint64 now = g_get_monotonic_time();
+        if (!sw->departures) {
+          sw->departures = g_array_new(false, false, sizeof(struct switcher_departure));
+          g_array_set_clear_func(sw->departures, switcher_departure_clear);
+        }
+        struct switcher_departure departure = {.icon = cairo_surface_reference(app->icon),
+          .x = app->center, .y = sw->panel.y + sw->icon_center_y, .size = sw->icon_size, .started = now};
+        g_array_append_val(sw->departures, departure);
+        /* Another quit can arrive while the icons are moving. Start at the
+           positions that are currently drawn. */
+        sw->reflow_width = sw->panel.width;
+        sw->reflow_started = now;
+        for (unsigned j = 0; j < sw->apps->len; ++j) {
+          struct switcher_app *survivor = &g_array_index(sw->apps, struct switcher_app, j);
+          survivor->reflow_from = survivor->center;
+        }
         if (sw->dismiss_at)
-          sw->dismiss_at = MAX(sw->dismiss_at, app->closed_at + SWITCHER_QUIT_MS * 1000);
-      } else {
-        switcher_remove_app(sw, i);
-        if (!sw->apps->len) { switcher_cancel(server); return; }
+          sw->dismiss_at = MAX(sw->dismiss_at, now + SWITCHER_QUIT_MS * 1000);
       }
+      switcher_remove_app(sw, i);
+      if (!sw->apps->len && !sw->reflow_started) { switcher_cancel(server); return; }
     }
     break;
   }
@@ -804,7 +830,18 @@ static bool switcher_pointer(struct nextspace_server *server)
       x < sw->panel.x + SWITCHER_INSET || x >= sw->panel.x + sw->panel.width - SWITCHER_INSET)
     return false;
   unsigned index = sw->first + (int)(x - sw->panel.x - SWITCHER_INSET) / sw->step;
-  if (!sw->windows && g_array_index(sw->apps, struct switcher_app, index).closed_at) return false;
+  if (!sw->windows) {
+    index = sw->apps->len;
+    double nearest = sw->step * .5;
+    for (unsigned i = 0; i < sw->apps->len; ++i) {
+      double distance = fabs(x - g_array_index(sw->apps, struct switcher_app, i).center);
+      if (distance <= nearest) {
+        nearest = distance;
+        index = i;
+      }
+    }
+    if (index == sw->apps->len) return false;
+  }
   unsigned *selection = sw->windows ? &sw->window : &sw->app;
   if (index != *selection) {
     *selection = index;
