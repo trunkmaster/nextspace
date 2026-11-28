@@ -24,8 +24,9 @@ static struct BrowserEditActions browser_editor_plan(const struct NXSResponse *r
   while(next<end&&plan.count<sizeof(plan.actions)/sizeof(*plan.actions)) {
     const char *terminator=memchr(next,0,end-next);
     if(!terminator)return (struct BrowserEditActions){0};
+    const char *selector=!strcmp(next,"deleteToEndOfParagraph:")?selectors[BrowserKill]:next;
     unsigned action=0;
-    while(action<sizeof(selectors)/sizeof(*selectors)&&strcmp(selectors[action],next))
+    while(action<sizeof(selectors)/sizeof(*selectors)&&strcmp(selectors[action],selector))
       action++;
     if(action==sizeof(selectors)/sizeof(*selectors))return (struct BrowserEditActions){0};
     plan.actions[plan.count++]=action;

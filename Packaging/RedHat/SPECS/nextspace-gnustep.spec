@@ -43,6 +43,7 @@ Patch4:     libs-gui_GSThemeDrawing.patch
 Patch5:     gui-0_32_0-shortcut-feedback.patch
 Patch6:     gui-0_32_0-color-slider-values.patch
 Patch7:     gui-0_32_0-color-panel-responder.patch
+Patch8:     gui-0_32_0-text-editing-shortcuts.patch
 
 # Build GNUstep libraries in one RPM package
 Provides:   gnustep-base-%{BASE_TAG}
@@ -160,6 +161,7 @@ cd %{_builddir}/nextspace-gnustep/libs-gui-%{GUI_TAG}/
 %patch -P5 -p1
 %patch -P6 -p1
 %patch -P7 -p1
+%patch -P8 -p1
 
 rm -rf %{buildroot}
 

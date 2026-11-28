@@ -57,29 +57,42 @@ def use_packaged_network_preferences(stage, runtime):
             link.symlink_to(bundle.resolve())
 
 
-def use_packaged_color_picker(stage, runtime, env):
-    """Select the shipped slider picker only inside this preview session."""
-    bundle = Path(stage) / 'native-ui/StandardPicker.bundle'
-    if not bundle.is_dir():
+def use_packaged_library_resources(stage, runtime, env):
+    """Expose the packaged GNUstep resources in this preview session."""
+    replacements = {}
+    native = Path(stage) / 'native-ui'
+    bundle = native / 'StandardPicker.bundle'
+    bindings = native / 'DefaultKeyBindings.dict'
+    if bundle.is_dir():
+        replacements['ColorPickers'] = bundle
+    if bindings.is_file():
+        replacements['KeyBindings'] = bindings
+    if not replacements:
         return
     library = Path(subprocess.check_output(
         ['gnustep-config', '--variable=GNUSTEP_LOCAL_LIBRARY'], env=env, text=True).strip())
     if not library.is_absolute() or not library.is_dir():
         raise ValueError('GNUstep local library could not be resolved')
     overlay = Path(runtime) / 'local-library'
-    pickers = overlay / 'ColorPickers'
-    pickers.mkdir(parents=True)
+    overlay.mkdir()
     for entry in library.iterdir():
-        if entry.name != pickers.name:
+        if entry.name not in replacements:
             (overlay / entry.name).symlink_to(entry)
-    installed = library / pickers.name
-    if installed.is_dir():
-        for entry in installed.iterdir():
-            if entry.name != bundle.name:
-                (pickers / entry.name).symlink_to(entry)
-    (pickers / bundle.name).symlink_to(bundle)
+    for directory, resource in replacements.items():
+        destination = overlay / directory
+        destination.mkdir()
+        installed = library / directory
+        if installed.is_dir():
+            for entry in installed.iterdir():
+                if entry.name != resource.name:
+                    (destination / entry.name).symlink_to(entry)
+        (destination / resource.name).symlink_to(resource)
     with Path(env['GNUSTEP_CONFIG_FILE']).open('a') as config:
         config.write(f'\nGNUSTEP_LOCAL_LIBRARY={overlay}\n')
+
+
+# Older preview launchers import this name.
+use_packaged_color_picker = use_packaged_library_resources
 
 
 def cache_key(manifest):

@@ -190,6 +190,31 @@ static gboolean is_entry(GtkWidget *editor)
 #endif
 }
 
+static void move_to_paragraph_end(GtkWidget *editor, EditOperation operation)
+{
+  if (!GTK_IS_TEXT_VIEW(editor)) {
+    g_signal_emit_by_name(editor, "move-cursor", GTK_MOVEMENT_PARAGRAPH_ENDS,
+                          operation.direction, operation.extend);
+    return;
+  }
+  GtkTextView *view = GTK_TEXT_VIEW(editor);
+  gtk_text_view_reset_im_context(view);
+  GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+  GtkTextMark *insert = gtk_text_buffer_get_insert(buffer);
+  GtkTextIter caret, anchor;
+  gtk_text_buffer_get_iter_at_mark(buffer, &caret, insert);
+  gtk_text_buffer_get_iter_at_mark(buffer, &anchor, gtk_text_buffer_get_selection_bound(buffer));
+  if (operation.direction < 0) {
+    if (gtk_text_iter_starts_line(&caret)) gtk_text_iter_backward_line(&caret);
+    gtk_text_iter_set_line_offset(&caret, 0);
+  } else {
+    if (gtk_text_iter_ends_line(&caret)) gtk_text_iter_forward_line(&caret);
+    if (!gtk_text_iter_ends_line(&caret)) gtk_text_iter_forward_to_line_end(&caret);
+  }
+  gtk_text_buffer_select_range(buffer, &caret, operation.extend ? &anchor : &caret);
+  gtk_text_view_scroll_mark_onscreen(view, insert);
+}
+
 static void apply_edit(GtkWidget *editor, EditOperation operation)
 {
   const char *signal = edit_signal(operation.command);
@@ -199,6 +224,10 @@ static void apply_edit(GtkWidget *editor, EditOperation operation)
   }
   switch (operation.command) {
     case EditMove: {
+      if (operation.unit == EditAdjacentParagraphEnd) {
+        move_to_paragraph_end(editor, operation);
+        return;
+      }
       static const GtkMovementStep steps[] = {
         [EditCharacter] = GTK_MOVEMENT_LOGICAL_POSITIONS,
         [EditVisualCharacter] = GTK_MOVEMENT_VISUAL_POSITIONS,
@@ -229,10 +258,14 @@ static void apply_edit(GtkWidget *editor, EditOperation operation)
     case EditDelete:
       if (operation.unit == EditCharacter && operation.direction < 0)
         g_signal_emit_by_name(editor, "backspace");
-      else
-        g_signal_emit_by_name(editor, "delete-from-cursor",
-                              operation.unit == EditWord ? GTK_DELETE_WORD_ENDS : GTK_DELETE_CHARS,
-                              operation.direction);
+      else {
+        GtkDeleteType unit = GTK_DELETE_CHARS;
+        if (operation.unit == EditWord)
+          unit = GTK_DELETE_WORD_ENDS;
+        else if (operation.unit == EditLineEnd)
+          unit = GTK_DELETE_DISPLAY_LINE_ENDS;
+        g_signal_emit_by_name(editor, "delete-from-cursor", unit, operation.direction);
+      }
       return;
     case EditKillLine:
     case EditTranspose:

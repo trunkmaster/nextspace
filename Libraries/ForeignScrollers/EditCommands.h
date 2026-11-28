@@ -14,7 +14,7 @@ typedef enum {
 
 typedef enum {
   EditCharacter, EditVisualCharacter, EditWord, EditLine, EditLineEnd,
-  EditParagraphEnd, EditDocumentEnd, EditPage
+  EditParagraphEnd, EditAdjacentParagraphEnd, EditDocumentEnd, EditPage
 } EditUnit;
 
 typedef struct {
@@ -32,7 +32,7 @@ static inline EditOperation nextspace_edit_operation(const char *selector)
   } commands[] = {
     {"selectAll:", EditSelectAll}, {"copy:", EditCopy}, {"cut:", EditCut},
     {"paste:", EditPaste}, {"undo:", EditUndo}, {"redo:", EditRedo},
-    {"deleteToEndOfLine:", EditKillLine},
+    {"deleteToEndOfLine:", EditKillLine}, {"deleteToEndOfParagraph:", EditKillLine},
     {"insertNewlineIgnoringFieldEditor:", EditNewline},
     {"centerSelectionInVisibleArea:", EditCenter},
     {"transpose:", EditTranspose}, {"yank:", EditYank}
@@ -49,12 +49,16 @@ static inline EditOperation nextspace_edit_operation(const char *selector)
     {"moveRight", EditMove, EditVisualCharacter, 1},
     {"moveWordBackward", EditMove, EditWord, -1},
     {"moveWordForward", EditMove, EditWord, 1},
+    {"moveWordLeft", EditMove, EditWord, -1},
+    {"moveWordRight", EditMove, EditWord, 1},
     {"moveUp", EditMove, EditLine, -1},
     {"moveDown", EditMove, EditLine, 1},
     {"moveToBeginningOfLine", EditMove, EditLineEnd, -1},
     {"moveToEndOfLine", EditMove, EditLineEnd, 1},
     {"moveToBeginningOfParagraph", EditMove, EditParagraphEnd, -1},
     {"moveToEndOfParagraph", EditMove, EditParagraphEnd, 1},
+    {"moveParagraphBackward", EditMove, EditAdjacentParagraphEnd, -1},
+    {"moveParagraphForward", EditMove, EditAdjacentParagraphEnd, 1},
     {"moveToBeginningOfDocument", EditMove, EditDocumentEnd, -1},
     {"moveToEndOfDocument", EditMove, EditDocumentEnd, 1},
     {"pageUp", EditMove, EditPage, -1},
@@ -67,6 +71,7 @@ static inline EditOperation nextspace_edit_operation(const char *selector)
     {"scrollToEndOfDocument", EditScroll, EditDocumentEnd, 1},
     {"deleteBackward", EditDelete, EditCharacter, -1},
     {"deleteForward", EditDelete, EditCharacter, 1},
+    {"deleteToBeginningOfLine", EditDelete, EditLineEnd, -1},
     {"deleteWordBackward", EditDelete, EditWord, -1},
     {"deleteWordForward", EditDelete, EditWord, 1}
   };
@@ -118,18 +123,8 @@ static inline void nextspace_collect_edit_command(void *context, const char *sel
 
 static inline int nextspace_edit_key(unsigned key, unsigned modifiers)
 {
-  if (key == NXS_KEY_TEXT)
-    return (modifiers & (NXS_ALT | NXS_CONTROL | NXS_SUPER)) != 0;
-
-  /* NSInputManager has no Command modifier in its key tables. An application's
-     Command function keys must not match a plain movement by dropping Command. */
-  unsigned command = nxs_physical_modifier(NXS_MENU_COMMAND);
-  unsigned control = nxs_physical_modifier(NXS_MENU_CONTROL);
-  unsigned alternate = nxs_physical_modifier(NXS_MENU_ALTERNATE);
-  if (modifiers & command & ~control)
-    return 0;
   return (key >= NXS_KEY_LEFT && key <= NXS_KEY_PAGE_DOWN) ||
-         (modifiers & (control | alternate)) != 0;
+         (modifiers & (NXS_ALT | NXS_CONTROL | NXS_SUPER)) != 0;
 }
 
 #endif

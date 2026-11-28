@@ -221,8 +221,7 @@ void *nextspace_gtk3_recent_context_press(void *window,uint32_t time,int type)
 
 static void context_binding(void *context,const char *selector)
 {
-  /* NSMenuView implements complete: by sending cancelOperation:. The
-   * installed default Escape binding uses the former selector. */
+  /* NSMenuView also treats completion as cancellation. */
   if (!strcmp(selector,"complete:") || !strcmp(selector,"cancelOperation:"))
     *(int *)context=1;
 }

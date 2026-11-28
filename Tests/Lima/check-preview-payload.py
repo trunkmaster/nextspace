@@ -89,6 +89,10 @@ for row in json.loads((payload/'manifest.json').read_text()):
  p=stage/row['path']
  if 'link' in row:assert p.is_symlink() and os.readlink(p)==row['link'],row
  else:assert not p.is_symlink() and hashlib.sha256(p.read_bytes()).hexdigest()==row['sha256'],row
+bindings=stage/'native-ui/DefaultKeyBindings.dict'
+if bindings.is_file():
+ assert (root/'runtime/local-library/KeyBindings'/bindings.name).samefile(bindings)
+ checks.append(dict(case='preview-uses-packaged-gnustep-text-bindings',passed=True))
 ordinary=root/'ordinary-picker-ux.json'
 endpoint=next(line.split('=',1)[1] for line in (root/'session.stdout').read_text().splitlines()
               if line.startswith('NEXTSPACE_NATIVE_UI_SOCKET='))

@@ -233,7 +233,7 @@ def run_terminal(executable, query_probe, method, env, command, artifacts):
 
 
 def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspace_probe=None,
-        pasteboard_server=None, pasteboard_probe=None):
+        pasteboard_server=None, pasteboard_probe=None, editing_probe=None):
     artifacts.mkdir(parents=True, exist_ok=True)
     clients = []
     with tempfile.TemporaryDirectory(prefix="nextspace-ime-") as runtime:
@@ -260,6 +260,16 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             item.sync()
             assert not any(e["event"] == event for e in item.events[start:]), item.events[start:]
 
+        def check_window_order_keys(item, expected):
+            for arrow in (103, 108):
+                start = item.sync()
+                for key, pressed in ((56, 1), (arrow, 1), (arrow, 0), (56, 0)):
+                    assert command(f"key {key} {pressed}")["ok"]
+                item.sync()
+                states = [event["state"] for event in item.events[start:]
+                          if event["event"] == "key" and event["key"] == arrow]
+                assert states == expected, (arrow, states, expected)
+
         storage = None
         try:
             assert select.select([server.stdout], [], [], 10)[0], "compositor startup"
@@ -270,7 +280,12 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
                 until(lambda: subprocess.run([pasteboard_probe, "--ping"], env=env).returncode == 0,
                       "test-owned pasteboard storage")
             subprocess.run([probe], env=env, check=True, timeout=10)
+            if editing_probe:
+                with (artifacts / "text-editing-shortcuts.log").open("w") as log:
+                    subprocess.run([editing_probe, "-GSBackend", "libgnustep-wayland"],
+                                   env=env, stdout=log, stderr=log, check=True, timeout=15)
             text = client(); text.wait("enter")
+            check_window_order_keys(text, [])
             text.send("enable"); text.sync()
             method = client(True); method.wait("activate")
             assert method.wait("surrounding")["hex"] == "hello日本".encode().hex()
@@ -278,6 +293,9 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             method.wait("done")
             global_id = method.wait("ready")["global"]
             subprocess.run([probe, "--forbidden-input-method", str(global_id)], env=env, check=True, timeout=10)
+
+            # Default window raise/lower shortcuts must reach an active editor.
+            check_window_order_keys(text, [1, 0])
 
             method.send("preedit 0 6 日本"); method.send("done"); method.sync()
             assert text.wait("preedit")["hex"] == "日本".encode().hex()
@@ -421,8 +439,8 @@ if __name__ == "__main__":
     parser.add_argument("--workspace-probe")
     parser.add_argument("--pasteboard-server")
     parser.add_argument("--pasteboard-probe")
+    parser.add_argument("--editing-probe")
     args = parser.parse_args()
     if args.terminal and not args.workspace_probe: parser.error("--terminal requires --workspace-probe")
     if bool(args.pasteboard_server) != bool(args.pasteboard_probe): parser.error("Pasteboard server and probe must be supplied together")
-    run(args.compositor, args.probe, args.artifacts, args.native_probe, args.terminal, args.workspace_probe,
-        args.pasteboard_server, args.pasteboard_probe)
+    run(**vars(args))

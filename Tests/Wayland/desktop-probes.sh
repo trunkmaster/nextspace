@@ -44,7 +44,7 @@ clang $(gnustep-config --objc-flags) -shared -fPIC \
   "$repo/Tests/GNUstep-GUI/ImageUsageTrace.m" -o "$build/bin/image-usage-trace.so" \
   $(gnustep-config --gui-libs) -Wl,-rpath,/usr/NextSpace/lib -Wl,-rpath,/Library/Libraries \
   >> "$build/build.log" 2>&1
-for name in HelpAttachmentProbe TrackPatternProbe RunLoopTimerProbe; do
+for name in HelpAttachmentProbe TrackPatternProbe RunLoopTimerProbe TextEditingShortcutsProbe; do
   clang $(gnustep-config --objc-flags) "$repo/Tests/GNUstep-GUI/$name.m" \
     -o "$build/bin/$name" $(gnustep-config --gui-libs) \
     -Wl,-rpath,/usr/NextSpace/lib -Wl,-rpath,/Library/Libraries >> "$build/build.log" 2>&1

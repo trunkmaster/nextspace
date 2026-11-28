@@ -64,7 +64,7 @@ class NativeEditing {
       case EditLineEnd:
         return backward ? Motion{Cursor::StartOfLine, Key::MoveToStartOfLine, Key::SelectStartOfLine}
                         : Motion{Cursor::EndOfLine, Key::MoveToEndOfLine, Key::SelectEndOfLine};
-      case EditParagraphEnd:
+      case EditParagraphEnd: case EditAdjacentParagraphEnd:
         return backward ? Motion{Cursor::StartOfBlock, Key::MoveToStartOfBlock, Key::SelectStartOfBlock}
                         : Motion{Cursor::EndOfBlock, Key::MoveToEndOfBlock, Key::SelectEndOfBlock};
       case EditDocumentEnd:
@@ -94,7 +94,7 @@ class NativeEditing {
         if (backward) entry->cursorWordBackward(operation.extend);
         else entry->cursorWordForward(operation.extend);
         return;
-      case EditLineEnd: case EditParagraphEnd: case EditDocumentEnd:
+      case EditLineEnd: case EditParagraphEnd: case EditAdjacentParagraphEnd: case EditDocumentEnd:
         if (backward) entry->home(operation.extend);
         else entry->end(operation.extend);
         return;
@@ -157,8 +157,13 @@ class NativeEditing {
       return false;
     const int anchor = caret == start ? end : start;
 
-    const int target = operation.unit == EditWord ? wordBoundary(text, origin, length, backward)
-                                                  : paragraphBoundary(text, origin, backward);
+    int target = operation.unit == EditWord ? wordBoundary(text, origin, length, backward)
+                                            : paragraphBoundary(text, origin, backward);
+    if (operation.unit == EditAdjacentParagraphEnd && target == origin) {
+      const int adjacent = origin + operation.direction;
+      if (adjacent >= 0 && adjacent <= length)
+        target = paragraphBoundary(text, adjacent, backward);
+    }
     if (target < 0 || target > length)
       return false;
 
@@ -386,7 +391,8 @@ class NativeEditing {
     auto *rich = qobject_cast<QTextEdit *>(editor);
     auto *plain = qobject_cast<QPlainTextEdit *>(editor);
     if (command == EditMove) {
-      if ((operation.unit == EditWord || (operation.unit == EditParagraphEnd && !entry && !rich && !plain)) &&
+      if ((operation.unit == EditWord || operation.unit == EditAdjacentParagraphEnd ||
+           (operation.unit == EditParagraphEnd && !entry && !rich && !plain)) &&
           moveBoundary(editor, operation))
         return;
       if (entry) {
@@ -407,6 +413,12 @@ class NativeEditing {
     if (command == EditDelete) {
       if (operation.unit == EditWord)
         applyStandard(editor, operation.direction < 0 ? QKeySequence::DeleteStartOfWord : QKeySequence::DeleteEndOfWord);
+      else if (operation.unit == EditLineEnd) {
+        if (editor->inputMethodQuery(Qt::ImCurrentSelection).toString().isEmpty())
+          applyStandard(editor, QKeySequence::SelectStartOfLine);
+        if (!editor->inputMethodQuery(Qt::ImCurrentSelection).toString().isEmpty())
+          applyKey(editor, QKeySequence(Qt::Key_Backspace));
+      }
       else
         applyKey(editor, QKeySequence(operation.direction < 0 ? Qt::Key_Backspace : Qt::Key_Delete));
       return;
@@ -455,7 +467,8 @@ class NativeEditing {
 #else
       const uint character = key->key();
 #endif
-      plain = QString::fromUcs4(&character, 1).toLower().toUtf8();
+      const QString unshifted = QString::fromUcs4(&character, 1).toLower();
+      plain = (modifiers.testFlag(Qt::ShiftModifier) ? unshifted.toUpper() : unshifted).toUtf8();
       event.unmodified_text = plain.constData();
     }
     if (!bindings) bindings = nxs_edit_bindings_create();

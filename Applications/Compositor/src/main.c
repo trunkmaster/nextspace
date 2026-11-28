@@ -783,17 +783,21 @@ static bool handle_keybinding(struct nextspace_keyboard *keyboard, xkb_keysym_t 
     desktop_switch(server, action - NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_DESKTOP_1);
     return true;
   }
-  if (action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_NEXT_DESKTOP ||
-      action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_DESKTOP) {
-    /* Let the current Wayland text input interpret navigation keys. The same
-     * configured shortcut can switch desktops when the editor loses focus. */
-    if (text_input_owns_navigation(server, sym)) return false;
+  bool desktop_navigation = action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_NEXT_DESKTOP ||
+    action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_PREVIOUS_DESKTOP;
+  bool window_order = action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_RAISE ||
+    action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_LOWER;
+  /* A focused editor owns navigation keys, including the Command arrows
+   * also used to raise or lower windows outside text input. */
+  if ((desktop_navigation || window_order) && text_input_owns_navigation(server, sym))
+    return false;
+  if (desktop_navigation) {
     int next = (int)server->desktop + (action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_NEXT_DESKTOP ? 1 : -1);
     if (next >= 0) desktop_switch(server, next);
     return true;
   }
   struct nextspace_toplevel *focused = view_for_surface(server, server->seat->keyboard_state.focused_surface);
-  if (action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_RAISE || action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_LOWER) {
+  if (window_order) {
     if (focused) { policy_order(focused, action == NEXTSPACE_SHELL_V1_SHORTCUT_ACTION_RAISE, NULL); policy_refresh_pointer(server); }
     return true;
   }

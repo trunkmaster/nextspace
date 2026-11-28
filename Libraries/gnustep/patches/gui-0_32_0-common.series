@@ -15,3 +15,4 @@ patches/gui-0_32_0-shortcut-feedback.patch
 patches/gui-0_32_0-color-panel-responder.patch
 patches/gui-0_32_0-context-submenu-click.patch
 patches/gui-0_32_0-open-panel-directory.patch
+patches/gui-0_32_0-text-editing-shortcuts.patch

@@ -60,8 +60,11 @@ or a layout switch. App shortcuts and Toshy's Command rules follow the keymap
 immediately.
 With the default Command binding, Command+Q asks the focused foreign Wayland
 app's windows to close. The app handles its normal save and confirmation dialogs.
-In focused text editors, GNUstep's Control+A and Control+E move the cursor to
-the beginning and end of the line. Command+A selects all text.
+Focused native text editors use macOS-style navigation and selection. Command
+with the arrow keys moves to line or document edges. Alternate moves by word
+or paragraph. Shift extends the selection. Command+Backspace deletes to the
+start of the line, and Alternate+Backspace deletes the preceding word.
+Control+A and Control+E move to paragraph boundaries. Command+A selects all.
 If you edit GNUstep's modifier defaults directly, restart GTK and Qt apps to
 refresh their shortcut bindings. Qt actions may set `nextspaceOriginalShortcut`
 to keep their own binding. Launch an app with `NEXTSPACE_SHORTCUTS=original`

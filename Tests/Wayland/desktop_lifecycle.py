@@ -535,7 +535,8 @@ def run(first, second, probes, artifacts):
             pasteboard_probe=probes / 'PasteboardProbe')
         protocol(compositor, str(probes / 'registry-probe'), artifacts / (label + '-text-input'),
             str(probes / 'WaylandProbe'), str(terminal), str(query),
-            str(pasteboard['pasteboard_server']), str(pasteboard['pasteboard_probe']))
+            str(pasteboard['pasteboard_server']), str(pasteboard['pasteboard_probe']),
+            editing_probe=str(probes / 'TextEditingShortcutsProbe'))
         for name in ('pinyin', 'hangul'):
             engine(Path(compositor), probes / 'WaylandProbe', artifacts / (label + '-fcitx5-' + name),
                 nested=True, terminal=terminal, workspace_probe=query, engine_name=name,

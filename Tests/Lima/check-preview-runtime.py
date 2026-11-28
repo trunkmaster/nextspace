@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import shutil
 import tempfile
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--installer', required=True, type=Path)
@@ -104,10 +104,12 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
         except OSError as error:failed = error.errno==errno.ENOSPC
         else:failed = False
     check('disk-full-copy-removes-unpublished-scratch', failed and not list(interrupted.iterdir()))
-    with patch.object(module, '_sync_copy', side_effect=OSError(errno.ENOSPC, 'fixture flush failure')):
+    flush = Mock(side_effect=OSError(errno.ENOSPC, 'fixture flush failure'))
+    with patch.dict(compatibility.install_update.__globals__, _sync_copy=flush):
         try:compatibility.install_update(source, interrupted)
         except OSError as error:failed = error.errno==errno.ENOSPC
         else:failed = False
+    flush.assert_called_once()
     check('delayed-write-failure-publishes-no-cache', failed and not list(interrupted.iterdir()))
     def damaged_copy(src, target, **options):
         value = copytree(src, target, **options); (Path(target)/'library').write_bytes(b'damaged during copy'); return value
@@ -132,20 +134,36 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
     config = session/'GNUstep.conf'
     config.write_text('GNUSTEP_USER_CONFIG_FILE=\n')
     env = dict(os.environ, GNUSTEP_CONFIG_FILE=str(config))
-    module.use_packaged_color_picker(stage, session, env)
+    module.use_packaged_library_resources(stage, session, env)
     check('older-payload-keeps-its-resource-domains', not (session/'local-library').exists())
     shipped = stage/'native-ui/StandardPicker.bundle'
     shipped.mkdir(parents=True)
+    bindings = stage/'native-ui/DefaultKeyBindings.dict'
+    bindings.write_text('{ "Command-LeftArrow" = "moveToBeginningOfLine:"; }\n')
     installed = root/'Library'
     for name in ('Themes', 'ColorPickers/WheelPicker.bundle', 'ColorPickers/StandardPicker.bundle'):
         (installed/name).mkdir(parents=True)
+    (installed/'KeyBindings').mkdir()
+    (installed/'KeyBindings'/bindings.name).write_text('{}')
+    (installed/'KeyBindings/Custom.dict').write_text('{}')
     with patch.object(module.subprocess, 'check_output', return_value=str(installed)):
-        module.use_packaged_color_picker(stage, session, env)
+        module.use_packaged_library_resources(stage, session, env)
     overlay = session/'local-library'
     check('preview-selects-packaged-picker', (overlay/'ColorPickers'/shipped.name).samefile(shipped) and
           f'GNUSTEP_LOCAL_LIBRARY={overlay}\n' in config.read_text())
     check('preview-preserves-installed-resources', (installed/'ColorPickers'/shipped.name).is_dir() and
           all((overlay/name).samefile(installed/name) for name in ('Themes', 'ColorPickers/WheelPicker.bundle')))
+    check('preview-selects-packaged-text-bindings', (overlay/'KeyBindings'/bindings.name).samefile(bindings))
+    check('preview-preserves-custom-binding-files', (overlay/'KeyBindings/Custom.dict').samefile(
+          installed/'KeyBindings/Custom.dict'))
+    bindings.unlink()
+    legacy = root/'legacy-launcher'; legacy.mkdir()
+    legacy_config = legacy/'GNUstep.conf'; legacy_config.write_text('GNUSTEP_USER_CONFIG_FILE=\n')
+    with patch.object(module.subprocess, 'check_output', return_value=str(installed)):
+        module.use_packaged_color_picker(stage, legacy, dict(env, GNUSTEP_CONFIG_FILE=str(legacy_config)))
+    check('legacy-picker-launcher-keeps-installed-key-bindings',
+          (legacy/'local-library/ColorPickers'/shipped.name).samefile(shipped) and
+          (legacy/'local-library/KeyBindings').samefile(installed/'KeyBindings'))
 
 args.output.parent.mkdir(parents=True, exist_ok=True)
 args.output.write_text(json.dumps(checks, indent=2)+'\n')

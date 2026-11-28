@@ -25,6 +25,7 @@ cp ${PROJECT_DIR}/Libraries/gnustep/libs-gui_* ${RPM_SOURCES_DIR}
 cp "${PROJECT_DIR}/Libraries/gnustep/patches/gui-0_32_0-shortcut-feedback.patch" "${RPM_SOURCES_DIR}"
 cp "${PROJECT_DIR}/Libraries/gnustep/patches/gui-0_32_0-color-slider-values.patch" "${RPM_SOURCES_DIR}"
 cp "${PROJECT_DIR}/Libraries/gnustep/patches/gui-0_32_0-color-panel-responder.patch" "${RPM_SOURCES_DIR}"
+cp "${PROJECT_DIR}/Libraries/gnustep/patches/gui-0_32_0-text-editing-shortcuts.patch" "${RPM_SOURCES_DIR}"
 cp ${PROJECT_DIR}/Libraries/gnustep/GlobalDefaults.plist ${RPM_SOURCES_DIR}
 #cp ${PROJECT_DIR}/Libraries/gnustep/gnustep-gui-images.tar.gz ${RPM_SOURCES_DIR}
 
