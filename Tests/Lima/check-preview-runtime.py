@@ -8,6 +8,7 @@ import json
 import mmap
 import os
 from pathlib import Path
+import plistlib
 import shutil
 import tempfile
 from unittest.mock import Mock, patch
@@ -164,6 +165,29 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
     check('legacy-picker-launcher-keeps-installed-key-bindings',
           (legacy/'local-library/ColorPickers'/shipped.name).samefile(shipped) and
           (legacy/'local-library/KeyBindings').samefile(installed/'KeyBindings'))
+
+    installed_apps = root/'Applications'
+    pane = Path('Preferences.app/Resources/Display.preferences/Resources/bundle.registry')
+    (installed_apps/pane).parent.mkdir(parents=True)
+    (installed_apps/pane).write_text('installed pane registry')
+    terminal = Path('Terminal.app/Terminal')
+    for apps in (installed_apps, stage/'Applications'):
+        (apps/terminal).parent.mkdir(parents=True)
+        (apps/terminal).touch()
+    state_file = stage/'Workspace.app/Resources/WMState.plist'
+    state_file.parent.mkdir(parents=True)
+    state_file.write_bytes(plistlib.dumps({'Dock': {'Applications': [
+        {'Command': str(installed_apps/terminal)},
+    ]}}))
+    with patch.object(module.subprocess, 'check_output', return_value=str(installed_apps)):
+        module.use_packaged_applications(stage, session, env)
+    overlay = session/'local-apps'
+    scanned = {Path(directory) for directory, _, _ in os.walk(overlay)}
+    check('recursive-discovery-finds-installed-preferences-panes',
+          (overlay/pane).parent in scanned and (overlay/pane).samefile(installed_apps/pane))
+    dock_state = plistlib.loads((session/'defaults/.NextSpace/WMState.plist').read_bytes())
+    check('preview-dock-uses-packaged-terminal', (overlay/terminal).samefile(stage/'Applications'/terminal) and
+          dock_state['Dock']['Applications'][0]['Command'] == str(overlay/terminal))
 
 args.output.parent.mkdir(parents=True, exist_ok=True)
 args.output.write_text(json.dumps(checks, indent=2)+'\n')

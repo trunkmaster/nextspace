@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import stat
@@ -55,6 +56,47 @@ def use_packaged_network_preferences(stage, runtime):
         link = library / bundle.name
         if not (link.is_symlink() and link.resolve() == bundle.resolve()):
             link.symlink_to(bundle.resolve())
+
+
+def use_packaged_applications(stage, runtime, env):
+    """Use verified app bundles inside the preview while retaining installed apps."""
+    packaged = Path(stage) / 'Applications'
+    if not packaged.is_dir():
+        return
+    installed = Path(subprocess.check_output(
+        ['gnustep-config', '--variable=GNUSTEP_LOCAL_APPS'], env=env, text=True).strip())
+    if not installed.is_absolute() or not installed.is_dir():
+        raise ValueError('GNUstep local applications directory could not be resolved')
+    applications = Path(runtime) / 'local-apps'
+    applications.mkdir()
+    for entry in installed.iterdir():
+        if not (packaged / entry.name).exists():
+            destination = applications / entry.name
+            if entry.suffix == '.app' and not entry.is_symlink() and entry.is_dir():
+                # GNUstep's recursive bundle search skips symlinked directories.
+                shutil.copytree(entry, destination, symlinks=True, copy_function=os.symlink)
+            else:
+                destination.symlink_to(entry)
+    replacements = {}
+    for bundle in packaged.glob('*.app'):
+        (applications / bundle.name).symlink_to(bundle.resolve())
+        replacements[str(installed / bundle.name / bundle.stem)] = str(applications / bundle.name / bundle.stem)
+    with Path(env['GNUSTEP_CONFIG_FILE']).open('a') as config:
+        config.write(f'\nGNUSTEP_LOCAL_APPS={applications}\n')
+
+    # Dock entries store absolute commands and do not search GNUstep's app path.
+    # Redirect the standard commands in the preview's private defaults.
+    dock_state = Path(runtime) / 'defaults/.NextSpace/WMState.plist'
+    source = dock_state if dock_state.is_file() else Path(stage) / 'Workspace.app/Resources/WMState.plist'
+    with source.open('rb') as stream:
+        state = plistlib.load(stream)
+    for entry in state.get('Dock', {}).get('Applications', []):
+        command = entry.get('Command')
+        if command in replacements:
+            entry['Command'] = replacements[command]
+    dock_state.parent.mkdir(parents=True, exist_ok=True)
+    with dock_state.open('wb') as stream:
+        plistlib.dump(state, stream)
 
 
 def use_packaged_library_resources(stage, runtime, env):
