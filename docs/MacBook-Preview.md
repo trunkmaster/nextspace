@@ -48,14 +48,12 @@ Lock Screen is available once that guest password is set.
 
 Before starting the desktop, the launcher checks space inside the VM for the
 runtime, private browser resources and profile growth. If needed, it removes
-only closed previews' disposable profiles/caches and verified unused runtime
-copies. Live sessions, the current runtime, evidence and uncertain files stay
-intact. The Mac volume holding the VM disk must have at least 2GiB free for
-normal launches, even when the guest reports enough space. If guest space
-remains insufficient, the launcher reports the shortfall and
-retries once, growing the existing VM disk to 32GiB or, if it already has 32GiB,
-to 34GiB. The Mac must have room for the growth plus 2GiB of headroom, so a
-32-to-34GiB retry requires 4GiB free. Disks at or above 34GiB keep their capacity.
+closed previews' disposable profiles and caches, verified unused runtime copies,
+and verified browser resource copies left behind by earlier launches. Live
+sessions, the current runtime, evidence and uncertain files stay intact. The Mac
+volume holding the VM disk must have at least 2GiB free for normal launches. If
+guest space remains insufficient after cleanup, the launcher reports the
+shortfall and keeps the current disk size.
 The cleaner recognizes the original, intermediate and current shipped teardown
 receipt formats. Older receipts do not need fields introduced by later
 launchers. Every accepted format still requires completed process exits and no

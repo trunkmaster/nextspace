@@ -52,6 +52,27 @@ def runtime(base, data):
     return root
 
 
+def webui(base, suffix, *, firefox=False, owner_pid=None):
+    root = base / ('webui-' + suffix)
+    root.mkdir(mode=0o700)
+    executable = 'firefox-esr' if firefox else 'chromium'
+    pack = 'omni.ja' if firefox else 'resources.pak'
+    (root / executable).write_bytes(b'browser fixture')
+    (root / pack).write_bytes(b'generated browser resources')
+    receipt = dict(root=str(root), owner_pid=owner_pid,
+        executable_sha256=hashlib.sha256((root / executable).read_bytes()).hexdigest(),
+        private_pack_sha256=hashlib.sha256((root / pack).read_bytes()).hexdigest())
+    if firefox:
+        browser = root / 'browser'
+        browser.mkdir()
+        (browser / pack).write_bytes(b'generated Firefox browser resources')
+        receipt['private_browser_pack_sha256'] = hashlib.sha256((browser / pack).read_bytes()).hexdigest()
+    marker = root / 'native-webui.json'
+    marker.write_text(json.dumps(receipt))
+    os.utime(marker, (0, 0))
+    return root
+
+
 test_parent = storage.STORAGE if storage.STORAGE.is_dir() else None
 with tempfile.TemporaryDirectory(prefix='preview-storage-check-', dir=test_parent) as directory:
     base = Path(directory)
@@ -92,13 +113,30 @@ with tempfile.TemporaryDirectory(prefix='preview-storage-check-', dir=test_paren
     with patch.object(storage, 'process_references', return_value=(set(), lambda p: False, True)):
         receipt = storage.cleanup_closed_previews(base, current)
     check('uncertain-process-access-prevents-deletion', not receipt['deleted'] and active.exists())
+    firefox = webui(base, 'firefox0', firefox=True)
+    chromium = webui(base, 'chromium')
+    mapped_pack = webui(base, 'mapped00')
+    live_owner = webui(base, 'owner000', owner_pid=42)
+    recent = webui(base, 'recent00')
+    os.utime(recent / 'native-webui.json', None)
+    changed = webui(base, 'changed0')
+    (changed / 'resources.pak').write_bytes(b'changed copy')
+    unexpected = webui(base, 'extra000')
+    (unexpected / 'evidence.png').write_bytes(b'preserve evidence')
+    with patch.object(storage, 'process_references',
+                      return_value=({42}, lambda p: str(p) in protected or p == mapped_pack, False)):
+        receipt = storage.cleanup_closed_previews(base, current)
+    check('abandoned-browser-resource-copies-reclaimed', set(receipt['deleted']) == {str(firefox), str(chromium)})
+    check('recent-active-changed-or-unknown-browser-copies-preserved',
+          all(root.exists() for root in (recent, mapped_pack, live_owner, changed, unexpected)))
     if Path('/proc').is_dir():
         child = subprocess.Popen([sys.executable, '-c', 'import time;print("ready",flush=True);time.sleep(30)'],
-            env=dict(os.environ, NEXTSPACE_STORAGE_FIXTURE=str(active)), stdout=subprocess.PIPE, text=True)
+            env=dict(os.environ, NEXTSPACE_STORAGE_FIXTURE=str(active), NEXTSPACE_WEBUI_FIXTURE=str(mapped_pack)),
+            stdout=subprocess.PIPE, text=True)
         try:
             assert select.select([child.stdout], [], [], 5)[0] and child.stdout.readline().strip() == 'ready'
             pids, in_use, _ = storage.process_references(base)
-            check('real-live-process-reference-detected', child.pid in pids and in_use(active))
+            check('real-live-process-reference-detected', child.pid in pids and in_use(active) and in_use(mapped_pack))
             receipt = storage.cleanup_closed_previews(base, current)
             check('real-live-process-profile-survives-cleanup', (active / 'runtime/firefox-profile').exists() and child.poll() is None)
         finally:

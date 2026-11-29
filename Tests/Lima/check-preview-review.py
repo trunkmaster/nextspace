@@ -95,8 +95,13 @@ elif args[0]=='shell':
  assert current=='Running' and args[1:4]==['--workdir','/','nextspace-gui'],args
  if args[4:]==['python3','-']:
   script=sys.stdin.read();assert 'preview_identity' in script or 'End the preview' in script
+ elif args[4:6]==['/bin/sh','-c']:
+  assert '/usr/bin/passwd -S' in args[6],args
+  print('preview-user P')
  else:
-  assert args[4:]==['sudo','-n','/usr/bin/setpriv','--reuid=501','--regid=44','--init-groups','--reset-env','--','python3','/workspace/.build/native-ui/macbook-preview.py'],args
+  assert args[4:]==['sudo','-n','/usr/bin/setpriv','--reuid=501','--regid=44','--init-groups','--reset-env','--',
+                    'env','NEXTSPACE_PREVIEW_LOCKER=/workspace/OS/Linux/usr/NextSpace/bin/nextspace-wayland-locker',
+                    'python3','/workspace/.build/native-ui/macbook-preview.py'],args
   required_disk=int(os.environ.get('NXS_REVIEW_RECOVER_SPACE','0'))*1024**3
   if int(Path(os.environ['NXS_REVIEW_ACTUAL_DISK']).read_text())<required_disk:
    sys.exit(75)
@@ -163,27 +168,24 @@ else:raise AssertionError(args)
         repeated=[json.loads(line) for line in log.read_text().splitlines()[calls_before:]]
         check('previously-patched-launcher-remains-idempotent',result.returncode==0 and l.read_bytes()==prior and
               all(c['arguments'][0] not in ('edit','stop','start') for c in repeated))
-    for label,initial_disk,guest_exit,recover,expected,targets in (
-        ('low-space',28,0,32,0,['32']),
-        ('low-space-at-32',32,0,34,0,['34']),
-        ('persistent-low-space',32,75,0,75,['34']),
-        ('unrelated-error',28,3,0,3,[]),
-        ('already-at-limit',34,75,0,1,[]),
+    for label,initial_disk,guest_exit,disk_needed,expected in (
+        ('cleanup-recovers-space',34,0,34,0),
+        ('cleanup-cannot-recover-space',28,0,32,75),
+        ('already-at-limit',34,75,0,75),
+        ('unrelated-error',28,3,0,3),
     ):
         d,s,l,r,status,log,env,saved=fixture(label,'Running')
         size=str(initial_disk*1024**3)
         for field in ('NXS_REVIEW_ACTUAL_DISK','NXS_REVIEW_CONFIGURED_DISK'):
             Path(env[field]).write_text(size)
         env['NXS_REVIEW_GUEST_EXIT']=str(guest_exit)
-        if recover:
-            env['NXS_REVIEW_RECOVER_SPACE']=str(recover)
+        if disk_needed:
+            env['NXS_REVIEW_RECOVER_SPACE']=str(disk_needed)
         result=subprocess.run(['/bin/bash',str(r)],env=env,capture_output=True,text=True,timeout=30)
         calls=[json.loads(line) for line in log.read_text().splitlines()]
-        growth=[c for c in calls if c['arguments'][:3]==['edit','nextspace-gui','--disk']]
         launches=[c for c in calls if c['arguments'][-1]=='/workspace/.build/native-ui/macbook-preview.py']
-        check(label+'-recovery-is-bounded',result.returncode==expected and
-              [c['arguments'][-1] for c in growth]==targets and all(c['state']=='Stopped' for c in growth)
-              and len(launches)==1+len(targets) and
+        check(label+'-launch-does-not-resize',result.returncode==expected and len(launches)==1 and
+              all(c['arguments'][0] not in ('edit','stop','start') for c in calls) and
               all((d/rel).read_bytes()==value for rel,value in saved.items()))
     unknown=root/'unknown.command';unknown.write_text('#!/bin/sh\necho custom launcher\n');before=unknown.read_bytes()
     result=subprocess.run(['/bin/sh',str(repo/'Tests/Lima/repair-preview-launcher.sh'),str(unknown)],capture_output=True,text=True)

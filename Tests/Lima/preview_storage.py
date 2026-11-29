@@ -1,10 +1,12 @@
 """Bounded preview storage; reclaim only verified, closed NEXTSPACE data."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 from preview_runtime import cache_family, cache_key, manifest_paths, manifest_records, verify_runtime
 
 STORAGE = Path('/var/tmp/nextspace-native-ui')
@@ -16,7 +18,8 @@ class InsufficientPreviewSpace(RuntimeError):
 
 def scan_references(storage, uid):
     """Return only referenced preview paths, never process environment contents."""
-    candidates = [*storage.glob('macbook-preview-*'), *storage.glob('browser-density-update-*')]
+    candidates = [*storage.glob('macbook-preview-*'), *storage.glob('browser-density-update-*'),
+                  *storage.glob('webui-????????')]
     protected = set()
     live = set()
     uncertain = False
@@ -88,6 +91,45 @@ def verified_runtime(path):
     return all(p.relative_to(path).as_posix() in expected for p in path.rglob('*'))
 
 
+def verified_webui_cache(path, live):
+    """Verify a private browser-resource copy against its generated receipt."""
+    marker = path / 'native-webui.json'
+    if path.stat().st_mode & 0o077 or marker.is_symlink() or not marker.is_file():
+        return False
+    marker_stat = marker.stat()
+    if marker_stat.st_uid != os.getuid() or time.time() - marker_stat.st_mtime < 3600:
+        return False
+    receipt = json.loads(marker.read_text())
+    if receipt['root'] != str(path) or receipt.get('owner_pid') in live:
+        return False
+
+    if 'private_browser_pack_sha256' in receipt:
+        hashes = {'firefox-esr': receipt['executable_sha256'],
+                  'omni.ja': receipt['private_pack_sha256'],
+                  'browser/omni.ja': receipt['private_browser_pack_sha256']}
+        if (path / 'browser').is_symlink():
+            return False
+        directories = {'browser'}
+    else:
+        hashes = {'chromium': receipt['executable_sha256'], 'resources.pak': receipt['private_pack_sha256']}
+        directories = set()
+
+    for item in path.rglob('*'):
+        name = item.relative_to(path).as_posix()
+        if item.is_symlink() or (name in directories and item.is_dir()):
+            continue
+        if name not in hashes and name != marker.name:
+            return False
+    for name, expected in hashes.items():
+        item = path / name
+        if item.is_symlink() or not item.is_file() or item.stat().st_uid != os.getuid():
+            return False
+        with item.open('rb') as data:
+            if hashlib.file_digest(data, 'sha256').hexdigest() != expected:
+                return False
+    return True
+
+
 def closed_receipt(receipt):
     """Recognize the teardown formats shipped with the preview."""
     if not isinstance(receipt, dict):
@@ -151,6 +193,14 @@ def cleanup_closed_previews(storage=STORAGE, keep_runtime=None):
                     shutil.rmtree(root)
                     deleted.append(str(root))
             except (OSError, ValueError, KeyError, TypeError, RuntimeError):
+                continue
+        for root in sorted(storage.glob('webui-????????')):
+            try:
+                if (owned_directory(root, device) and not in_use(root) and
+                        same_filesystem_tree(root, device) and verified_webui_cache(root, live)):
+                    shutil.rmtree(root)
+                    deleted.append(str(root))
+            except (OSError, ValueError, KeyError, TypeError):
                 continue
     after = shutil.disk_usage(storage).free
     return dict(before_free_bytes=before, after_free_bytes=after,
