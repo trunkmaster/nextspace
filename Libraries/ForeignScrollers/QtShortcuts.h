@@ -4,6 +4,7 @@
 #include <QAccessible>
 #include <QAction>
 #include <QActionEvent>
+#include <QCoreApplication>
 #include <QIcon>
 #include <QKeyEvent>
 #include <QTimer>
@@ -61,14 +62,25 @@ class NativeShortcuts {
 
   static bool terminalShortcut(QWidget *widget, QKeyEvent *key)
   {
-    if (key->key() != Qt::Key_A)
-      return false;
-    TerminalShortcut shortcut = terminal_a_shortcut(terminalModifiers(key->modifiers()));
-    if (shortcut == TerminalShortcutNone)
+    const unsigned modifiers = terminalModifiers(key->modifiers());
+    const char *input = terminal_navigation_for_key(qtLogicalKey(key->key()), modifiers);
+    TerminalShortcut shortcut = key->key() == Qt::Key_A ? terminal_a_shortcut(modifiers) : TerminalShortcutNone;
+    if (!input && shortcut == TerminalShortcutNone)
       return false;
     QAccessibleInterface *terminal = QAccessible::queryAccessibleInterface(widget);
     if (!terminal || terminal->role() != QAccessible::Terminal)
       return false;
+    if (input) {
+      key->accept();
+      if (key->type() == QEvent::KeyPress) {
+        // Deliver the terminal input through the widget's ordinary key path.
+        // An unbound key with text keeps window shortcuts out of that path.
+        QKeyEvent translated(QEvent::KeyPress, Qt::Key_unknown, Qt::NoModifier,
+                             QString::fromLatin1(input), key->isAutoRepeat());
+        QCoreApplication::sendEvent(widget, &translated);
+      }
+      return true;
+    }
     if (shortcut == TerminalSendControlA) {
       // Prevent QAction from claiming the chord. The original key press then
       // reaches the terminal widget through Qt's normal delivery.

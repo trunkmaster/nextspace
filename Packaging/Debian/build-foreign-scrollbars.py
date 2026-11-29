@@ -20,7 +20,7 @@ def build(repo, work, output, version, qt6_portal_source=None):
     files=source_files(repo,('Libraries/ForeignScrollers','Libraries/NativeUI','Tests/ForeignScrollers','Tests/NativeUI',
         'Experiments/ChromiumScrollers','Experiments/DBusMenus',
         'Libraries/gnustep/back/Source/wayland/protocols'),
-        ['LICENSE', 'Protocols/appmenu.xml', 'Tests/GNUstep-GUI/DragProbe.m',
+        ['LICENSE', 'Applications/Terminal/TerminalInput.h', 'Protocols/appmenu.xml', 'Tests/GNUstep-GUI/DragProbe.m',
          'Tests/GNUstep-GUI/PasteboardProbe.m',
          'Packaging/Debian/build-foreign-scrollbars.py','Packaging/Debian/common.py'])
     expected={name:source_digest(path) for name,path in sorted(files.items())}

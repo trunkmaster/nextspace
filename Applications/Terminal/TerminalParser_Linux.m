@@ -26,6 +26,7 @@
 #include <AppKit/NSEvent.h>
 
 #include "TerminalParser_Linux.h"
+#include "TerminalInput.h"
 
 #import "Defaults.h"
 
@@ -1268,7 +1269,7 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
   const char *str;
   NSString *nstr;
 
-  if ([s length] > 1) {
+  if ([s length] != 1) {
     s = [e characters];
     NSDebugLLog(@"key", @" writing '%@'\n", s);
     [self sendString:s];
@@ -1276,6 +1277,16 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
   }
 
   ch = [s characterAtIndex:0];
+  if (ch == NSLeftArrowFunctionKey || ch == NSRightArrowFunctionKey) {
+    unsigned modifiers = mask & (NSCommandKeyMask | NSAlternateKeyMask |
+                                 NSControlKeyMask | NSShiftKeyMask);
+    const char *input = terminal_navigation_input(ch == NSRightArrowFunctionKey, modifiers,
+                                                  NSCommandKeyMask, NSAlternateKeyMask);
+    if (input) {
+      [ts ts_sendCString:input];
+      return;
+    }
+  }
   str = NULL;
   nstr = nil;
   ch2 = 0;

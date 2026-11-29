@@ -330,21 +330,24 @@ static GtkWidget *focused_terminal(GtkWindow *window)
   return focus && terminal && G_TYPE_CHECK_INSTANCE_TYPE(focus, terminal) ? focus : NULL;
 }
 
-static TerminalShortcut terminal_shortcut(guint symbol, unsigned modifiers)
+static gboolean terminal_shortcuts_enabled(void)
 {
   const char *policy = g_getenv("NEXTSPACE_SHORTCUTS");
-  if (gdk_keyval_to_lower(symbol) != GDK_KEY_a || (policy && !g_str_equal(policy, "native")))
+  return !policy || g_str_equal(policy, "native");
+}
+
+static TerminalShortcut terminal_shortcut(guint symbol, unsigned modifiers)
+{
+  if (gdk_keyval_to_lower(symbol) != GDK_KEY_a || !terminal_shortcuts_enabled())
     return TerminalShortcutNone;
   return terminal_a_shortcut(modifiers);
 }
 
-static gboolean select_terminal_contents(GtkWidget *terminal)
+static void *vte_symbol(const char *symbol, void **handle)
 {
-  void (*select_all)(GtkWidget *) = dlsym(RTLD_DEFAULT, "vte_terminal_select_all");
-  if (select_all) {
-    select_all(terminal);
-    return TRUE;
-  }
+  void *function = dlsym(RTLD_DEFAULT, symbol);
+  if (function)
+    return function;
 
   /* Bindings can load VTE into a local symbol scope. */
 #if GTK_MAJOR_VERSION == 3
@@ -352,14 +355,40 @@ static gboolean select_terminal_contents(GtkWidget *terminal)
 #else
   const char *library = "libvte-2.91-gtk4.so.0";
 #endif
-  void *handle = dlopen(library, RTLD_LAZY | RTLD_NOLOAD);
-  if (!handle)
-    return FALSE;
-  select_all = dlsym(handle, "vte_terminal_select_all");
+  *handle = dlopen(library, RTLD_LAZY | RTLD_NOLOAD);
+  return *handle ? dlsym(*handle, symbol) : NULL;
+}
+
+static gboolean select_terminal_contents(GtkWidget *terminal)
+{
+  void *handle = NULL;
+  void (*select_all)(GtkWidget *) = vte_symbol("vte_terminal_select_all", &handle);
   if (select_all)
     select_all(terminal);
-  dlclose(handle);
+  if (handle)
+    dlclose(handle);
   return select_all != NULL;
+}
+
+static gboolean navigate_terminal(GtkWindow *window, const NXSKeyEvent *key)
+{
+  if (!terminal_shortcuts_enabled())
+    return FALSE;
+  const char *input = terminal_navigation_for_key(key->key, key->modifiers);
+  GtkWidget *terminal = input ? focused_terminal(window) : NULL;
+  if (!terminal)
+    return FALSE;
+  gboolean input_enabled = FALSE;
+  g_object_get(terminal, "input-enabled", &input_enabled, NULL);
+  if (!input_enabled)
+    return FALSE;
+  void *handle = NULL;
+  void (*feed_child)(GtkWidget *, const char *, gssize) = vte_symbol("vte_terminal_feed_child", &handle);
+  if (feed_child)
+    feed_child(terminal, input, -1);
+  if (handle)
+    dlclose(handle);
+  return feed_child != NULL;
 }
 
 static gboolean resolve_key(GtkWindow *window, NXSKeyEvent *key)
@@ -426,6 +455,8 @@ static gboolean key_press(GtkWidget *widget, GdkEventKey *event, gpointer unused
   if (!GTK_IS_WINDOW(widget)) return FALSE;
   if (event->state & GDK_MOD5_MASK)
     return FALSE;
+  if (navigate_terminal(GTK_WINDOW(widget), &key))
+    return TRUE;
   TerminalShortcut shortcut = terminal_shortcut(event->keyval, key.modifiers);
   GtkWidget *terminal = shortcut != TerminalShortcutNone ? focused_terminal(GTK_WINDOW(widget)) : NULL;
   if (terminal) {
@@ -536,6 +567,8 @@ static gboolean key_press(GtkEventControllerKey *controller, guint symbol, guint
   g_unichar_to_utf8(gdk_keyval_to_unicode(symbol), text);
   NXSKeyEvent key = {sizeof(key), NXS_KEY_DOWN, event_modifiers(state),
                      logical_key(symbol), 0, text, text};
+  if (navigate_terminal(GTK_WINDOW(window), &key))
+    return TRUE;
   GtkWidget *terminal = NULL;
   if (key.key == NXS_KEY_TEXT) {
     if (!key.modifiers || (gdk_key_event_get_consumed_modifiers(event) &
