@@ -686,6 +686,12 @@ static BOOL clientOwnsZoomFrame(struct window *window)
   return NULL;
 }
 
+/* Borrowed by Login to bind the session lock on its private display connection. */
+- (struct wl_display *)nativeWaylandDisplay
+{
+  return wlconfig->display;
+}
+
 - (void *)windowDevice:(int)win
 {
   NSDebugLog(@"windowDevice: %d", win);

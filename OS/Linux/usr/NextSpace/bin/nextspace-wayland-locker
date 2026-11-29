@@ -1,4 +1,4 @@
 #!/bin/sh
-# Foreground PAM locker; the supervisor supplies its private Wayland capability.
+# The supervisor supplies Login with the private Wayland lock capability.
 set -eu
-exec /usr/bin/swaylock --config /dev/null --color 303030 --indicator-idle-visible
+exec "${NEXTSPACE_LOCK_LOGIN:-/usr/NextSpace/Apps/Login.app/Login}" --lock-screen -GSTheme NextSpace -NSUseRunningCopy NO

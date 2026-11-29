@@ -21,6 +21,7 @@
 
 #include <sys/wait.h>
 #include <signal.h>
+#include <string.h>
 #include <dispatch/dispatch.h>
 
 #include <X11/Xlib.h>
@@ -38,6 +39,9 @@
 
 static NSTask *xorgTask = nil;
 static OSEDefaults *loginDefaults = nil;
+static BOOL screenLock = NO;
+
+BOOL LoginIsScreenLock(void) { return screenLock; }
 
 //-----------------------------------------------------------------------------
 // --- Plymouth
@@ -344,15 +348,21 @@ int main(int argc, const char **argv)
 
   const char *greeterSocket = getenv("GREETD_SOCK");
 #ifdef NEXTSPACE_BUILD_WAYLAND
-  if (!greeterSocket || !*greeterSocket) {
+  for (int i = 1; i < argc; i++)
+    if (!strcmp(argv[i], "--lock-screen")) screenLock = YES;
+  if (screenLock && !getenv("WAYLAND_SOCKET")) {
+    fprintf(stderr, "Login: Lock Screen requires the private session connection.\n");
+    [pool release]; return 1;
+  }
+  if (!screenLock && (!greeterSocket || !*greeterSocket)) {
     fprintf(stderr, "Login requires the native greeter session launcher.\n");
     [pool release]; return 1;
   }
 #endif
 
-  if (greeterSocket && *greeterSocket) {
+  if (screenLock || (greeterSocket && *greeterSocket)) {
     if (getuid() == 0 || geteuid() == 0) {
-      fprintf(stderr, "Login: the native greeter must run as an unprivileged account.\n");
+      fprintf(stderr, "Login: the native panel must run as an unprivileged account.\n");
       [pool release]; return 1;
     }
     signal(SIGQUIT, handleSignal);

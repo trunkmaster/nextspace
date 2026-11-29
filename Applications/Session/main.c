@@ -66,8 +66,8 @@ static pid_t launch_fds(char *const arguments[], int descriptor, int extra, int 
   if (close_range(extra >= 0 ? 5 : descriptor >= 0 ? 4 : 3, UINT_MAX, 0) < 0) _exit(126);
   sigset_t empty;
   sigemptyset(&empty);
-  /* Packaged swaylock treats SIGUSR1 as an unauthenticated unlock. Keep it
-     blocked in the locker; SIGUSR1 to this supervisor only requests locking. */
+  /* Some replacement lockers treat SIGUSR1 as an unauthenticated unlock.
+     Keep it blocked; SIGUSR1 to the supervisor only requests locking. */
   if (role == 'L') sigaddset(&empty, SIGUSR1);
   sigprocmask(SIG_SETMASK, &empty, NULL);
   signal(SIGPIPE, SIG_DFL); signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL);

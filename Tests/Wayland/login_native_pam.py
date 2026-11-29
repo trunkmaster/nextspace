@@ -16,6 +16,7 @@ import sys
 import time
 
 from login_pam import identity, until
+from login_greeter import choose_other_account
 
 
 def native_environment(root,config):
@@ -351,6 +352,7 @@ def drive(context):
         (art/'native-runtime-before.json').write_text(json.dumps(runtime,indent=2)+'\n')
         (art/'greeter-processes-before.json').write_text(json.dumps(process_records(pids),indent=2)+'\n')
         assert command(f"focus {before['id']}")['ok']
+        choose_other_account(command, before)
         keys=dict(zip('abcdefghijklmnopqrstuvwxyz',[30,48,46,32,18,33,34,35,23,36,37,38,50,49,24,25,16,19,31,20,22,47,17,45,21,44]))
         # The generated credential stays in memory; do not record key events.
         for text in (context['user'],context['secret']):
@@ -360,6 +362,8 @@ def drive(context):
                 assert command(f'key {code} 1')['ok'];time.sleep(.01)
                 assert command(f'key {code} 0')['ok'];time.sleep(.01)
             assert command('key 28 1')['ok'];time.sleep(.01);assert command('key 28 0')['ok']
+            if text == context['user']:
+                until(lambda: window() and window()['focused'], 'password panel focused after account entry')
         until(lambda:(context['user_home']/'identity.json').exists(),'native UI authenticated user launch')
         after=json.loads((context['user_home']/'identity.json').read_text())
         assert after['uid']==after['euid']==user.pw_uid and after['gid']==user.pw_gid,after

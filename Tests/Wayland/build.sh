@@ -159,10 +159,10 @@ PY
 )
 if [ "${NEXTSPACE_TEST_LOCK_PAM:-0}" = 1 ]; then
   python3 "$repo/Tests/Wayland/lock_pam.py" --supervisor "$installed_bin/nextspace-session" \
-    --compositor "$installed_bin/nextspace-compositor" --locker "$installed_bin/nextspace-wayland-locker" \
+    --compositor "$installed_bin/nextspace-compositor" --locker /usr/bin/swaylock \
     --disposable-container --artifacts "$build/results/session-lock-pam"
   python3 "$repo/Tests/Wayland/lock_pam.py" --supervisor "$installed_bin/nextspace-session" \
-    --compositor "$installed_bin/nextspace-compositor" --locker "$installed_bin/nextspace-wayland-locker" \
+    --compositor "$installed_bin/nextspace-compositor" --locker /usr/bin/swaylock \
     --logind-probe "$build/compositor/logind-service-probe" --disposable-container \
     --artifacts "$build/results/session-lock-logind"
 fi

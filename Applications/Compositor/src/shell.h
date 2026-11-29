@@ -3,7 +3,7 @@ static struct nextspace_toplevel *shell_view(struct nextspace_server *server, ui
 {
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &server->toplevels, link)
-    if (view->id == id && view->mapped) return view;
+    if (view->id == id && view->mapped && !view->lock_panel) return view;
   return NULL;
 }
 
@@ -28,7 +28,7 @@ static void shell_cancel_move(struct wl_client *client, struct wl_resource *reso
 static bool shell_send_window(struct nextspace_toplevel *view, bool force)
 {
   struct nextspace_server *server = view->server;
-  if (!server->shell_resource || !view->mapped) return false;
+  if (!server->shell_resource || !view->mapped || view->lock_panel) return false;
   const char *app_id = view_app_id(view);
   const char *title = view_title(view);
   if (!title) title = "";
@@ -94,7 +94,7 @@ static void shell_window_changed(struct nextspace_toplevel *view)
 static void shell_window_closed(struct nextspace_toplevel *view)
 {
   view->shell_state.valid = false;
-  if (!view->server->shell_resource) return;
+  if (!view->server->shell_resource || view->lock_panel) return;
   nextspace_shell_v1_send_closed(view->server->shell_resource, view->id);
   nextspace_shell_v1_send_done(view->server->shell_resource);
 }

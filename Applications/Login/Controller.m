@@ -250,12 +250,12 @@ static int catchXErrors(Display *dpy, XErrorEvent *event) { return 0; }
 
 - (void)setWindowVisible:(BOOL)flag
 {
-  [self clearFields];
   if ([self isNativeLogin]) {
     if (flag) { [window center]; [window makeKeyAndOrderFront:self]; }
     else [window orderOut:self];
     return;
   }
+  [self clearFields];
   if (flag) {
     [self setRootWindowBackground];
     [window center];
@@ -407,6 +407,7 @@ static int catchXErrors(Display *dpy, XErrorEvent *event) { return 0; }
 
 - (NSString *)lastLoggedInUser
 {
+  if (LoginIsScreenLock()) return [self lockedUser];
   if ([[self loginPreference:@"RememberLastLoggedInUser"] integerValue] == 1) {
     return [self isNativeLogin] ? [[NSUserDefaults standardUserDefaults] stringForKey:@"NativeLastLoggedInUser"] :
       [prefs objectForKey:@"LastLoggedInUser"];
@@ -554,7 +555,7 @@ int ConversationFunction(int num_msg, const struct pam_message **msg, struct pam
 @end
 
 /* Gorm embeds image representations; load the density-aware resources instead. */
-static NSImage *LoginImage(NSString *name, NSImage *fallback)
+NSImage *LoginImage(NSString *name, NSImage *fallback)
 {
   NSString *directory = [[NSBundle mainBundle] pathForResource:@"Login" ofType:@"gorm"];
   NSString *path = [directory stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"tiff"]];
@@ -578,9 +579,10 @@ static NSImage *LoginImage(NSString *name, NSImage *fallback)
 
   NSLog(@"awakeFromNib");
 
+  BOOL native = [self isNativeLogin];
   [panelImageView setImage:LoginImage(@"Panel", [panelImageView image])];
-  [fieldsImage setImage:LoginImage(@"Fields", [fieldsImage image])];
-  [fieldsLabelImage setImage:LoginImage(@"FieldNames", [fieldsLabelImage image])];
+  [fieldsImage setImage:native ? nil : LoginImage(@"Fields", [fieldsImage image])];
+  [fieldsLabelImage setImage:LoginImage(native ? @"UserFieldLabels" : @"FieldNames", [fieldsLabelImage image])];
   // The archived panel uses gray normal images and white/red highlighted images.
   [shutDownBtn setImage:LoginImage(@"powerbuttonup", [shutDownBtn image])];
   [shutDownBtn setAlternateImage:LoginImage(@"powerbuttondown", [shutDownBtn alternateImage])];

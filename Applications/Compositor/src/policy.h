@@ -24,6 +24,11 @@ static struct wlr_scene_tree *policy_layer(struct nextspace_server *server, int 
   return layer->tree;
 }
 
+static struct wlr_scene_tree *policy_view_layer(struct nextspace_toplevel *view, int level)
+{
+  return view->lock_panel ? view->server->lock_panel_tree : policy_layer(view->server, level);
+}
+
 static struct nextspace_toplevel *policy_parent(struct nextspace_toplevel *view)
 {
   if (!view || !view->xdg_toplevel) return NULL;
@@ -62,7 +67,7 @@ static void policy_focus_layers(struct nextspace_server *server, struct nextspac
      newly focused app. Its transient dialogs remain above it while active. */
   struct nextspace_toplevel *view;
   wl_list_for_each_reverse(view, &server->toplevels, link) {
-    struct wlr_scene_tree *layer = policy_layer(server, policy_effective_level(view, focused));
+    struct wlr_scene_tree *layer = policy_view_layer(view, policy_effective_level(view, focused));
     if (layer) wlr_scene_node_reparent(&view->scene_tree->node, layer);
   }
 }
@@ -87,7 +92,7 @@ static void policy_update_popups(struct nextspace_server *server)
     struct wlr_xdg_surface *parent = wlr_xdg_surface_try_from_wlr_surface(popup->xdg_popup->parent);
     struct nextspace_toplevel *owner = popup_owner(popup);
     if (!parent || !parent->data || !owner) continue;
-    struct wlr_scene_tree *layer = policy_layer(server, owner->level > 101 ? owner->level : 101);
+    struct wlr_scene_tree *layer = policy_view_layer(owner, owner->level > 101 ? owner->level : 101);
     if (!layer) continue;
     wlr_scene_node_reparent(&popup->holder->node, layer);
     struct wlr_scene_tree *parent_tree = parent->data;
@@ -107,7 +112,7 @@ static void policy_set_level(struct nextspace_toplevel *view, int level)
   if (level == view->level) return;
   view->level = level;
   struct nextspace_toplevel *focused = view_for_surface(view->server, view->server->seat->keyboard_state.focused_surface);
-  struct wlr_scene_tree *layer = policy_layer(view->server, policy_effective_level(view, focused));
+  struct wlr_scene_tree *layer = policy_view_layer(view, policy_effective_level(view, focused));
   if (layer) wlr_scene_node_reparent(&view->scene_tree->node, layer);
   policy_update_popups(view->server);
   shell_window_changed(view);
@@ -176,6 +181,8 @@ static void policy_set_shaded(struct nextspace_toplevel *view, bool shaded)
 
 static bool policy_visible(struct nextspace_toplevel *view)
 {
+  if (view->lock_panel)
+    return view->server->locked && view->server->session_lock && !view->client_hidden;
   return !view->minimized && !view->shell_hidden && !view->client_hidden &&
     (view->sticky || view->desktop == view->server->desktop);
 }
@@ -192,7 +199,8 @@ static struct nextspace_toplevel *policy_modal_child(struct nextspace_toplevel *
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &parent->server->toplevels, link) {
     bool native_modal = view->application_window && view->level == MODAL_PANEL_LEVEL;
-    if (view != parent && policy_can_focus(view) && (native_modal || view->xdg_modal) &&
+    if (view != parent && view->lock_panel == parent->lock_panel && policy_can_focus(view) &&
+        (native_modal || view->xdg_modal) &&
         policy_descendant(view, parent))
       return view;
   }

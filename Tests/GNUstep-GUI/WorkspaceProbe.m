@@ -335,7 +335,8 @@ static NSDictionary *buttonImageArtwork(id button, NSString *name)
 
 static void loginInputRects(id view, NSRect target, NSMutableArray *rects)
 {
-  if ([view isKindOfClass:[NSTextField class]]) {
+  if ([view isHidden]) return;
+  if ([view isKindOfClass:[NSTextField class]] || [view isKindOfClass:[NSButton class]]) {
     NSRect bounds = [view convertRect:[view bounds] toView:nil];
     if (NSIntersectsRect(bounds,target))
       [rects addObject:[NSArray arrayWithObjects:[NSNumber numberWithDouble:bounds.origin.x],[NSNumber numberWithDouble:bounds.origin.y],
@@ -592,12 +593,14 @@ int main(int argc, char **argv)
           [NSNumber numberWithInteger:[cell imageScaling]],@"scaling",nil] forKey:name];
       }
       id view = [controller valueForKey:@"fieldsImage"];
-      NSSize logical = [[view valueForKeyPath:@"image.size"] sizeValue];
-      NSRect frame = [[view cell] drawingRectForBounds:[view bounds]];
-      NSRect rect = focusedImageRect(view,frame,logical,[view imageScaling],[view imageAlignment]);
+      NSRect rect = [view convertRect:[view bounds] toView:nil];
       [[view window] display]; [[view window] flushWindow];
       NSMutableArray *inputs = [NSMutableArray array];
       loginInputRects([[view window] contentView],rect,inputs);
+      id submit = [controller valueForKey:@"submitButton"];
+      NSRect submitRect = [submit convertRect:[submit bounds] toView:nil];
+      NSArray *submitBase = @[@(submitRect.origin.x), @(submitRect.origin.y),
+        @(submitRect.size.width), @(submitRect.size.height)];
       id panel = [controller valueForKey:@"panelImageView"];
       NSSize panelSize = [[panel valueForKeyPath:@"image.size"] sizeValue];
       NSRect panelRect = focusedImageRect(panel,[[panel cell] drawingRectForBounds:[panel bounds]],panelSize,[panel imageScaling],[panel imageAlignment]);
@@ -611,12 +614,11 @@ int main(int argc, char **argv)
           [NSNumber numberWithDouble:labelRect.size.width],[NSNumber numberWithDouble:labelRect.size.height],nil],@"base",
         [NSArray arrayWithObjects:[NSNumber numberWithDouble:labelSize.width],[NSNumber numberWithDouble:labelSize.height],nil],@"logical",
         [NSNumber numberWithBool:[labels isEnabled]],@"enabled",[NSNumber numberWithInteger:[labels imageFrameStyle]],@"frame_style",nil];
-      output = [NSDictionary dictionaryWithObjectsAndKeys:labelInfo,@"labels",panelBase,@"panel_base",buttons,@"buttons",inputs,@"inputs",[NSNumber numberWithInteger:[view imageScaling]],@"scaling",bitmapSizes(view,@"image"),@"representations",
-        [NSArray arrayWithObjects:[NSNumber numberWithDouble:logical.width],[NSNumber numberWithDouble:logical.height],nil],@"logical",
+      output = [NSDictionary dictionaryWithObjectsAndKeys:labelInfo,@"labels",panelBase,@"panel_base",buttons,@"buttons",inputs,@"inputs",submitBase,@"submit",
+        [NSNumber numberWithBool:[view image] != nil],@"field_artwork_visible",
         [NSArray arrayWithObjects:[NSNumber numberWithDouble:rect.origin.x],[NSNumber numberWithDouble:rect.origin.y],
           [NSNumber numberWithDouble:rect.size.width],[NSNumber numberWithDouble:rect.size.height],nil],@"base",
-        [NSNumber numberWithInteger:[[view window] windowNumber]],@"window",
-        [NSNumber numberWithBool:[view isEnabled]],@"enabled",[NSNumber numberWithInteger:[view imageFrameStyle]],@"frame_style",nil];
+        [NSNumber numberWithInteger:[[view window] windowNumber]],@"window",nil];
     } else if ([mode isEqual:@"--preferences-icon"] && argc > 2) {
       NSConnection *connection = [NSConnection connectionWithRegisteredName:GSSessionServiceName(@"Preferences") host:@""];
       [connection setRequestTimeout:10]; [connection setReplyTimeout:10];

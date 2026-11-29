@@ -39,6 +39,10 @@
       <use href="#login-controls-login-labels" x="0.875000" y="0.812500" color="white" />
       <use href="#login-controls-login-labels" color="black" />
     </symbol>
+    <symbol id="UserFieldLabels" viewBox="0 0 115 63" data-reconstructed="true">
+      <use href="#login-controls-user-labels" x="0.875000" y="0.812500" color="white" />
+      <use href="#login-controls-user-labels" color="black" />
+    </symbol>
     <symbol id="powerbuttonup" viewBox="0 0 48 48" data-reconstructed="true">
       <path d="M0 0H48V48H0Z" fill="url(#login-controls-bg-power)" />
       <g transform="translate(-1.125 -1.0625)">
@@ -95,6 +99,12 @@
       <path d="M0 0H47V1H1V47H0Z" fill="black" />
       <use href="#login-controls-caption-Restart" x="1" y="1" />
     </symbol>
+    <symbol id="LoginButtonIcon" viewBox="0 0 28 28" data-reconstructed="true">
+      <use href="#login-controls-entry" x="1" y="1" fill="#f4f4f4" />
+      <use href="#login-controls-entry" x="-1" y="-1" fill="#222222" />
+      <use href="#login-controls-entry" fill="#626365" />
+    </symbol>
+    <path id="login-controls-entry" d="M10 2H24V26H10V21H13V23H21V5H13V8H10Z M2 12H12V8L19 14L12 20V16H2Z" />
     <linearGradient id="login-field-shade-0" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="246.500705" y2="141.737905">
       <stop stop-color="#222222" />
       <stop offset="0.463414634" stop-color="#444546" />
@@ -369,6 +379,7 @@
     </clipPath>
     <path id="login-controls-letter-N" d="M -1.000000 13.043750 V 0.250000 H 1.250000 L 7.881250 10.443750 V 0.406250 H 9.800000 V 13.293750 H 7.687500 L 1.025000 3.175000 V 13.450000 Z" stroke-width="1.990625" fill="currentColor" stroke="none" fill-rule="evenodd" />
     <path id="login-controls-letter-P" d="M -0.757500 13.263750 V 0.127500 H 4.773750 C 10.216250 -0.122500 10.653750 8.721250 4.305000 8.065000 H 1.270000 V 13.763750 Z M 1.270000 2.033750 V 6.131250 H 4.586250 C 7.560000 6.725000 8.060000 1.502500 4.367500 1.940000 Z" stroke-width="2.000000" fill="currentColor" stroke="none" fill-rule="evenodd" />
+    <path id="login-controls-letter-U" d="M 0.75 0.25 V 8.5 C 0.75 14.05 9.75 14.05 9.75 8.5 V 0.25" stroke-width="2" />
     <path id="login-controls-letter-a" d="M 1.200000 6.912500 C 0.987500 3.287500 7.975000 3.550000 7.700000 6.812500 V 12.800000 Q 8.012500 13.850000 9.437500 13.000000 M 7.818750 7.925000 C 5.062500 8.900000 1.062500 8.300000 0.862500 10.812500 C 0.493750 14.150000 5.250000 14.081250 7.512500 11.312500" stroke-width="1.779688" />
     <path id="login-controls-letter-m" d="M 0.031250 13.000000 V 3.625000 M 0.062500 7.000000 C 0.631250 3.100000 6.568750 3.350000 6.100000 6.562500 V 13.062500 M 6.443750 6.437500 C 6.631250 3.200000 13.137500 3.168750 12.200000 7.250000 V 13.000000" stroke-width="1.887500" />
     <path id="login-controls-letter-e" d="M 0.200000 8.700000 H 8.000000 C 8.043750 3.006250 0.668750 2.600000 0.418750 8.750000 C 0.056250 14.275000 7.093750 14.462500 7.906250 10.587500" stroke-width="1.803125" />
@@ -382,6 +393,16 @@
       <use href="#login-controls-letter-a" transform="translate(74.781250 7.350000) scale(0.920313 0.970313)" />
       <use href="#login-controls-letter-m" transform="translate(86.000000 7.350000) scale(0.904688 1.037500)" />
       <use href="#login-controls-letter-e" transform="translate(100.250000 7.350000) scale(0.911719 0.985938)" />
+      <use href="#login-controls-password-label" />
+    </g>
+    <g id="login-controls-user-labels" fill="none" stroke="currentColor" stroke-linejoin="round">
+      <use href="#login-controls-letter-U" transform="translate(71.75 7.35)" />
+      <use href="#login-controls-letter-s" transform="translate(84.5 7.35) scale(0.918750 0.971875)" />
+      <use href="#login-controls-letter-e" transform="translate(93.75 7.35) scale(0.911719 0.985938)" />
+      <use href="#login-controls-letter-r" transform="translate(103.625 7.35) scale(0.952344 1.026562)" />
+      <use href="#login-controls-password-label" />
+    </g>
+    <g id="login-controls-password-label">
       <use href="#login-controls-letter-P" transform="translate(32.062500 41.475000) scale(1.042188 0.990625)" />
       <use href="#login-controls-letter-a" transform="translate(42.781250 41.475000) scale(0.920313 0.970313)" />
       <use href="#login-controls-letter-s" transform="translate(53.000000 41.475000) scale(0.918750 0.971875)" />

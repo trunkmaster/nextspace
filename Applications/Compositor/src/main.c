@@ -94,7 +94,7 @@ struct nextspace_server {
   struct wlr_session_lock_v1 *session_lock;
   struct wl_client *lock_client;
   struct wl_listener lock_client_destroy, new_lock, lock_new_surface, lock_unlock, lock_destroy;
-  struct wlr_scene_tree *desktop_tree, *lock_tree;
+  struct wlr_scene_tree *desktop_tree, *lock_tree, *lock_panel_tree;
   struct wl_list lock_surfaces;
   bool locked;
   bool lock_acknowledged, sleep_guard, sleep_acknowledged;
@@ -268,6 +268,7 @@ struct nextspace_output {
 struct nextspace_toplevel {
   struct nextspace_decoration *decoration;
   struct wlr_scene_tree *content_tree;
+  bool lock_panel;
   bool server_decorated;
   struct ns_frame_extents frame, pending_frame;
   bool frame_pending;
@@ -363,6 +364,7 @@ static void session_lock_pointer_button(struct nextspace_server *server,
 static bool session_lock_surface(struct nextspace_server *server, struct wlr_surface *surface);
 static void session_lock_client_destroy(struct wl_listener *listener, void *data);
 static void session_lock_focus(struct nextspace_server *server, struct wlr_surface *surface);
+static void session_lock_panel_changed(struct nextspace_server *server);
 static void session_lock_state_json(FILE *stream, struct nextspace_server *server);
 static void session_lock_surfaces_json(FILE *stream, struct nextspace_server *server);
 static void output_revert(struct nextspace_server *server, const char *reason);
@@ -585,7 +587,10 @@ static void focus_toplevel_internal(struct nextspace_toplevel *toplevel,
 		return;
 	}
 	struct nextspace_server *server = toplevel->server;
-	if (server->locked) return;
+	if (server->locked) {
+    if (toplevel->lock_panel) session_lock_focus(server, surface);
+    return;
+  }
 	struct wlr_seat *seat = server->seat;
 	struct nextspace_toplevel *requested = toplevel;
 	if (toplevel->application_window && !toplevel->application_window->accepts_focus) {
@@ -1369,6 +1374,13 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
   bool frame_grab = server->decoration_buttons != 0;
   bool client_grab = !frame_grab && server->seat->pointer_state.button_count > 0;
   if (client_grab) {
+    struct wlr_surface *focused = server->seat->pointer_state.focused_surface;
+    struct wlr_xdg_surface *xdg = surface ? wlr_xdg_surface_try_from_wlr_surface(surface) : NULL;
+    /* A popup can map under a stationary pointer during the opening press. */
+    if (event->state == WL_POINTER_BUTTON_STATE_RELEASED && xdg &&
+        xdg->role == WLR_XDG_SURFACE_ROLE_POPUP && toplevel == view_for_surface(server, focused) &&
+        wlr_seat_pointer_has_grab(server->seat))
+      wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
     /* An implicit content grab keeps its release, even over a server frame. */
     surface = server->seat->pointer_state.focused_surface;
     toplevel = view_for_surface(server, surface);
@@ -1729,6 +1741,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
   contain_native_modal(toplevel);
 	wl_list_insert(&toplevel->server->toplevels, &toplevel->link);
   wlr_scene_node_set_enabled(&toplevel->scene_tree->node, policy_visible(toplevel));
+  if (toplevel->lock_panel) session_lock_panel_changed(toplevel->server);
 
   /* Mapping a menu or shell icon must not activate its application's document.
      Explicit pointer activation still uses focus_toplevel's document routing. */
@@ -1778,7 +1791,7 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
       wlr_scene_node_destroy(&toplevel->fullscreen_background->node);
       toplevel->fullscreen_background = NULL;
     }
-    wlr_scene_node_reparent(&toplevel->scene_tree->node, policy_layer(toplevel->server, toplevel->level));
+    wlr_scene_node_reparent(&toplevel->scene_tree->node, policy_view_layer(toplevel, toplevel->level));
   }
   switcher_unmap(toplevel);
   shell_window_closed(toplevel);
@@ -1788,7 +1801,10 @@ static void xdg_toplevel_unmap(struct wl_listener *listener, void *data) {
 	}
 
 	wl_list_remove(&toplevel->link);
-  if (focused && policy_can_focus(owner)) {
+  if (toplevel->lock_panel) session_lock_panel_changed(toplevel->server);
+  if (focused && toplevel->lock_panel) {
+    session_lock_focus(toplevel->server, owner ? view_surface(owner) : NULL);
+  } else if (focused && policy_can_focus(owner)) {
     focus_toplevel(owner, view_surface(owner));
   } else if (focused) {
 		struct nextspace_toplevel *candidate;
@@ -2006,7 +2022,8 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
     DECORATION_BORDER_WIDTH, DECORATION_RESIZE_HEIGHT};
 	toplevel->desktop = server->desktop;
 	toplevel->xdg_toplevel = xdg_toplevel;
-	toplevel->scene_tree = wlr_scene_tree_create(policy_layer(server, 0));
+	toplevel->lock_panel = wl_resource_get_client(xdg_toplevel->resource) == server->lock_client;
+	toplevel->scene_tree = wlr_scene_tree_create(policy_view_layer(toplevel, 0));
   toplevel->content_tree = wlr_scene_xdg_surface_create(toplevel->scene_tree, xdg_toplevel->base);
 	toplevel->scene_tree->node.data = toplevel;
   toplevel->content_tree->node.data = toplevel;
@@ -2105,6 +2122,13 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	struct nextspace_popup *popup = calloc(1, sizeof(*popup));
 	popup->xdg_popup = xdg_popup;
 	popup->server = wl_container_of(listener, popup->server, new_xdg_popup);
+  struct nextspace_toplevel *owner = popup_owner(popup);
+  if ((owner && owner->lock_panel) !=
+      (wl_resource_get_client(xdg_popup->resource) == popup->server->lock_client)) {
+    free(popup);
+    wlr_xdg_popup_destroy(xdg_popup);
+    return;
+  }
 	wl_list_insert(popup->server->popups.prev, &popup->link);
 
 	/* We must add xdg popups to the scene graph so they get rendered. The
@@ -2112,7 +2136,7 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	 * provide the proper parent scene node of the xdg popup. To enable this,
 	 * we always set the user data field of xdg_surfaces to the corresponding
 	 * scene node. */
-	popup->holder = wlr_scene_tree_create(policy_layer(popup->server, 101));
+	popup->holder = wlr_scene_tree_create(owner ? policy_view_layer(owner, 101) : policy_layer(popup->server, 101));
 	xdg_popup->base->data = wlr_scene_xdg_surface_create(popup->holder, xdg_popup->base);
   policy_update_popups(popup->server);
 
@@ -2300,9 +2324,11 @@ int main(int argc, char *argv[]) {
   server.desktop_tree = wlr_scene_tree_create(&server.scene->tree);
   server.lock_tree = wlr_scene_tree_create(&server.scene->tree);
   if (!server.desktop_tree || !server.lock_tree) return 1;
+  server.lock_panel_tree = wlr_scene_tree_create(server.lock_tree);
+  if (!server.lock_panel_tree) return 1;
+  wlr_scene_node_set_enabled(&server.lock_panel_tree->node, false);
   wlr_scene_node_set_enabled(&server.lock_tree->node, false);
-  const float desktop_color[4] = {83.0f / 255, 83.0f / 255, 116.0f / 255, 1};
-  server.background = wlr_scene_rect_create(server.desktop_tree, 1, 1, desktop_color);
+  server.background = wlr_scene_rect_create(server.desktop_tree, 1, 1, default_background_color);
   wl_list_init(&server.layers);
   wl_list_init(&server.shadow_buffers);
 	server.scene_layout = wlr_scene_attach_output_layout(server.scene, server.output_layout);

@@ -50,6 +50,15 @@ typedef enum {
 extern LoginExitCode panelExitCode;
 
 @class UserSession;
+struct NativeLoginLock {
+  struct wl_display *display;
+  struct ext_session_lock_manager_v1 *manager;
+  struct ext_session_lock_v1 *lock;
+  BOOL acknowledged;
+};
+
+BOOL LoginIsScreenLock(void);
+NSImage *LoginImage(NSString *name, NSImage *fallback);
 
 @interface Controller : NSObject
 {
@@ -89,6 +98,13 @@ extern LoginExitCode panelExitCode;
   NSTimer *busyTimer;
   NSTimer *rrTimer;
   GreetdSession *nativeLogin;
+  struct NativeLoginLock *nativeLock;
+  NSString *lockedUser;
+  NSPopUpButton *accountMenu;
+  id<NSMenuItem> selectedAccount;
+  NSButton *submitButton;
+  BOOL canSwitchUsers;
+  BOOL unlockPending;
   BOOL nativePowerPending;
 }
 
@@ -105,6 +121,7 @@ extern LoginExitCode panelExitCode;
 
 @interface Controller (NativeLogin) <GreetdSessionDelegate>
 - (BOOL)isNativeLogin;
+- (NSString *)lockedUser;
 - (id)loginPreference:(NSString *)key;
 - (void)startNativeLogin;
 - (void)authenticateNative:(id)sender;

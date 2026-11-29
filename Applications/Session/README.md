@@ -69,13 +69,18 @@ selection, supervisor/engine restart workflows, other engines and candidate
 visual parity still require qualification.
 
 `--locker /path/to/executable` selects a foreground session locker. The default
-user launcher selects `nextspace-wayland-locker`, which runs Debian's packaged
-PAM `swaylock` with a fixed configuration. Its private connection alone can bind
+user launcher selects `nextspace-wayland-locker`, which runs the native Login
+panel with Debian's screen-lock PAM policy. Its private connection alone can bind
 `ext-session-lock-v1`. Control+Main Modifier+Q, shell version 17's `lock` request,
 or SIGUSR1 sent to the supervisor requests locking. The compositor hides ordinary surfaces
 and input before the locker starts, then acknowledges only after blank frames
 have been presented on every enabled output. The greeter ignores these user
 lock requests.
+
+Login defaults to the session owner and uses the same account menu, password
+field, animations and power confirmations as the greeter. It authenticates the
+owner through PAM. If the display manager supports user switching, Login hands
+off other accounts to the manager while the owner’s desktop stays locked.
 
 Locker exit never authorizes unlock. Only the authorized protocol request restores
 the desktop. A crashed or hung locker receives up to three attempts; startup has

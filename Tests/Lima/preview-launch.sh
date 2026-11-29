@@ -5,7 +5,7 @@ vm_lima=${1:?Pass the bundled limactl path}
 
 preview_password_status() {
   "$vm_lima" shell --workdir / nextspace-gui /bin/sh -c '
-    [ -x /usr/bin/swaylock ] && [ -r /etc/pam.d/swaylock ] &&
+    [ -x /workspace/.build/native-ui/runtime-update/Login.app/Login ] && [ -r /etc/pam.d/swaylock ] &&
       [ -x /workspace/OS/Linux/usr/NextSpace/bin/nextspace-wayland-locker ] || exit 0
     user=$(id -nu 501) || exit 1
     status=$(sudo -n /usr/bin/passwd -S "$user") || exit 1

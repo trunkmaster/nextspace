@@ -389,12 +389,11 @@ changes, raster-grid traces, traced captions and bitmap enlargement.
 `--images <Login.gorm>` verifies every submitted representation against its SVG
 geometry. These source comparisons are separate from native qualification.
 
-`login_fields.py` runs the actual greeter at all five target scales, compares panel
-regions, field borders, labels and normal/pressed buttons with independently
-composited TIFFs using measured image placement. It exports both images assigned
-to each button. The panel
-regions cover the wordmark, cube, separators and frame; field masks exclude the
-overlaid text controls and their carets. Original-reference fidelity checks run
+`login_fields.py` runs the actual greeter at all five target scales and compares
+the panel, labels and normal/pressed buttons with independently composited TIFFs.
+It checks the power and login button positions and compares the exposed pixels
+around the account and password fields with the panel artwork. It exports both images
+assigned to each power button. Original-reference fidelity checks run
 separately from this native-buffer comparison. The normal/highlighted assignments
 must match the original Gorm archive; the older real binary is rejected for
 reversing them. This fixture also checks keyboard authentication against the
