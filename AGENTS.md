@@ -12,8 +12,12 @@ change across all components and features.
   another feature, toolkit, renderer or benchmark.
 - Keep the user's commands, public filenames, installation paths and VM identity
   stable across features and revisions.
-- Prepare and verify the latest reviewable result behind those existing entry
-  points before telling the user it is ready.
+- Do not report NEXTSPACE work as done or ready until you personally test the
+  exact delivered build in the user's existing `nextspace-gui` Lima VM. Run
+  `bash ~/Downloads/Review.command`, confirm the storage check passes and the
+  desktop opens, then exercise the requested change. If you cannot access that
+  VM or complete any of these checks, report the blocker and leave the result
+  unverified. A successful run on another host does not qualify the user's VM.
 - The agent owns regression testing before handoff. User review is for judging
   the experience, not finding basic functional failures. Verify ordinary first
   clicks, repeated interactions, focus and cancellation in the complete desktop
