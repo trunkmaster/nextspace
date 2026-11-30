@@ -16,9 +16,11 @@ from shell import Shell
 def run(compositor, client, artifacts, registry_probe=None, shell_probe=None):
     artifacts.mkdir(parents=True)
     with tempfile.TemporaryDirectory(prefix="nextspace-window-states-") as runtime:
+        # The headless backend can scan out the small client buffer directly.
+        # Render the scene so output-samples reads the composited letterbox.
         env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS="headless",
                    WLR_HEADLESS_OUTPUTS="2", WLR_RENDERER="pixman", GSK_RENDERER="cairo",
-                   GTK_A11Y="none", GDK_BACKEND='wayland')
+                   WLR_SCENE_DISABLE_DIRECT_SCANOUT="1", GTK_A11Y="none", GDK_BACKEND="wayland")
         for name in ("DISPLAY", "WAYLAND_DISPLAY", "WAYLAND_SOCKET"):
             env.pop(name, None)
         control, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -93,6 +95,10 @@ def run(compositor, client, artifacts, registry_probe=None, shell_probe=None):
                 subprocess.run([registry_probe, "--no-focus"], env=env, check=True, timeout=15)
             left, right = sorted(command("outputs"), key=lambda o: o["x"])
             target = right["name"]
+            # Keep the floating frame inside the reserved work area at 200%.
+            # A scale change on a smaller output legitimately moves the window
+            # before the maximize request can save its restoration frame.
+            assert command(f"resize-output {target} 1920 1440")["ok"]
             scale(target, 150)
             assert command(f"output-position {target} -1280 -200")["ok"]
 
@@ -337,8 +343,12 @@ def run(compositor, client, artifacts, registry_probe=None, shell_probe=None):
                         scale(left["name"], density)
                         w = until(centered, "small fullscreen centered in logical output bounds")
                         expected = dict(samples=[0xff000000] * 4, center=0xff808080)
-                        until(lambda: command(f"output-samples {left['name']}") == expected,
-                              "presented black borders and translucent content over black")
+                        try:
+                            until(lambda: command(f"output-samples {left['name']}") == expected,
+                                  "presented black borders and translucent content over black")
+                        except AssertionError as error:
+                            raise AssertionError(dict(density=density, window=w, expected=expected,
+                                actual=command(f"output-samples {left['name']}"))) from error
                         records.append(dict(window=w, density=density, pixels=expected))
                     with (artifacts / "foreign-window.log").open("w") as log:
                         foreign = subprocess.Popen([registry_probe, "--window", "ForeignWindow"], env=env, stdout=log, stderr=log)
