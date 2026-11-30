@@ -41,6 +41,8 @@ def run(command, env, probe, density_probe, desktopkit_resources, theme, artifac
         assert command(f"test-scale {target['name']} {density} 10000")['ok'] and command('confirm')['ok']
         window = next(w for w in command('windows') if w['pid'] == owner and w['client_id'] == initial['window'])
         assert command(f"move {window['id']} {target['x']+10} {target['y']+10}")['ok']
+        # The preceding artwork fixtures can leave another viewer above this window.
+        assert command(f"focus {window['id']}")['ok']
         path = Path(env['NEXTSPACE_WAYLAND_CAPTURE_DIR'])/f"window-{initial['window']}-{density}.png"
         path.unlink(missing_ok=True);state = query(directory)
 
