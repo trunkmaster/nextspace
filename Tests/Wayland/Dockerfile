@@ -6,7 +6,7 @@ RUN apt-get -qq update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no
     libdisplay-info-dev libliftoff-dev wayland-protocols=1.44-1 \
     libwayland-dev libxkbcommon-dev libsystemd-dev liblcms2-dev libcairo2-dev libpango1.0-dev libfontconfig-dev fontconfig \
     libfreetype-dev libffi-dev libgl-dev \
-    libtiff-dev libjpeg-dev libpng-dev libgif-dev libmagickcore-dev libicu-dev librsvg2-bin poppler-utils ghostscript \
+    libtiff-dev libjpeg-dev libpng-dev libgif-dev libmagickcore-dev libicu-dev librsvg2-bin librsvg2-dev poppler-utils ghostscript \
     libxml2-dev libxslt1-dev libgnutls28-dev libgmp-dev libavahi-client-dev libcurl4-gnutls-dev \
     fonts-dejavu-core fonts-noto-cjk xcursor-themes dbus-daemon dbus-bin passwd swaylock=1.8.2-1 \
     fcitx5=5.1.12-2 fcitx5-pinyin=5.1.8-1 fcitx5-hangul=5.1.6-1 \

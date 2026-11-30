@@ -73,13 +73,14 @@ TOOL_NAME += OutputResultProbe
 OutputResultProbe_OBJC_FILES = OutputResultProbe.m WSShellConnection.m
 TOOL_NAME += DockSettingsProbe
 DockSettingsProbe_OBJC_FILES = DockSettingsProbe.m WSDockSettings.m
-ShellConnectionProbe_OBJC_FILES = ShellConnectionProbe.m WSShellConnection.m WSNativeMenuConnection.m
-ShellConnectionProbe_TOOL_LIBS = -lgnustep-gui
+ShellConnectionProbe_OBJC_FILES = ShellConnectionProbe.m WSShellConnection.m WSNativeMenuConnection.m WSDesktopApplications.m
+ShellConnectionProbe_CPPFLAGS += `pkg-config --cflags gio-unix-2.0 gtk+-3.0 librsvg-2.0`
+ShellConnectionProbe_TOOL_LIBS = -lgnustep-gui `pkg-config --libs gio-unix-2.0 gtk+-3.0 librsvg-2.0`
 NEXTSPACE_SHELL_CLIENT = ShellConnectionProbe
 NEXTSPACE_PROTOCOLS_DIR ?= ../../Protocols
 include $(NEXTSPACE_PROTOCOLS_DIR)/shell-client.make
 OutputResultProbe_C_FILES = $(ShellConnectionProbe_C_FILES)
-OutputResultProbe_TOOL_LIBS = $(ShellConnectionProbe_TOOL_LIBS)
+OutputResultProbe_TOOL_LIBS = -lgnustep-gui `pkg-config --libs wayland-client xkbcommon`
 endif
 endif
 $(APP_NAME)_APPLICATION_ICON = GNUstep.tiff
