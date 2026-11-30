@@ -254,7 +254,10 @@ def panel_action(command,env,artifacts,pid,probe,action,output,scale,destination
             current=until(density,'Review '+title+' panel density')
             assert command(f"focus {current['id']}")['ok']
             def click(x,y):
-                assert command(f"pointer {current['x']+x} {current['y']+y}")['ok']
+                x, y = current['x']+x, current['y']+y
+                hit = command(f'hit {x} {y}')
+                assert hit['id'] == current['id'] and not hit['popup'], (hit, current)
+                assert command(f'pointer {x} {y}')['ok']
                 assert command('button 272')['ok']
             def key(code,pressed):assert command(f'key {code} {int(pressed)}')['ok']
             if destination is not None:
@@ -262,17 +265,14 @@ def panel_action(command,env,artifacts,pid,probe,action,output,scale,destination
                 codes=dict(zip('qwertyuiopasdfghjklzxcvbnm',
                     [*range(16,26),*range(30,39),*range(44,51)]))
                 codes.update(dict(zip('1234567890',range(2,12))))
-                codes.update({'-':12,'/':53,'.':52,' ':57})
-                # Open's browser selects an existing leaf by its basename.
-                entries=(str(destination.parent)+'/',destination.name) if action=='open-panel' else (str(destination),)
-                for entry in entries:
-                    key(56,True);key(30,True);key(30,False);key(56,False)
-                    for character in entry:
-                        shifted=character.isupper() or character=='_'
-                        code=codes['-' if character=='_' else character.lower()]
-                        if shifted:key(42,True)
-                        key(code,True);key(code,False)
-                        if shifted:key(42,False)
+                codes.update({'-':12,'.':52})
+                key(56,True);key(30,True);key(30,False);key(56,False)
+                # Start in the fixture's export directory and use its short
+                # filename. Pace input while the browser updates its selection.
+                for character in destination.name:
+                    code = codes[character]
+                    key(code,True);key(code,False)
+                    time.sleep(.01)
             def captured():
                 value=frame(lambda:current,captures)
                 if value and (cancel or destination is None):

@@ -89,7 +89,9 @@ def run(command, env, artifacts, programs, until):
                 ((0, 0, 256, 192), (256, 0, 512, 192), (0, 192, 256, 384), (256, 192, 512, 384))):
                 image.paste(color, box)
             image.save(document)
-            args += ["-GSFilePath", str(document.resolve())]
+            save_directory = str((directory / "saving").resolve())
+            args += ["-GSFilePath", str(document.resolve()), "-OpenDir", save_directory,
+                     "-NSDefaultOpenDirectory", save_directory]
         elif name == "TimeMon":
             args += ["-UpdatePeriod", "0.1", "-LagFactor", "1", "-LayerFactor", "4"]
         previous = {window["id"] for window in command("windows")}
