@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tarfile
 
-from common import digest, fetch, source_digest, source_files, snapshot_sources
+from common import digest, fetch, source_digest, source_files, snapshot_sources, verify_source_snapshot
 from desktop import CORE, assemble
 
 SOURCE_DIRS = ('Applications', 'Frameworks', 'Libraries/gnustep', 'Libraries/libcorefoundation',
@@ -56,7 +56,7 @@ def build(repo, work, output, version, maintainer):
     with (work / 'runtime-build.log').open('w') as log:
         subprocess.run(['sh', str(snapshot / 'Packaging/Sources/build-native-runtime.sh'), str(runtime)],
             env=env, stdout=log, stderr=log, check=True)
-    assert all(source_digest(snapshot / name) == value for name, value in expected.items()), 'Source snapshot changed'
+    verify_source_snapshot(snapshot, expected)
     docs = runtime / 'stage/usr/share/doc' / CORE
     docs.mkdir(parents=True)
     shutil.copy2(snapshot / 'LICENSE', docs / 'LICENSE.nextspace')

@@ -30,15 +30,18 @@ def build(repo, destination, prefix='/usr/local', libdir='lib', install=True,
         bundled = repo / 'sources' / archive.name
         if bundled.is_file(): shutil.copyfile(bundled, archive)
         else: subprocess.run(['curl', '-fLsS', package['source'], '-o', str(archive)], check=True)
-    assert digest(archive) == package['sha256'], 'wlroots archive checksum'
+    if digest(archive) != package['sha256']:
+        raise ValueError(f'wlroots archive checksum differs: {archive}')
     patches = package.get('patches', [])
     for patch in patches:
-        assert digest(repo / patch['path']) == patch['sha256'], patch['path']
+        if digest(repo / patch['path']) != patch['sha256']:
+            raise ValueError(f"wlroots patch checksum differs: {patch['path']}")
     key = hashlib.sha256(json.dumps(package, sort_keys=True).encode()).hexdigest()[:16]
     source = destination / ('wlroots-source-' + key)
     marker = source / '.nextspace-source.json'
     if source.exists():
-        assert marker.is_file() and json.loads(marker.read_text()) == source_hashes(source), 'Modified wlroots source cache'
+        if not marker.is_file() or json.loads(marker.read_text()) != source_hashes(source):
+            raise ValueError(f'Modified wlroots source cache: {source}')
     else:
         with tempfile.TemporaryDirectory(prefix='wlroots-unpack-', dir=destination) as temporary:
             root = Path(temporary) / 'source'

@@ -29,6 +29,7 @@ def run(repo, artifacts):
     snapshot = artifacts/'snapshot/nextspace'
     snapshot_sources(files, snapshot, expected)
     (snapshot/'build-inputs.json').write_text(json.dumps(expected,indent=2)+'\n')
+    version = '0.1.0~source-links'
 
     def archive_source(name, root, inputs, manifest=True):
         archive = artifacts/(name+'.tar.gz')
@@ -36,13 +37,20 @@ def run(repo, artifacts):
             if manifest:output.add(root/'build-inputs.json',arcname='nextspace/build-inputs.json')
             for relative in inputs:output.add(root/relative,arcname='nextspace/'+relative)
         receipt = artifacts/(name+'.json')
-        receipt.write_text(json.dumps(dict(inputs=inputs,source_sha256=digest(archive)),indent=2)+'\n')
+        receipt.write_text(json.dumps(dict(version=version,inputs=inputs,source_sha256=digest(archive)),indent=2)+'\n')
         return archive,receipt
+
+    def extract_optimized(archive, receipt, destination):
+        return subprocess.run([sys.executable, '-O', str(repo/'Tests/Wayland/package_source.py'),
+            '--archive', str(archive), '--receipt', str(receipt), '--work-dir', str(destination),
+            '--version', version, '--extract-only'], capture_output=True, text=True)
 
     archive,receipt = archive_source('preserved',snapshot,expected)
     restored,_ = unpack_source(archive,receipt,artifacts/'replayed')
     assert {name:str((restored/name).readlink()) for name in links} == links
     assert {name:source_digest(path) for name,path in source_files(restored,(cursor_root,),(specification,)).items()} == expected
+    optimized = extract_optimized(archive, receipt, artifacts/'optimized-replay')
+    assert optimized.returncode == 0, optimized.stderr
 
     chain = next(name for name in links if Path(links[name]).name != (snapshot/name).resolve().name)
     rejected = []
@@ -55,9 +63,9 @@ def run(repo, artifacts):
         else:alias.symlink_to(canonical)
         assert alias.read_bytes() == data  # Resolved pixels alone cannot detect either change.
         archive,receipt = archive_source(name,variant,expected)
-        try:unpack_source(archive,receipt,artifacts/(name+'-replayed'))
-        except AssertionError:rejected.append(name)
-        else:raise AssertionError(('Altered source alias accepted',name))
+        optimized = extract_optimized(archive, receipt, artifacts/(name+'-replayed'))
+        assert optimized.returncode != 0 and f'Source file checksum or link target differs: {chain}' in optimized.stderr, optimized
+        rejected.append(name)
 
     legacy = artifacts/'legacy/nextspace';shutil.copytree(snapshot,legacy,symlinks=True)
     for name in links:
