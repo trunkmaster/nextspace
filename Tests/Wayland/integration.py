@@ -117,6 +117,10 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
                 assert len(outputs) == 2, outputs
                 target = max(outputs, key=lambda o: o["x"])["name"]
                 origin = min(outputs, key=lambda o: o["x"])
+                if protocol_mode == "no-placement":
+                    # Foreign windows are fitted to the work area. Keep the
+                    # 801×601 probe inside it during the 200% rollback trial.
+                    assert command(f"resize-output {target} 1920 1440")["ok"]
                 with (artifacts / "probe.log").open("w") as stdout, (artifacts / "probe-errors.log").open("w") as stderr:
                     client = subprocess.Popen([probe, "-GSBackend", "libgnustep-wayland", "-GSTheme", "NextSpace",
                                                "-PointerButtonProbe", "YES" if protocol_mode == "native" else "NO"],
@@ -262,8 +266,11 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
                     cursor_results.append(dict(scale=scale, cursor=state))
                 # Keep the primary output at 100% while both outputs intersect the window.
                 assert command(f"move {wid} {output['x'] - 600} 10")["ok"]
-                until(lambda: dimensions(240) and window()["preferred_scale"] == 120,
-                      "spanning window uses the higher backing density")
+                # Fractional scale uses both outputs. The integer fallback
+                # follows the backend's assigned primary output.
+                spanning_scale = 120 if "-F" in switches or "-V" in switches else 240
+                until(lambda: dimensions(spanning_scale) and window()["preferred_scale"] == 120,
+                      "spanning window reaches the backing density for its protocol")
                 for x, scale in ((output["x"] - 300, 120), (output["x"] + 100, 240)):
                     assert command(f"pointer {x} 310")["ok"]
                     expected = ((19 * effective_scale(scale) + 60) // 120,
@@ -275,7 +282,7 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
                         (artifacts / "cursor-failure.json").write_text(json.dumps(dict(
                             cursor=command("cursor-state"), outputs=command("outputs"), window=window(), pointer_x=x, expected=expected), indent=2))
                         raise
-                    assert dimensions(240), "Cursor output changed the window backing"
+                    assert dimensions(spanning_scale), "Cursor output changed the window backing"
                     cursor_results.append(dict(pointer_x=x, cursor=state))
                 assert command(f"move {wid} {output['x'] + 10} 10")["ok"]
                 assert command(f"pointer {output['x'] + 210} 310")["ok"]
