@@ -77,20 +77,21 @@ def run(compositor, application, probe, drag_probe, pasteboard, pasteboard_probe
             scroll,=pref['scroll_views'];entry=scroll['clip'];top=scroll['document'][1]
             x,y,width,height=scroll['base'];w,_=ready_frame(pref,density);factor=density/120
             assert command(f"pointer {int(w['x']+x+width/2)} {int(w['y']+w['height']-y-height/2)}")['ok']
-            assert command('scroll 1000')['ok']
+            # Reset to the top with an upward Wayland wheel event.
+            assert command('scroll -1000')['ok']
             pref=until(lambda:(s if math.isclose((s:=preferences(query()))['scroll_views'][0]['clip'][1],top,abs_tol=.000001) else None),'TimeMon README top boundary')
             w,before=ready_frame(pref,density)
             box=(math.floor(x*factor),math.floor((w['height']-y-height)*factor),
                  math.ceil((x+width)*factor),math.ceil((w['height']-y)*factor))
             expected=before.crop(box);expected.save(artifacts/f'readme-{density}-before.png')
             assert command(f"pointer {int(w['x']+x+width/2)} {int(w['y']+w['height']-y-height/2)}")['ok']
-            assert command('scroll -1000')['ok']
+            assert command('scroll 1000')['ok']
             changed=until(lambda:(s if (s:=preferences(query()))['scroll_views'][0]['clip'][1]>top else None),'TimeMon README scrolls')
             def scrolled():
                 pixels=capture(window(changed),density)
                 return pixels if pixels is not None and pixels.crop(box).tobytes()!=expected.tobytes() else False
             until(scrolled,'TimeMon README submits scrolled pixels').crop(box).save(artifacts/f'readme-{density}-scrolled.png')
-            assert command('scroll 1000')['ok']
+            assert command('scroll -1000')['ok']
             until(lambda:math.isclose(preferences(query())['scroll_views'][0]['clip'][1],top,abs_tol=.000001),'TimeMon README returns to top')
             def restored():
                 pixels=capture(window(pref),density)
