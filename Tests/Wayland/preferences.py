@@ -257,9 +257,17 @@ def run(executable, probe, env, command, query, processes, artifacts):
     inactive = until(lambda: (state if not (state := query("--application-state", "Preferences"))["active"] else None),
                      "Preferences resigns application activation")
     assert not inactive["menu_visible"], "Inactive application menu remains visible"
-    query("--preferences-metadata", "Display")
+    # Return through the seat. A background metadata call does not carry
+    # the user input needed to activate a different Wayland client.
+    panel = window("Mouse Preferences")
+    assert panel
+    x, y = panel["x"] + panel["width"] // 2, panel["y"] + panel["frame_top"] // 2
+    assert command(f"hit {x} {y}")["id"] == panel["id"], panel
+    assert command(f"pointer {x} {y}")["ok"]
+    assert command("button 272")["ok"]
     reactivated = until(lambda: (state if (state := query("--application-state", "Preferences"))["active"] else None),
                        "Preferences regains application activation")
+    query("--preferences-metadata", "Display")
     (artifacts / "preferences-results.json").write_text(json.dumps(dict(initial=initial, measurements=measurements,
         metadata=metadata, restored=restored, densities=densities,
         application_activation=dict(active=active, inactive=inactive, reactivated=reactivated),
