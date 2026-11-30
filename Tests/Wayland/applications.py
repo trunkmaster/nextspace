@@ -230,11 +230,12 @@ def run(command, env, artifacts, programs, until):
                                       before_frame.width, before_frame.height)
                     before_repaint = before_frame.crop(repaint_bounds).tobytes()
                     assert command(f"pointer {w['x'] + 100} {w['y'] + 100}")["ok"]
-                    assert command("scroll 1000")["ok"]
+                    # Wayland's negative vertical axis scrolls up from the tail.
+                    assert command("scroll -1000")["ok"]
                     scrolled = until(lambda: (text if (text := visible_text()) not in (None, before) else None),
                                      "Terminal scrolls into retained history")
                     Image.frombytes('RGB', crop_size, scrolled).save(directory / f'tail-{scale}-scrolled.png')
-                    assert command("scroll -1000")["ok"]
+                    assert command("scroll 1000")["ok"]
                     try:
                         until(lambda: visible_text() == before, "Terminal redraws the same tail after scrolling")
                         until(lambda: (frame := capture(scale, w)) is not None and

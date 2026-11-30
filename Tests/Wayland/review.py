@@ -175,13 +175,14 @@ def run_scroll(command,env,artifacts,pid,probe,source=None):
             assert command(f"pointer {current['x']+100} {current['y']+100}")['ok']
             initial=query('state');before=until(snapshot,'Review initial scroll frame')
             before.save(artifacts/f'before-{scale}.png')
-            assert command('scroll 1')['ok']
+            # The unflipped document starts at its bottom edge.
+            assert command('scroll -1')['ok']
             state=until(lambda:(value:=query('state')) and value['visible']!=initial['visible'] and value,
                 'Review wheel changes document origin')
             scrolled=until(lambda:(value:=snapshot()) and value.tobytes()!=before.tobytes() and value,
                 'Review wheel changes image pixels')
             scrolled.save(artifacts/f'scrolled-{scale}.png')
-            assert command('scroll -1')['ok']
+            assert command('scroll 1')['ok']
             until(lambda:query('state')['visible']==initial['visible'],'Review wheel restores document origin')
             try:
                 until(lambda:(value:=snapshot()) and value.tobytes()==before.tobytes(),
