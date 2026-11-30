@@ -4,7 +4,7 @@ The current target is native Wayland on Debian 13 ARM64. `build-desktop.py` prod
 three packages: `nextspace-runtime`, `nextspace-session-wayland` and
 `nextspace-wayland-compositor`. It builds the pinned toolkit, frameworks and
 eight applications through the shared helpers in `Packaging/Sources`.
-Native Workspace excludes the embedded Window Maker. The pinned wlroots build
+Native Workspace no longer contains the embedded Window Maker. The pinned wlroots build
 disables Xwayland and the X11 backend; no X11 session package is produced.
 
 CI uses native `ubuntu-24.04-arm` runners. Build the two disposable test images
@@ -21,11 +21,8 @@ and checks a fresh Debian consumer with no X server installed. It verifies exact
 package payloads, native application and Workspace workflows, saved-profile
 Login, live toolkit/compositor upgrade, retained configuration and removal.
 `desktop-consumer.sh` can repeat the clean consumer using existing build/replay
-artifacts. The native7/native8 cold build, offline source replay and complete
-clean-consumer lifecycle pass, with an independent host evidence audit.
-The newer native9/native10 cohort also passes those checks with the fractional
-UI pixel-grid fix and strict Terminal full-frame repaint assertion: 3,823 identical
-offline inputs, six packages and 94 frozen validation sources pass archive audit.
+artifacts. Qualified cohorts and evidence hashes are recorded in
+[the current status](../../docs/Wayland-Implementation-Status.md).
 New runs build their probes from the cold build's source snapshot and run their
 lifecycle checks from its verified source archive. Ongoing checkout edits do not
 change the validation cohort. The shared extractor checks both the archive hash
@@ -67,7 +64,7 @@ python3 Packaging/Debian/build-wayland.py \
 
 The component alone does not provide the backend, applications or
 `nextspace-display-profile` helper required by the default greeter launcher.
-Earlier `packages.sh` X11-reference results are historical evidence and are
+Earlier X11-reference package results are historical evidence and are
 outside the current delivery scope. Installing these packages does not enable
 or replace the host display manager.
 

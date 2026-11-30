@@ -1,6 +1,5 @@
 /* Independent native toolkit comparison. SPDX-License-Identifier: MIT */
 #include <gtk/gtk.h>
-#include <gdk/x11/gdkx.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -14,13 +13,61 @@ static unsigned drag_repeat = 1;
 static bool initial_maximized, initial_fullscreen;
 static bool window_drag;
 static const char *window_title;
+static bool capture_pattern;
+static bool popup_controls;
+static unsigned clipboard_copies;
 static void install_window_keys(GtkWidget *window);
+
+static void popup_clicked(GtkButton *button, gpointer data)
+{
+  puts("{\"event\":\"popup-activate\"}"); fflush(stdout);
+  gtk_popover_popdown(GTK_POPOVER(data));
+}
+
+static void clipboard_text(GObject *object, GAsyncResult *result, gpointer data)
+{
+  GError *error = NULL;
+  char *text = gdk_clipboard_read_text_finish(GDK_CLIPBOARD(object), result, &error);
+  if (error) {
+    fprintf(stderr, "Clipboard read failed: %s\n", error->message);
+    g_error_free(error);
+    return;
+  }
+  char *encoded = g_base64_encode((const guchar *)(text ? text : ""), text ? strlen(text) : 0);
+  printf("{\"event\":\"clipboard-paste\",\"base64\":\"%s\"}\n", encoded);
+  fflush(stdout);
+  g_free(encoded); g_free(text);
+}
 
 static gboolean window_key(GtkEventControllerKey *controller, guint keyval,
     guint keycode, GdkModifierType state, gpointer data)
 {
   GtkWindow *window = data;
+  if (state & GDK_CONTROL_MASK) {
+    GdkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(window));
+    if (keyval == GDK_KEY_c) {
+      GString *text = g_string_new(NULL);
+      ++clipboard_copies;
+      for (unsigned i = 0; i < 4096; i++)
+        g_string_append_printf(text, "GtkProbe:%u:日本語\n", clipboard_copies);
+      gdk_clipboard_set_text(clipboard, text->str); g_string_free(text, TRUE);
+      printf("{\"event\":\"clipboard-copy\",\"count\":%u}\n", clipboard_copies);
+      fflush(stdout);
+      return TRUE;
+    }
+    if (keyval == GDK_KEY_v) {
+      gdk_clipboard_read_text_async(clipboard, NULL, clipboard_text, NULL);
+      return TRUE;
+    }
+  }
   switch (keyval) {
+  case GDK_KEY_p: {
+    GtkWidget *menu = g_object_get_data(G_OBJECT(window), "comparison-popup");
+    if (!menu) return FALSE;
+    gtk_widget_set_visible(menu, TRUE);
+    gtk_menu_button_popup(GTK_MENU_BUTTON(menu));
+    break;
+  }
   case GDK_KEY_m: gtk_window_maximize(window); break;
   case GDK_KEY_u: gtk_window_unmaximize(window); break;
   case GDK_KEY_f: gtk_window_fullscreen(window); break;
@@ -70,24 +117,13 @@ static void window_state(GObject *object, GParamSpec *property, gpointer data)
   fflush(stdout);
 }
 
-static gboolean x11_event(GdkDisplay *display, XEvent *event, void *data)
-{
-  if (window_drag && event->type == ConfigureNotify) {
-    printf("{\"event\":\"x11-configure\",\"x\":%d,\"y\":%d,\"width\":%d,\"height\":%d}\n",
-      event->xconfigure.x, event->xconfigure.y, event->xconfigure.width, event->xconfigure.height);
-    fflush(stdout);
-  }
-  if (event->type == ClientMessage && event->xclient.message_type ==
-      gdk_x11_get_xatom_by_name_for_display(display, "XdndFinished")) {
-    printf("{\"event\":\"xdnd-finished\",\"success\":%s}\n",
-      event->xclient.data.l[1] & 1 ? "true" : "false"); fflush(stdout);
-  }
-  return FALSE;
-}
-
 static void draw(GtkDrawingArea *area, cairo_t *cr, int width, int height, void *data)
 {
   cairo_set_source_rgb(cr, 0.75, 0.75, 0.75); cairo_paint(cr);
+  if (capture_pattern) {
+    cairo_set_source_rgb(cr, 0.25, 0.25, 0.25);
+    cairo_rectangle(cr, width / 2, 0, width - width / 2, height); cairo_fill(cr);
+  }
   cairo_set_source_rgb(cr, 0, 0, 0); cairo_set_font_size(cr, 18);
   cairo_move_to(cr, 20, 40); cairo_show_text(cr, "GTK native Wayland: text and thin lines");
   cairo_rectangle(cr, 20, 60, 761, 1); cairo_fill(cr);
@@ -205,8 +241,6 @@ static void install_drag_source(GtkWidget *area, GtkGesture *click)
 static void activate(GtkApplication *app, void *data)
 {
   GdkDisplay *display = gdk_display_get_default();
-  if ((drag_source_mode || window_drag) && GDK_IS_X11_DISPLAY(display))
-    g_signal_connect(display, "xevent", G_CALLBACK(x11_event), NULL);
   GtkWidget *window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), window_title ? window_title :
     drag_source_mode ? "GtkDragSource" : drag_target_mode ? "GtkDragTarget" : "GtkProbe");
@@ -216,6 +250,7 @@ static void activate(GtkApplication *app, void *data)
   g_signal_connect(window, "notify::maximized", G_CALLBACK(window_state), NULL);
   g_signal_connect(window, "notify::fullscreened", G_CALLBACK(window_state), NULL);
   GtkWidget *area = gtk_drawing_area_new();
+  if (popup_controls) gtk_widget_set_size_request(area, 801, 601);
   gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(area), draw, NULL, NULL);
   GtkGesture *click = gtk_gesture_click_new();
   g_signal_connect(click, "pressed", G_CALLBACK(pressed), window);
@@ -234,7 +269,29 @@ static void activate(GtkApplication *app, void *data)
     g_signal_connect(target, "drop", G_CALLBACK(drag_drop), NULL);
     gtk_widget_add_controller(area, GTK_EVENT_CONTROLLER(target));
   }
-  gtk_window_set_child(GTK_WINDOW(window), area);
+  GtkWidget *overlay = gtk_overlay_new();
+  gtk_overlay_set_child(GTK_OVERLAY(overlay), area);
+  GtkWidget *menu = gtk_menu_button_new();
+  gtk_menu_button_set_label(GTK_MENU_BUTTON(menu), "Popup");
+  gtk_widget_set_halign(menu, GTK_ALIGN_END); gtk_widget_set_valign(menu, GTK_ALIGN_END);
+  GtkWidget *popover = gtk_popover_new();
+  gtk_popover_set_has_arrow(GTK_POPOVER(popover), FALSE);
+  gtk_widget_add_css_class(popover, "comparison-popup");
+  GtkCssProvider *css = gtk_css_provider_new();
+  gtk_css_provider_load_from_string(css,
+    "popover.comparison-popup { margin: 0; padding: 0; }"
+    "popover.comparison-popup > contents { padding: 0; border: 0; box-shadow: none; }");
+  gtk_style_context_add_provider_for_display(display, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+  g_object_unref(css);
+  GtkWidget *action = gtk_button_new_with_label("Popup action");
+  gtk_widget_set_size_request(action, 200, 120);
+  g_signal_connect(action, "clicked", G_CALLBACK(popup_clicked), popover);
+  gtk_popover_set_child(GTK_POPOVER(popover), action);
+  gtk_menu_button_set_popover(GTK_MENU_BUTTON(menu), popover);
+  gtk_overlay_add_overlay(GTK_OVERLAY(overlay), menu);
+  gtk_widget_set_visible(menu, popup_controls);
+  g_object_set_data(G_OBJECT(window), "comparison-popup", menu);
+  gtk_window_set_child(GTK_WINDOW(window), overlay);
   if (initial_maximized) gtk_window_maximize(GTK_WINDOW(window));
   if (initial_fullscreen) gtk_window_fullscreen(GTK_WINDOW(window));
   gtk_window_present(GTK_WINDOW(window));
@@ -246,6 +303,8 @@ int main(int argc, char **argv)
     if (strcmp(argv[index], "--maximize") == 0) initial_maximized = true;
     else if (strcmp(argv[index], "--fullscreen") == 0) initial_fullscreen = true;
     else if (strcmp(argv[index], "--window-drag") == 0) window_drag = true;
+    else if (strcmp(argv[index], "--capture-pattern") == 0) capture_pattern = true;
+    else if (strcmp(argv[index], "--popup-controls") == 0) popup_controls = true;
     else if (strcmp(argv[index], "--title") == 0 && index + 1 < argc) window_title = argv[++index];
     else if (strcmp(argv[index], "--drag-source") == 0) drag_source_mode = true;
     else if (strcmp(argv[index], "--drag-target") == 0) drag_target_mode = true;

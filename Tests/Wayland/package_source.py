@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Rebuild a package from its source archive with downloads blocked."""
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -10,26 +9,29 @@ import sys
 import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Packaging/Debian'))
-from common import source_digest
+from common import digest, verify_source_snapshot
 
 
-def unpack_source(archive, receipt, destination):
+def unpack_source(archive, receipt, destination, *, version=None):
     """Verify and unpack the exact source inputs named by a package receipt."""
     original = json.loads(receipt.read_text())
-    assert hashlib.sha256(archive.read_bytes()).hexdigest() == original['source_sha256']
+    if version is not None and original['version'] != version:
+        raise ValueError('Source receipt version differs from the requested cohort')
+    if digest(archive) != original['source_sha256']:
+        raise ValueError(f'Source archive checksum differs: {archive}')
     destination.mkdir(parents=True)
     with tarfile.open(archive) as package:
         package.extractall(destination, filter='data')
     repo = destination / 'nextspace'
     manifest = repo / 'build-inputs.json'
     inputs = json.loads(manifest.read_text()) if manifest.exists() else original['inputs']
-    assert inputs == original['inputs'], 'Source manifest differs from its receipt'
-    files = {str(path.relative_to(repo)): path for path in repo.rglob('*') if path.is_file() or path.is_symlink()}
-    files.pop('build-inputs.json', None)
-    assert set(files) == set(inputs), 'Source archive has missing or unrecorded inputs'
-    for relative, path in files.items():
-        assert path.is_file() and path.resolve().is_relative_to(repo), relative
-        assert source_digest(path) == inputs[relative], relative
+    if inputs != original['inputs']:
+        raise ValueError('Source manifest differs from its receipt')
+    files = {str(path.relative_to(repo)) for path in repo.rglob('*') if path.is_file() or path.is_symlink()}
+    files.discard('build-inputs.json')
+    if files != set(inputs):
+        raise ValueError('Source archive has missing or unrecorded inputs')
+    verify_source_snapshot(repo, inputs)
     return repo, original
 
 
@@ -54,7 +56,8 @@ def run(archive, receipt, work, version, desktop=False):
             env=env, stdout=log, stderr=log, check=True)
     result = json.loads(((output / ('nextspace-desktop_' + version + '.json')) if desktop else
         next(output.glob('*.json'))).read_text())
-    assert result['inputs'] == original['inputs'], 'Source rebuild changed its inputs'
+    if result['inputs'] != original['inputs']:
+        raise ValueError('Source rebuild changed its inputs')
     binaries = dict(packages=result['packages']) if desktop else dict(
         binary=result['binary'], binary_sha256=result['binary_sha256'])
     (work / 'results.json').write_text(json.dumps(dict(source_inputs=len(result['inputs']),
@@ -72,8 +75,8 @@ if __name__ == '__main__':
     parser.add_argument('--extract-only', action='store_true', help='Only verify and unpack the receipt sources into work-dir')
     args = parser.parse_args()
     if args.extract_only:
-        repo, original = unpack_source(args.archive.resolve(), args.receipt.resolve(), args.work_dir.resolve())
-        assert original['version'] == args.version, 'Source receipt version differs from the requested cohort'
+        repo, _ = unpack_source(args.archive.resolve(), args.receipt.resolve(), args.work_dir.resolve(),
+            version=args.version)
         print(repo)
     else:
         run(args.archive.resolve(), args.receipt.resolve(), args.work_dir.resolve(), args.version, args.desktop)

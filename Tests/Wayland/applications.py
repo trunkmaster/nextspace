@@ -2,6 +2,8 @@
 import shlex
 import subprocess
 import json
+import sys
+from pathlib import Path
 
 
 def run(command, env, artifacts, programs, until):
@@ -27,19 +29,32 @@ def run(command, env, artifacts, programs, until):
         key(code, True); key(code, False)
         key(56, False)
 
+    clipboard = {}
+
     def copied_text():
         result = subprocess.run([programs["pasteboard"], "--export-text"], env=env, capture_output=True)
+        clipboard["export"] = dict(returncode=result.returncode, bytes=len(result.stdout),
+            prefix=result.stdout[:120].decode("utf-8", errors="replace"),
+            suffix=result.stdout[-120:].decode("utf-8", errors="replace"),
+            stderr=result.stderr.decode("utf-8", errors="replace"))
         assert result.returncode in (0, 1), result.stderr
         return result.stdout.decode("utf-8") if result.returncode == 0 else None
 
     def copy_selection():
-        subprocess.run([programs["pasteboard"], "--clear"], env=env, check=True)
+        def cleared():
+            result = subprocess.run([programs["pasteboard"], "--clear"], env=env)
+            clipboard["clear"] = dict(returncode=result.returncode)
+            if result.returncode == 75: return False  # EX_TEMPFAIL: another owner won.
+            result.check_returncode()
+            return True
+        until(cleared, "pasteboard sentinel ownership")
         shortcut(46)
 
     for name in ("Terminal", "TextEdit", "Review", "TimeMon"):
         executable = programs.get(name.lower())
         if not executable:
             continue
+        clipboard.clear()
         directory = artifacts / name
         directory.mkdir(parents=True, exist_ok=True)
         (directory / "failure.json").unlink(missing_ok=True)
@@ -50,10 +65,14 @@ def run(command, env, artifacts, programs, until):
             ready, typed = directory / "ready", directory / "typed"
             ready.unlink(missing_ok=True); typed.unlink(missing_ok=True)
             shell = directory / "shell.sh"
+            acknowledge_output = shlex.join([sys.executable,
+                str(Path(__file__).with_name('terminal_output.py').resolve()),
+                '--ack', str((directory / 'output-ack.json').resolve())])
             shell.write_text("#!/bin/sh\ni=0\nwhile [ $i -lt 400 ]; do\n"
                 "  printf '%04d native retained text\\n' \"$i\"\n  i=$((i + 1))\ndone\n"
                 f"touch {shlex.quote(str(ready.resolve()))}\n"
                 "while IFS= read -r line; do\n"
+                f"  {acknowledge_output} || exit 1\n"
                 f"  printf '%s\\n' \"$line\" >> {shlex.quote(str(typed.resolve()))}\n"
                 "done\n")
             shell.chmod(0o700)
@@ -117,10 +136,10 @@ def run(command, env, artifacts, programs, until):
                 until(ready.exists, "PTY output ready")
                 type_text("wayland\n")
                 until(lambda: typed.exists() and "wayland" in typed.read_text(), "native Terminal input reaches PTY")
+                # Copy is asynchronous; keep its sentinel until publication instead
+                # of clearing valid data and resending menu actions on every poll.
+                shortcut(30); copy_selection()
                 def terminal_text():
-                    # PTY echo can still arrive after the shell consumes input;
-                    # Terminal clears selection on output, so select after it settles.
-                    shortcut(30); copy_selection()
                     text = copied_text()
                     return text if text and "0399 native retained text" in text else None
                 baseline = until(terminal_text, "Terminal scrollback copied")
@@ -204,6 +223,12 @@ def run(command, env, artifacts, programs, until):
                     Image.frombytes('RGB', crop_size, before).save(directory / f'tail-{scale}-before.png')
                     before_frame = until(lambda: capture(scale, w), "Terminal complete frame before scrolling")
                     before_frame.save(directory / f'frame-{scale}-before.png')
+                    # The running-program indicator may change independently
+                    # of scrolling. Compare the content, scroller and resize bar;
+                    # native_frames.py already checks the title controls.
+                    repaint_bounds = (0, (w['frame_top'] * scale + 119) // 120,
+                                      before_frame.width, before_frame.height)
+                    before_repaint = before_frame.crop(repaint_bounds).tobytes()
                     assert command(f"pointer {w['x'] + 100} {w['y'] + 100}")["ok"]
                     assert command("scroll 1000")["ok"]
                     scrolled = until(lambda: (text if (text := visible_text()) not in (None, before) else None),
@@ -213,8 +238,8 @@ def run(command, env, artifacts, programs, until):
                     try:
                         until(lambda: visible_text() == before, "Terminal redraws the same tail after scrolling")
                         until(lambda: (frame := capture(scale, w)) is not None and
-                            frame.tobytes() == before_frame.tobytes(),
-                            "Terminal frame and scroller repaint identically after scrolling")
+                            frame.crop(repaint_bounds).tobytes() == before_repaint,
+                            "Terminal content and scroller repaint identically after scrolling")
                     finally:
                         returned = capture(scale, w)
                         if returned:
@@ -244,7 +269,7 @@ def run(command, env, artifacts, programs, until):
             try:
                 capture_process_failure(process, directory, 'failure-application')
                 (directory / "failure.json").write_text(json.dumps(dict(windows=command("windows"),
-                    exit_code=process.poll()), indent=2) + "\n")
+                    exit_code=process.poll(), clipboard=clipboard), indent=2) + "\n")
             except Exception as diagnostic_error:
                 (directory / 'failure-diagnostic.txt').write_text(repr(diagnostic_error) + '\n')
             raise

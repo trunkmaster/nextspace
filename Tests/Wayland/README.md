@@ -7,6 +7,25 @@ The current target is native Wayland only (user scope change, 2026-10-30).
 The production build excludes Window Maker, X11 sessions and Xwayland. Earlier
 compatibility results in this evidence history are outside the current scope.
 
+Automatic pull-request and master CI runs the `Wayland ARM64` workflow on
+Debian 13/aarch64, including native backend and desktop package lifecycle checks.
+The former GitHub X11 source/RPM workflows and CircleCI Fedora build are removed.
+Each uploaded artifact contains a tar archive that preserves Linux filename case,
+private fixture permissions and literal symlinks. The native archive retains logs
+and test results; the desktop archive also includes its package build inputs.
+
+Native and package consumer containers include GDB and add only `SYS_PTRACE`
+for failure diagnostics inside their private PID namespaces. `process_failure.py`
+requires a real stack from an owned live child, verifies the debugger detaches
+and checks that an exited child is not attached. Failure JSON distinguishes a
+collected stack from a missing debugger, denied attachment or debugger timeout.
+The diagnostic retains its fifteen-second deadline and disables debuginfod
+network requests. This does not alter installed desktop privileges.
+Its runtime inventory checks ELF headers before classifying mapped library-like
+paths. The regression keeps the loader cache and a non-ELF `.so` file mapped,
+excludes both from library evidence and retains real shared libraries. The package
+collector's strict ELF assertion remains unchanged.
+
 ## Reproduce on Linux or Docker
 
 ```sh
@@ -34,6 +53,33 @@ Headless fixtures use a private defaults database and user-library directory.
 This prevents an old backend in the user's `Library/Bundles` from shadowing
 the configured package or private runtime. System and local library paths
 still come from that runtime's GNUstep configuration.
+
+The native integration run also exercises GTK and Qt clipboard shortcuts in both
+directions with AppKit at all five densities. Each producer writes a distinct
+UTF-8 payload for each density; every transfer exceeds 64KiB. Exact data checks
+retain the original buffer-size and logical-pointer assertions. The probes use
+Ctrl-C/Ctrl-V, and the existing native probe publishes its text with `c`.
+The focused qualification rejects both the original Qt probe without clipboard
+support and a producer that acknowledges a new copy while reusing old text.
+The same GTK/Qt comparisons open a 200×120 native popup near the output edge,
+check its density and constraints, move its parent, then activate it through real
+pointer input. `p` opens the popup. GTK's `--popup-controls` allocates its menu
+button before presentation. An original-compositor control preserves the
+off-screen failure from a later positioner request; the fixed compositor passes
+all ten popup cases and keeps the clipboard checks unchanged. Each density also
+opens and activates another popup while its parent is partly visible and its
+center lies outside every output. These twenty popup cases cover output selection
+and pointer focus when GTK reuses a popup surface. Calibration mode preserves the
+existing 801×601 minimum, and the native reference window returns to its intended
+output after the comparisons.
+
+Native integration also checks the public `NSEvent` button number and event type
+for press, drag and release across all five densities. Forty cases cover the
+eight standard mouse buttons, producing 120 checked events with stable logical
+coordinates. Button numbers follow the [GNUstep event constructor contract](https://www.gnustep.org/resources/documentation/Developer/Gui/Reference/NSEvent.html):
+zero for left, one for right and two for middle. Extra buttons produce other-mouse
+drag events. Probe logging observes events before ordinary AppKit dispatch;
+the real NSTextField middle-click paste checks remain enabled.
 
 `source_links.py --artifacts ...` checks source snapshots and replay before a
 cold package build. It preserves all 57 cursor alias chains, rejects flattened
@@ -343,7 +389,9 @@ references and upstream license are retained in `artwork-originals/color-panel`.
 `color_picker_artwork.py` exercises the actual panel's four mode buttons at all
 five scales, compares their images and the main picker image, and quits normally.
 The pinned GNUstep subpickers report mode masks rather than enum values; the
-fixture records that existing behavior. Both this runner and `color_wheel.py`
+fixture records that existing behavior. Picker tabs are selected by their actual
+remote picker class, so bundle discovery order does not change the target. Both
+this runner and `color_wheel.py`
 use the shared setup in `color_panel.py`. The normal GUI build renders qualified
 symbols from `Libraries/gnustep/Artwork.svg` before building the picker bundles.
 `magnifier_fidelity.py` protects the original magnifier's circular rim, split
@@ -451,11 +499,8 @@ readiness event before sending input. It requires Poppler and Ghostscript,
 included in the test image.
 `gpbs-startup.json` retains readiness replies and server state for startup
 failures; the readiness deadline is unchanged.
-`x11-workspace.py --printing-probe ...` reuses its existing unprivileged
-Workspace/Xvfb setup for both printing orientations. A bare Xvfb display does
-not provide GNUstep's normal window-manager startup contract. These tests do
-not spool a physical print job; broader application print workflows and physical
-queues remain separate qualification gates.
+These tests do not spool a physical print job; broader application print workflows
+and physical queues remain separate qualification gates.
 
 `event_queue.py --compositor ... --probe ... --artifacts ...` exercises six
 backend event-delivery contracts: nested reply loops, selective waits, unmatched
@@ -497,7 +542,7 @@ Terminal, TextEdit, Review and TimeMon inside another disposable container:
 
 ```sh
 docker build -f Tests/Wayland/Dockerfile.native-stack -t nextspace-native-stack-test .
-docker run --rm --init -v "$PWD/wayland-native-results:/results" \
+docker run --rm --init --cap-add=SYS_PTRACE -v "$PWD/wayland-native-results:/results" \
   -e NEXTSPACE_WAYLAND_BUILD_DIR=/results nextspace-native-stack-test
 ```
 
@@ -729,21 +774,17 @@ failure without weakening behavior assertions or deadlines.
   exact restoration and removal of the fullscreen output also pass in the
   staged modern runtime. Classic-runtime and real-display qualification remain
   separate gates.
-- `title_layout.py` uses the compositor's actual layout helper and an isolated
-  Xvfb/Xft reference built from the original Window Maker functions. It checks
+- `title_layout.py` uses the compositor's actual layout helper and fixed
+  references captured from the original Window Maker functions and Xft. It checks
   density-independent metrics, prefix/tail shortening, intact Unicode clusters,
   malformed UTF-8 and actual ink at all five scales. The generated GPL reference
   retains the original notices and is separate from the MIT compositor.
   Both the legacy monochrome default and `--antialiased` mode compare ASCII
-  metrics and exact 1x glyph pixels with Xft. Xvfb is included in the test image.
-- `font_config.py` compares matched Fontconfig properties with actual Xft:
-  global antialias/hinting rules, explicit face files, hinting/autohint/bitmap
-  settings and the legacy antialias fallback. Metrics stay logical across five
-  densities; complete 1x glyph pixels match, and CJK font fallback is checked.
-  Matrix, variation and subpixel properties, legacy XLFD names and complete
-  frame raster parity remain open.
+  metrics and exact 1x glyph pixels. The [reference manifest and maintenance
+  instructions](fixtures/title-reference/README.md) pin source/font hashes and
+  rendering options. Native CI does not start or require an X server.
 - `title_appearance.py` checks actual trusted-shell font/antialias/justification
-  changes against original Xft glyph pixels, including explicit hinting and
+  changes against the same fixed original glyph pixels, including explicit hinting and
   face-file changes, an actually stopped
   application, all five densities, shell replacement, invalid inputs and four
   Objective-C run-loop modes. `--legacy-compositor` additionally verifies that
@@ -954,7 +995,13 @@ failure without weakening behavior assertions or deadlines.
   actual odd-size buffer extents and identical logical clicks at all five densities.
   Their test windows omit toolkit frames to make the coordinate comparison explicit.
 - On the complete runtime, type into Terminal's PTY, select/copy 400 lines of
-  scrollback and retain those contents across all five densities. Open a plain-text
+  scrollback and retain those contents across all five densities. The owned shell
+  waits for a genuine cursor-position report before publishing its typed marker;
+  this proves Terminal parsed the preceding output and echo. `terminal_output.py`
+  consumes the response without echo and restores the original TTY settings.
+  Issue Select All/Copy once after that barrier, then poll without resetting the
+  clipboard. The original content assertions and deadlines remain unchanged.
+  Open a plain-text
   document in TextEdit, replace its contents, save it and change density without
   altering the saved text. Open a known PNG in Review and verify all four quadrant
   colors and native buffer extents through the density matrix.
@@ -1144,11 +1191,12 @@ coalesces before AppKit deactivation, including modal and tracking run loops.
 | 3–4 | Native Workspace without Window Maker, shell reconnect, window levels/hide/shade/miniaturization, Dock/IconYard/desktops and real file operations; Display/Screen transaction controls and timeout rollback; native bundled applications, printing/readback, original-referenced artwork and keyboard accessibility | Physical gamma, input devices and mixed-monitor interaction |
 | 5–6 | Native-only session/backend packages, private bus and user-service environment, real systemd/greetd/PAM login/logout and hooks, lock/power software checks, portals/PipeWire capture, cold build/offline rebuild, clean installation/live upgrade/removal, independent package audit and repeated ARM headless CPU/memory/latency comparisons | Supported physical suspend/resume, VT/GPU validation, physical frame timing and hardware performance thresholds, artwork redistribution permission and release/default promotion |
 
-The native105/native106 product cohort passes cold build, offline replay and an
+The earlier native105/native106 product cohort passed cold build, offline replay and an
 independently audited uninterrupted installation/live-upgrade/removal lifecycle:
-six packages, 170 ARM64 ELFs and 510 successful result reports. The existing Lima
-guest runs native106 and passes the installed system-login/logout cycle. Earlier
-native100 component evidence covers thirty real-server device-volume/mute actions
+six packages, 170 ARM64 ELFs and 510 successful result reports. The existing 2 GiB
+Lima guest now runs the audited `0496e814` ci2 packages and passes the unchanged
+installed system-login/logout cycle. Earlier native100 component evidence covers
+thirty real-server device-volume/mute actions
 and thirty per-application playback/recording volume/mute actions at five densities.
 The headless performance comparison covers three repetitions per Wayland package
 version and two observer-off controls, with 120 phases and 38,400 offered inputs.
@@ -1200,7 +1248,7 @@ preserved as verified archives under `.build/history/`, with receipts, per-path
 manifests and restoration instructions. Working VMs, current ARM diagnostics and
 the current/comparison package cohorts remain available for continued refinement.
 
-The earlier `packages.sh` fixture qualified the isolated compositor/supervisor
+The removed compositor-only fixture qualified the isolated compositor/supervisor
 component and included an X11 reference before the Wayland-only scope change.
 Those compatibility results are historical. Use `desktop-packages.sh` for the
 complete native desktop lifecycle. Package fixtures require a fresh disposable
@@ -1273,7 +1321,7 @@ Preferences saved its modifier changes, while the test restored only the live
 compositor state. The session correctly reapplied those saved modifiers. The test
 now restores the actual controls before testing desktop shortcuts, checks the
 compositor's authoritative desktop and waits for Workspace's notification.
-The corrected Workspace/Preferences/OpenUp workflow and default X11 lifecycle pass.
+The corrected Workspace/Preferences/OpenUp workflow passes on native Wayland.
 
 `login_auth.py` checks the production Foundation greetd transport against a
 synthetic root peer. Its 16 cases cover fragmented framing, all PAM message
@@ -1534,6 +1582,12 @@ defaults lock. The native server must exit successfully and release it. Both the
 standalone build and installed/upgraded package lifecycles compile and run this
 regression; it needs no display or compositor. The delay library is a test
 fixture and is not part of the installed runtime.
+
+Its standalone storage checks use `PasteboardProbe --clear-race` to insert a real
+competing writer between declaration and reset. Stale data must stay rejected,
+the newer writer must survive, and a fresh reset must succeed. `--clear` reports
+EX_TEMPFAIL (75) only when ownership changes; application copy fixtures retry
+that case with bounded polling and fail other errors immediately.
 
 `file_operation_conflicts.py` checks Copy, Link and Move with Stop, controller
 disconnect, Skip All and Overwrite All against owned existing files. It verifies

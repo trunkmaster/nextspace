@@ -43,9 +43,11 @@ def fetch(repo, destination, specification):
                 shutil.copyfile(bundled, pending)
             else:
                 subprocess.run(['curl', '-fLsS', specification['source'], '-o', str(pending)], check=True)
-            assert digest(pending) == specification['sha256'], archive.name
+            if digest(pending) != specification['sha256']:
+                raise ValueError(f'Archive checksum differs: {pending}')
             pending.replace(archive)
-    assert digest(archive) == specification['sha256'], archive.name
+    if digest(archive) != specification['sha256']:
+        raise ValueError(f'Archive checksum differs: {archive}')
     return archive
 
 
@@ -58,7 +60,8 @@ def unpack(archive, source):
             subprocess.run(['tar', 'xf', str(archive), '--strip-components=1', '-C', str(unpacked)], check=True)
             (unpacked / marker.name).write_text(json.dumps(source_hashes(unpacked), sort_keys=True) + '\n')
             unpacked.rename(source)
-    assert json.loads(marker.read_text()) == source_hashes(source), f'Modified source cache: {source}'
+    if not marker.is_file() or json.loads(marker.read_text()) != source_hashes(source):
+        raise ValueError(f'Modified source cache: {source}')
 
 
 def build(repo, destination):

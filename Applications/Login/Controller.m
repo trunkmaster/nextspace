@@ -20,542 +20,186 @@
 //
 
 #import "Controller.h"
-#import "UserSession.h"
+#include <pwd.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <security/pam_appl.h>
+#include <stdlib.h>
+#include <string.h>
 
-#import <unistd.h>
-#import <fcntl.h>
-#import <sys/ioctl.h>
+#include <systemd/sd-bus.h>
+#include <wayland-client.h>
+#include "ext-session-lock-v1-client-protocol.h"
 
-#ifdef __FreeBSD__
-#import <sys/consio.h>  // for changing VT
-#endif
-
-#import <SystemKit/OSEDisplay.h>
-#import <SystemKit/OSEScreen.h>
-#import <SystemKit/OSEMouse.h>
-
-static NSString *PAMAuthenticationException = @"PAMAuthenticationException";
-static NSString *PAMAccountExpiredException = @"PAMAccountExpiredException";
-static NSString *PAMCredentialsException = @"PAMCredentialsException";
-static NSString *PAMPermissionDeniedException = @"PAMPermissionDeniedException";
-static NSString *PAMSessionOpeningException = @"PAMSessionOpeningException";
-
-LoginExitCode panelExitCode;
-
-//=============================================================================
-// Manage user sessions
-//=============================================================================
-@implementation Controller (UserSession)
-
-// This methods runs in session thread or with performSelectorOnMainThread.
-// In the latter case modal mode works without correct buttons update.
-- (void)observeValueForKeyPath:(NSString *)keyPath
-                      ofObject:(id)object
-                        change:(NSDictionary *)change
-                       context:(void *)context
-{
-  UserSession *session = context;
-
-  NSLog(@"KVO: changed path %@. Exit status: %li. Thread: %@", keyPath, session.exitStatus,
-        [NSThread currentThread]);
-
-  if ([session isKindOfClass:[UserSession class]] == NO) {
-    NSLog(@"Session is not kind of class UserSession, skip it.");
-    return;
-  }
-
-  if (session.isRunning != NO) {
-    NSLog(@"Session still running, skip it.");
-    return;
-  }
-
-  if (session.exitStatus == ShutdownExitCode) {
-    panelExitCode = ShutdownExitCode;
-    [self shutDown:self];
-  } else if (session.exitStatus == RebootExitCode) {
-    panelExitCode = RebootExitCode;
-    [self restart:self];
-  } else if (session.exitStatus != 0) {
-    [self runAlertPanelForSession:session];
-  } else {
-    [self closeUserSession:session];
-  }
-}
-
-- (void)openSessionForUser:(NSString *)user
-{
-  UserSession *session;
-
-  if ([userSessions objectForKey:user]) {
-    NSLog(@"Session for user '%@' already opened.", user);
-    return;
-  }
-
-  session = [[UserSession alloc] initWithOwner:self name:user defaults:(NSDictionary *)prefs];
-  [session readSessionScript];
-  [session addObserver:self
-            forKeyPath:@"isRunning"
-               options:NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld
-               context:session];
-  [userSessions setObject:session forKey:user];  // remember user session
-  [session release];
-
-  [self runUserSession:session];
-
-  NSLog(@"(openSessionForUser:) session was STARTED!");
-}
-
-- (void)runUserSession:(UserSession *)session
-{
-  if (session.run_queue == NULL) {
-    session.run_queue = dispatch_queue_create("ns.login.session", DISPATCH_QUEUE_CONCURRENT);
-  }
-
-  dispatch_async(session.run_queue, ^{
-    NSLog(@"(runUserSesion:) Session Log - %@", session.sessionLog);
-
-    [session launchSessionScript];
-    // [session performSelectorOnMainThread:@selector(setRunning:)
-    //                           withObject:[NSNumber numberWithBool:YES]
-    //                        waitUntilDone:YES];
-    // sleep(1);
-    // [session performSelectorOnMainThread:@selector(setRunning:)
-    //                           withObject:[NSNumber numberWithBool:NO]
-    //                        waitUntilDone:YES];
-
-    NSLog(@"(runUserSession:) session was FINISHED! Is running: %@",
-          session.isRunning ? @"YES" : @"NO");
-  });
-}
-
-- (void)closeUserSession:(UserSession *)session
-{
-  NSInteger exitStatus = session.exitStatus;
-
-  NSLog(@"Session WILL close for user \'%@\' [%lu] exitStatus: %lu", session.userName,
-        [session retainCount], exitStatus);
-
-  if ([userSessions objectForKey:session.userName] == nil) {
-    return;
-  }
-
-  [session removeObserver:self forKeyPath:@"isRunning"];
-
-  // Do not close PAM session and show window if session aimed to be restarted.
-  // Session will be restarted in GCD queue (openSessionForUser:)
-  if (session.isRunning == NO) {
-    [userSessions removeObjectForKey:session.userName];
-    pam_close_session(PAM_handle, 0);
-    pam_end(PAM_handle, 0);
-
-    // TODO: actually this doesn't make sense because no multiple session handling
-    // implemented yet. Leave it for the future.
-    if ([[userSessions allKeys] count] == 0) {
-      if (exitStatus != ShutdownExitCode && exitStatus != RebootExitCode) {
-        isWindowActive = YES;
-        [self setWindowVisible:YES];
-      }
-    }
-  } else {
-    NSLog(@"closeUserSession: session still running - will not be closed.");
-  }
-}
-
-- (void)runAlertPanelForSession:(UserSession *)session
-{
-  alert = [[NXTAlert alloc]
-        initWithTitle:@"Login"
-              message:@"Session finished with error.\n\n"
-                       "Click \"Restart\" to return to Workspace, "
-                       "click \"Quit\" to close your applications, "
-                       "click \"Explain\" to get more information about session failure."
-        defaultButton:@"Restart"
-      alternateButton:@"Quit"
-          otherButton:@"Explain"];
-
-  [alert setButtonsTarget:self];
-  [alert setButtonsAction:@selector(alertButtonPressed:)];
-  alert.representedObject = session;
-
-  NSLog(@"Console log for %@ - %@", session.userName, session.sessionLog);
-
-  [alert show];
-}
-
-- (void)alertButtonPressed:(id)sender
-{
-  UserSession *session = alert.representedObject;
-  NSInteger buttonTag = [sender tag];
-
-  if (buttonTag == NSAlertDefaultReturn || buttonTag == NSAlertAlternateReturn) {
-    [[alert panel] close];
-    [alert release];
-  }
-
-  switch (buttonTag) {
-    case NSAlertDefaultReturn:  // Restart
-      [self runUserSession:session];
-      break;
-    case NSAlertAlternateReturn:  // Quit
-      // At this point only applications with visible windows will be killed
-      [self closeAllXClients];
-      [self closeUserSession:session];
-      break;
-    case NSAlertOtherReturn:
-      // NSLog(@"Alert Panel: show console.log contents.");
-      [NSBundle loadNibNamed:@"ConsoleLog" owner:self];
-      if (consoleLogView) {
-        // NSLog(@"Adding accessory view to Alert Panel.");
-        NSTextView *textView = [consoleLogView documentView];
-        [textView setFont:[NSFont userFixedPitchFontOfSize:10.0]];
-        [textView setString:[NSString stringWithContentsOfFile:session.sessionLog]];
-        [alert setAccessoryView:consoleLogView];
-        [sender setEnabled:NO];
-      }
-      return;
-    default:
-      NSLog(@"Alert Panel: user has made a strange choice!");
-  }
-}
-
+@interface GSDisplayServer (LoginLockDisplay)
+- (struct wl_display *)nativeWaylandDisplay;
 @end
 
-//=============================================================================
-// X Window System
-//=============================================================================
-@implementation Controller (XWindowSystem)
+struct NativeLoginLock {
+  struct wl_display *display;
+  struct ext_session_lock_manager_v1 *manager;
+  struct ext_session_lock_v1 *lock;
+  BOOL acknowledged;
+};
 
-static int catchXErrors(Display *dpy, XErrorEvent *event) { return 0; }
-
-// --- General
-- (void)initXApp
+static void lockGlobal(void *data, struct wl_registry *registry, uint32_t name,
+                       const char *interface, uint32_t version)
 {
-  GSDisplayServer *xServer = GSCurrentServer();
-
-  xDisplay = [xServer serverDevice];
-  xScreen = DefaultScreen(xDisplay);
-  xRootWindow = RootWindow(xDisplay, xScreen);
-  xPanelWindow = (Window)[xServer windowDevice:[window windowNumber]];
+  struct NativeLoginLock *state = data;
+  if (strcmp(interface, ext_session_lock_manager_v1_interface.name) == 0)
+    state->manager = wl_registry_bind(registry, name, &ext_session_lock_manager_v1_interface, 1);
 }
 
-- (void)setRootWindowBackground
+static void lockGlobalRemoved(void *data, struct wl_registry *registry, uint32_t name) {}
+static const struct wl_registry_listener lockRegistry = {lockGlobal, lockGlobalRemoved};
+
+static void lockAcknowledged(void *data, struct ext_session_lock_v1 *lock)
 {
-  XSetWindowAttributes winattrs;
-
-  winattrs.cursor = XCreateFontCursor(xDisplay, XC_left_ptr);
-  XChangeWindowAttributes(xDisplay, xRootWindow, CWCursor, &winattrs);
-
-  [self.systemScreen setBackgroundColorRed:83.0 / 255.0 green:83.0 / 255.0 blue:116.0 / 255.0];
+  ((struct NativeLoginLock *)data)->acknowledged = YES;
 }
 
-- (void)setWindowVisible:(BOOL)flag
+static void lockFinished(void *data, struct ext_session_lock_v1 *lock)
 {
-  if ([self isNativeLogin]) {
-    if (flag) { [window center]; [window makeKeyAndOrderFront:self]; }
-    else [window orderOut:self];
-    return;
+  /* The supervisor can recover with a fresh capability. */
+  exit(1);
+}
+
+static const struct ext_session_lock_v1_listener lockListener = {lockAcknowledged, lockFinished};
+
+static struct NativeLoginLock *beginScreenLock(GSDisplayServer *server)
+{
+  if (![server respondsToSelector:@selector(nativeWaylandDisplay)]) return NULL;
+  struct wl_display *display = [server nativeWaylandDisplay];
+  if (!display) return NULL;
+  struct NativeLoginLock *state = calloc(1, sizeof(*state));
+  if (!state) return NULL;
+  state->display = display;
+  struct wl_registry *registry = wl_display_get_registry(state->display);
+  if (registry) {
+    wl_registry_add_listener(registry, &lockRegistry, state);
+    int synced = wl_display_roundtrip(state->display);
+    wl_registry_destroy(registry);
+    if (synced >= 0 && state->manager) {
+      state->lock = ext_session_lock_manager_v1_lock(state->manager);
+      ext_session_lock_manager_v1_destroy(state->manager);
+      if (state->lock && ext_session_lock_v1_add_listener(state->lock, &lockListener, state) == 0) {
+        wl_display_flush(state->display);
+        return state;
+      }
+    }
   }
-  [self clearFields];
-  if (flag) {
-    [self setRootWindowBackground];
-    [window center];
-    [window makeKeyAndOrderFront:self];
-
-    XSetInputFocus(xDisplay, xPanelWindow, RevertToPointerRoot, CurrentTime);
-    XGrabKeyboard(xDisplay, xPanelWindow, False, GrabModeAsync, GrabModeAsync, CurrentTime);
-  } else {
-    XUngrabKeyboard(xDisplay, CurrentTime);
-    [window orderOut:self];  // to prevent altert panels to show window
-    XWithdrawWindow(xDisplay, xPanelWindow, xScreen);
-  }
-  XFlush(xDisplay);
+  free(state);
+  return NULL;
 }
 
-- (void)closeAllXClients
+struct UnlockPrompt {
+  Controller *controller;
+  NSString *password;
+  BOOL usedPassword;
+  BOOL cancelled;
+};
+
+static int unlockConversation(int count, const struct pam_message **messages,
+                              struct pam_response **answer, void *context)
 {
-  Window dummywindow;
-  Window *children;
-  unsigned int nchildren = 0;
-  unsigned int i;
-  XWindowAttributes attr;
-
-  XSync(xDisplay, 0);
-  XSetErrorHandler(catchXErrors);
-  XQueryTree(xDisplay, xRootWindow, &dummywindow, &dummywindow, &children, &nchildren);
-
-  for (i = 0; i < nchildren; i++) {
-    if (XGetWindowAttributes(xDisplay, children[i], &attr) && (attr.map_state != IsUnmapped)) {
-      // children[i] = XmuClientWindow(xDisplay, children[i]);
-      XKillClient(xDisplay, children[i]);
-      // XDestroyWindow(xDisplay, children[i]);
+  struct UnlockPrompt *prompt = context;
+  if (count <= 0 || count > PAM_MAX_NUM_MSG) return PAM_CONV_ERR;
+  struct pam_response *responses = calloc(count, sizeof(*responses));
+  if (!responses) return PAM_BUF_ERR;
+  for (int i = 0; i < count; i++) {
+    const struct pam_message *message = messages[i];
+    NSString *response = nil;
+    if (message->msg_style == PAM_PROMPT_ECHO_OFF && !prompt->usedPassword) {
+      prompt->usedPassword = YES;
+      response = prompt->password;
     } else {
-      children[i] = 0;
+      NSString *kind;
+      switch (message->msg_style) {
+        case PAM_PROMPT_ECHO_OFF: kind = @"secret"; break;
+        case PAM_PROMPT_ECHO_ON: kind = @"visible"; break;
+        case PAM_TEXT_INFO: kind = @"info"; break;
+        case PAM_ERROR_MSG: kind = @"error"; break;
+        default: goto failed;
+      }
+      NSString *label = message->msg ? [NSString stringWithUTF8String:message->msg] : nil;
+      if (!label) goto failed;
+      NSMutableDictionary *request = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+        kind, @"auth_message_type", label, @"auth_message", nil];
+      [prompt->controller performSelectorOnMainThread:@selector(loginServicePrompt:)
+        withObject:request waitUntilDone:YES];
+      if ([[request objectForKey:@"cancelled"] boolValue]) {
+        prompt->cancelled = YES;
+        goto failed;
+      }
+      response = [request objectForKey:@"response"];
+      if ((message->msg_style == PAM_PROMPT_ECHO_OFF || message->msg_style == PAM_PROMPT_ECHO_ON) && !response)
+        goto failed;
     }
+    if (response && !(responses[i].resp = strdup([response UTF8String]))) goto failed;
   }
-
-  XFree((char *)children);
-
-  XSync(xDisplay, 0);
-  XSetErrorHandler(NULL);
-}
-
-//============================================================================
-// OSEScreen events
-//============================================================================
-- (void)lidDidChange:(NSNotification *)aNotif
-{
-  OSEDisplay *builtinDisplay = nil;
-  BOOL isLidClosed = NO;
-
-  NSLog(@"lidDidChange: %@", aNotif.userInfo);
-
-  if (aNotif.userInfo) {
-    NSNumber *lidValue = aNotif.userInfo[@"LidIsClosed"];
-    if (lidValue) {
-      isLidClosed = [lidValue boolValue];
-    }
-  } else {
-    isLidClosed = [self.systemScreen isLidClosed];
-  }
-
-  for (OSEDisplay *d in [self.systemScreen allDisplays]) {
-    if ([d isBuiltin] != NO) {
-      builtinDisplay = d;
-      break;
-    }
-  }
-
-  if (builtinDisplay) {
-    if (isWindowActive != NO && [window isVisible]) {
-      [self setWindowVisible:NO];
-    }
-
-    if (isLidClosed == NO && ![builtinDisplay isActive]) {
-      NSLog(@"activating display %@", [builtinDisplay outputName]);
-      [self.systemScreen activateDisplay:builtinDisplay];
-    } else if (isLidClosed != NO && [builtinDisplay isActive]) {
-      NSLog(@"DEactivating display %@", [builtinDisplay outputName]);
-      [self.systemScreen deactivateDisplay:builtinDisplay];
-    }
-
-    NSLog(@"OSEScreen size: %.0f x %.0f", [self.systemScreen sizeInPixels].width,
-          [self.systemScreen sizeInPixels].height);
-
-    if (isWindowActive != NO && NSEqualSizes([self.systemScreen sizeInPixels], NSZeroSize) == NO) {
-      [self setWindowVisible:YES];
-    }
-  }
-}
-
-// --- Busy cursor
-- (void)setBusyCursor
-{
-  XcursorCursors *cursors;
-
-  if (busy_cursor != NULL) {
-    [self destroyBusyCursor];
-  }
-
-  cursors = XcursorLibraryLoadCursors(xDisplay, "watch");
-  fprintf(stderr, "[Busy Cursor] loaded %i cursors\n", cursors->ncursor);
-  busy_cursor = XcursorAnimateCreate(cursors);
-  XcursorCursorsDestroy(cursors);
-
-  busyTimer = [NSTimer timerWithTimeInterval:0.02
-                                      target:self
-                                    selector:@selector(animateBusyCursor:)
-                                    userInfo:nil
-                                     repeats:YES];
-  // [self animateBusyCursor:nil];
-  [busyTimer fire];
-}
-
-- (void)destroyBusyCursor
-{
-  Cursor arrow_cursor;
-
-  if (busyTimer != nil && [busyTimer isKindOfClass:[NSTimer class]] && [busyTimer isValid]) {
-    [busyTimer invalidate];
-  }
-  XcursorAnimateDestroy(busy_cursor);
-  busy_cursor = NULL;
-
-  arrow_cursor = XCreateFontCursor(xDisplay, XC_left_ptr);
-  XDefineCursor(xDisplay, xRootWindow, arrow_cursor);
-  XDefineCursor(xDisplay, xPanelWindow, arrow_cursor);
-  XFreeCursor(xDisplay, arrow_cursor);
-}
-
-- (void)animateBusyCursor:(NSTimer *)timer
-{
-  Cursor xcursor = XcursorAnimateNext(busy_cursor);
-
-  fprintf(stderr, "[Animate] cursor %i\n", busy_cursor->sequence);
-
-  XDefineCursor(xDisplay, xRootWindow, xcursor);
-  XDefineCursor(xDisplay, xPanelWindow, xcursor);
-
-  XFlush(xDisplay);
-}
-
-@end
-
-//=============================================================================
-// Application preferences
-//=============================================================================
-@implementation Controller (Preferences)
-
-- (NSString *)lastLoggedInUser
-{
-  if (LoginIsScreenLock()) return [self lockedUser];
-  if ([[self loginPreference:@"RememberLastLoggedInUser"] integerValue] == 1) {
-    return [self isNativeLogin] ? [[NSUserDefaults standardUserDefaults] stringForKey:@"NativeLastLoggedInUser"] :
-      [prefs objectForKey:@"LastLoggedInUser"];
-  }
-
-  return nil;
-}
-
-- (void)setLastLoggedInUser:(NSString *)username
-{
-  if ([self isNativeLogin]) {
-    [[NSUserDefaults standardUserDefaults] setObject:username ?: @"" forKey:@"NativeLastLoggedInUser"];
-    [[NSUserDefaults standardUserDefaults] synchronize];
-    return;
-  }
-  [prefs setObject:username == nil ? @"" : [NSString stringWithString:username]
-            forKey:@"LastLoggedInUser"];
-}
-
-@end
-
-//=============================================================================
-// PAM operations
-//=============================================================================
-@implementation Controller (PAMAuth)
-
-int ConversationFunction(int num_msg, const struct pam_message **msg, struct pam_response **resp,
-                         void *appdata_ptr)
-{
-  if (num_msg != 1) {
-    NSLog(@"PAM: 0 messages was sent to conversation function.");
-    return -1;
-  }
-
-  // *resp = malloc(sizeof(struct pam_response));
-  *resp = malloc(sizeof(struct pam_response));
-  if (!*resp) {
-    NSLog(@"PAM: out of memory, terminating");
-    exit(0);
-  } else {
-    memset(*resp, 0, sizeof(struct pam_response));
-  }
-
-  (*resp)[0].resp = strdup([[[NSApp delegate] password] cString]);
-  (*resp)[0].resp_retcode = 0;
-
+  *answer = responses;
   return PAM_SUCCESS;
+
+failed:
+  for (int i = 0; i < count; i++) {
+    if (responses[i].resp) explicit_bzero(responses[i].resp, strlen(responses[i].resp));
+    free(responses[i].resp);
+  }
+  free(responses);
+  return PAM_CONV_ERR;
 }
 
-- (BOOL)authenticateUser:(NSString *)user
+static NSArray *loginAccounts(void)
 {
-  struct pam_conv conv;
-
-  conv.conv = ConversationFunction;
-  if (pam_start("login", [user cString], &conv, &PAM_handle) != PAM_SUCCESS) {
-    NSLog(@"Failed to initialize PAM");
-    return NO;
+  unsigned int minimum = 1000, maximum = 60000;
+  FILE *definitions = fopen("/etc/login.defs", "r");
+  if (definitions) {
+    char line[256];
+    while (fgets(line, sizeof(line), definitions)) {
+      if (sscanf(line, " UID_MIN %u", &minimum) == 1) continue;
+      sscanf(line, " UID_MAX %u", &maximum);
+    }
+    fclose(definitions);
   }
 
-  pam_putenv(PAM_handle, "XDG_SESSION_TYPE=x11");
-  pam_putenv(PAM_handle, "XDG_SESSION_CLASS=user");
-  pam_putenv(PAM_handle, "XDG_SESSION_DESKTOP=NextSpace"); // optional
-  pam_putenv(PAM_handle, "XDG_SEAT=seat0");
-  pam_set_item(PAM_handle, PAM_XDISPLAY, ":0");
-
-  NS_DURING
-  {
-    [self authenticateWithHandle:PAM_handle];
-    [self establishAccountManagementWithHandle:PAM_handle];
-    [self establishCredentialsWithHandle:PAM_handle];
-    [self setLastLoggedInUser:user];
-    [self openSessionWithHandle:PAM_handle];
-    return YES;
+  NSMutableSet *names = [NSMutableSet set];
+  struct passwd *account;
+  setpwent();
+  while ((account = getpwent())) {
+    if (account->pw_uid == 0 || account->pw_uid > maximum) continue;
+    /* Keep existing home accounts whose IDs predate this system's UID_MIN. */
+    if (account->pw_uid < minimum && strncmp(account->pw_dir, "/home/", 6) != 0) continue;
+    NSString *shell = [[NSString stringWithUTF8String:account->pw_shell] lastPathComponent];
+    if ([shell isEqual:@"nologin"] || [shell isEqual:@"false"]) continue;
+    NSString *name = [NSString stringWithUTF8String:account->pw_name];
+    if ([name length]) [names addObject:name];
   }
-  NS_HANDLER
-  {
-    pam_end(PAM_handle, 0);
-    return NO;
-  }
-  NS_ENDHANDLER
+  endpwent();
+  return [[names allObjects] sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)];
 }
 
-// It is needed by ConversationFunction()
-- (NSString *)password
+/* The display manager authenticates and activates the other user's session. */
+static BOOL displayManagerSwitch(NSString *user)
 {
-  return [password stringValue];
-}
-
-- (void)authenticateWithHandle:(pam_handle_t *)handle
-{
-  int ret;
-
-  if ((ret = pam_authenticate(handle, 0)) != PAM_SUCCESS) {
-    NSLog(@"PAM error: %s", pam_strerror(handle, ret));
-    [NSException raise:PAMAuthenticationException format:nil];
+  const char *seat = getenv("XDG_SEAT_PATH");
+  if (!seat || !sd_bus_object_path_is_valid(seat)) return NO;
+  sd_bus *bus = NULL;
+  int result = sd_bus_open_system(&bus);
+  if (result >= 0) result = sd_bus_set_method_call_timeout(bus, user ? 5000000 : 500000);
+  int canSwitch = 0;
+  if (result >= 0 && user) {
+    result = sd_bus_call_method(bus, "org.freedesktop.DisplayManager", seat,
+      "org.freedesktop.DisplayManager.Seat", "SwitchToUser", NULL, NULL, "ss", [user UTF8String], "");
+  } else if (result >= 0) {
+    result = sd_bus_get_property_trivial(bus, "org.freedesktop.DisplayManager", seat,
+      "org.freedesktop.DisplayManager.Seat", "CanSwitch", NULL, 'b', &canSwitch);
   }
+  sd_bus_unref(bus);
+  return result >= 0 && (user || canSwitch);
 }
 
-- (void)establishAccountManagementWithHandle:(pam_handle_t *)handle
-{
-  switch (pam_acct_mgmt(handle, 0)) {
-    case PAM_ACCT_EXPIRED:
-      NSLog(@"PAM: Account expired.");
-      [NSException raise:PAMAccountExpiredException format:nil];
-      break;
-    case PAM_AUTH_ERR:
-      NSLog(@"PAM: Error.");
-      [NSException raise:PAMAuthenticationException format:nil];
-      break;
-    case PAM_PERM_DENIED:
-      NSLog(@"PAM: Permission denied.");
-      [NSException raise:PAMPermissionDeniedException format:nil];
-      break;
-    case PAM_USER_UNKNOWN:  // hide the fact that the user is unknown
-      NSLog(@"PAM: User unknown.");
-      [NSException raise:PAMAuthenticationException format:nil];
-      break;
-    default:
-      break;
-  }
-}
 
-- (void)establishCredentialsWithHandle:(pam_handle_t *)handle
-{
-  if (pam_setcred(handle, PAM_ESTABLISH_CRED) != PAM_SUCCESS) {
-    NSLog(@"PAM: Failed to establish PAM credetials.");
-    [NSException raise:PAMCredentialsException format:nil];
-  }
-}
-
-- (void)openSessionWithHandle:(pam_handle_t *)handle
-{
-  if (pam_open_session(handle, 0) != PAM_SUCCESS) {
-    NSLog(@"PAM: Failed to open PAM session.");
-    [NSException raise:PAMSessionOpeningException format:nil];
-  }
-  int i;
-  char **pam_env = pam_getenvlist(handle);
-  for (i = 0; pam_env && pam_env[i]; i++) {
-    NSLog(@"PAM env[%i]: %s", i, pam_env[i]);
-    putenv(pam_env[i]);
-  };
-}
-
-@end
-
-/* Gorm embeds image representations; load the density-aware resources instead. */
-NSImage *LoginImage(NSString *name, NSImage *fallback)
+static NSImage *LoginImage(NSString *name, NSImage *fallback)
 {
   NSString *directory = [[NSBundle mainBundle] pathForResource:@"Login" ofType:@"gorm"];
   NSString *path = [directory stringByAppendingPathComponent:[name stringByAppendingPathExtension:@"tiff"]];
@@ -564,25 +208,18 @@ NSImage *LoginImage(NSString *name, NSImage *fallback)
 }
 
 @implementation Controller
-
 - (void)awakeFromNib
 {
   NSRect rect;
-  NSString *user;
 
-  if (userSessions) {
-    // Already called - may be called by alert panel log view
-    return;
-  }
-
-  userSessions = [[NSMutableDictionary alloc] init];
+  if (didLoadPanel) return;
+  didLoadPanel = YES;
 
   NSLog(@"awakeFromNib");
 
-  BOOL native = [self isNativeLogin];
   [panelImageView setImage:LoginImage(@"Panel", [panelImageView image])];
-  [fieldsImage setImage:native ? nil : LoginImage(@"Fields", [fieldsImage image])];
-  [fieldsLabelImage setImage:LoginImage(native ? @"UserFieldLabels" : @"FieldNames", [fieldsLabelImage image])];
+  [fieldsImage setImage:nil];
+  [fieldsLabelImage setImage:LoginImage(@"UserFieldLabels", [fieldsLabelImage image])];
   // The archived panel uses gray normal images and white/red highlighted images.
   [shutDownBtn setImage:LoginImage(@"powerbuttonup", [shutDownBtn image])];
   [shutDownBtn setAlternateImage:LoginImage(@"powerbuttondown", [shutDownBtn alternateImage])];
@@ -606,30 +243,19 @@ NSImage *LoginImage(NSString *name, NSImage *fallback)
   [hostnameField retain];
   [self displayHostname];
 
-  user = [self lastLoggedInUser];
-  if (user && [user length] > 0) {
-    [userName setStringValue:user];
-  }
-
   [password setEchosBullets:NO];
 
-  panelExitCode = 0;
   NSLog(@"awakeFromNib: end");
 }
 
 - (void)displayHostname
 {
-  char hostname[256], displayname[256];
-  int namelen = 256, index = 0;
-  NSString *host_name = nil;
-
-  // Initialize hostname
-  gethostname(hostname, namelen);
-  for (index = 0; index < 256 && hostname[index] != '.'; index++) {
-    displayname[index] = hostname[index];
+  char hostname[256] = {0};
+  NSString *host_name = @"";
+  if (gethostname(hostname, sizeof(hostname) - 1) == 0) {
+    hostname[strcspn(hostname, ".")] = '\0';
+    host_name = [NSString stringWithUTF8String:hostname] ?: @"";
   }
-  displayname[index] = 0;
-  host_name = [NSString stringWithCString:displayname];
   [hostnameField setStringValue:host_name];
 
   if ([[self loginPreference:@"DisplayHostName"] integerValue] == 0) {
@@ -641,177 +267,380 @@ NSImage *LoginImage(NSString *name, NSImage *fallback)
   }
 }
 
-- (void)applicationDidFinishLaunching:(NSNotification *)notif
-{
-  NSLog(@"appDidFinishLaunch: start");
-  if ([self isNativeLogin]) { [self startNativeLogin]; return; }
-
-  // Initialize X resources
-  [self initXApp];
-
-   // Screen
-  _systemScreen = [[OSEScreen sharedScreen] retain];
-
-  NSLog(@"appDidFinishLaunch: before showWindow");
-  // Show login window
-  [self setWindowVisible:YES];
-  isWindowActive = YES;
-
-  // Turn light on
-  // for (OSEDisplay *display in [[OSEScreen sharedScreen] activeDisplays])
-  //   {
-  //     [display fadeToNormal:1.0];
-  //   }
-  // NSConnection *conn = [NSConnection defaultConnection];
-  // [conn registerName:@"loginwindow"];
-
-  // Laptop lid events handling
-  [[NSNotificationCenter defaultCenter] addObserver:self
-                                           selector:@selector(lidDidChange:)
-                                               name:OSEPowerLidDidChangeNotification
-                                             object:_systemScreen.systemPower];
-
-  // Defaults
-  [[NSDistributedNotificationCenter notificationCenterForType:GSPublicNotificationCenterType]
-      addObserver:self
-         selector:@selector(defaultsDidChange:)
-             name:@"LoginDefaultsDidChangeNotification"
-           object:@"Preferences"];
-  NSLog(@"appDidFinishLaunch: end");
-}
-
-- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
-{
-  NSLog(@"ApplicationShouldTerminate");
-  [_systemScreen release];
-  return NSTerminateNow;
-}
-
 - (void)defaultsDidChange:(NSNotification *)notif
 {
   [prefs reload];
   [self displayHostname];
 }
 
-- (void)controlTextDidEndEditing:(NSNotification *)aNotification
+- (void)clearFields
 {
-  // NSLog(@"Control did end editing.");
+  [password setStringValue:@""];
+}
+
+- (void)applicationDidFinishLaunching:(NSNotification *)notification
+{
+  [self startNativeLogin];
+}
+
+- (NSString *)lastLoggedInUser
+{
+  return [[self loginPreference:@"RememberLastLoggedInUser"] integerValue] == 1 ?
+    [[NSUserDefaults standardUserDefaults] stringForKey:@"NativeLastLoggedInUser"] : nil;
+}
+
+- (void)setLastLoggedInUser:(NSString *)user
+{
+  [[NSUserDefaults standardUserDefaults] setObject:user ?: @"" forKey:@"NativeLastLoggedInUser"];
+  [[NSUserDefaults standardUserDefaults] synchronize];
+}
+
+- (void)setWindowVisible:(BOOL)visible
+{
+  [self clearFields];
+  if (visible) { [window center]; [window makeKeyAndOrderFront:self]; }
+  else [window orderOut:self];
+}
+
+- (void)restart:(id)sender
+{
+  if (NXTRunAlertPanel(_(@"Restart"), _(@"Do you really want to restart the computer?"),
+      _(@"Restart"), _(@"Cancel"), nil) == NSAlertDefaultReturn)
+    [self requestNativePower:OSEPowerReboot];
+}
+
+- (void)shutDown:(id)sender
+{
+  if (NXTRunAlertPanel(_(@"Power"), _(@"Do you really want to turn off the computer?"),
+      _(@"Turn it off"), _(@"Cancel"), nil) == NSAlertDefaultReturn)
+    [self requestNativePower:OSEPowerOff];
+}
+
+
+- (id)loginPreference:(NSString *)key
+{
+  id value = [prefs objectForKey:key];
+  if (value) return value;
+  static NSDictionary *bundled;
+  if (!bundled) bundled = [[NSDictionary dictionaryWithContentsOfFile:
+    [[NSBundle mainBundle] pathForResource:@"Login" ofType:nil]] retain];
+  return [bundled objectForKey:key];
+}
+- (BOOL)isSwitchingAccount
+{
+  return lockedUser && ![lockedUser isEqual:[selectedAccount representedObject]];
+}
+
+- (NSString *)nativeSubmitTitle
+{
+  if ([self isSwitchingAccount]) return _(@"Switch User");
+  return lockedUser ? _(@"Unlock") : _(@"Log In");
+}
+
+- (void)setNativeControlsEnabled:(BOOL)enabled
+{
+  BOOL switching = [self isSwitchingAccount];
+  BOOL passwordEnabled = enabled && selectedAccount && !switching;
+  if (!passwordEnabled) [window makeFirstResponder:nil];
+  [accountMenu setEnabled:enabled];
+  [password setEditable:passwordEnabled];
+  [password setEnabled:passwordEnabled];
+  [submitButton setEnabled:enabled && selectedAccount != nil];
+  NSString *title = [self nativeSubmitTitle];
+  if (!enabled && !nativePowerPending) title = switching ? _(@"Switching…") : _(@"Logging in...");
+  [submitButton setTitle:title];
+  [shutDownBtn setEnabled:enabled];
+  [restartBtn setEnabled:enabled];
+}
+
+- (id<NSMenuItem>)addLoginAccount:(NSString *)name
+{
+  for (id<NSMenuItem> item in [accountMenu itemArray]) {
+    if ([[item representedObject] isEqual:name]) return item;
+  }
+  NSInteger index = [accountMenu numberOfItems];
+  if (index && ![[accountMenu lastItem] representedObject]) index--;
+  [accountMenu insertItemWithTitle:name atIndex:index];
+  id<NSMenuItem> item = [accountMenu itemAtIndex:index];
+  [item setRepresentedObject:name];
+  return item;
+}
+
+- (void)focusLoginControl
+{
+  [window makeFirstResponder:[self isSwitchingAccount] ? submitButton :
+    selectedAccount ? password : accountMenu];
+}
+
+- (void)accountChanged:(NSPopUpButton *)sender
+{
+  id<NSMenuItem> choice = [sender selectedItem];
+  if (![choice representedObject]) {
+    NSMutableDictionary *prompt = [NSMutableDictionary dictionaryWithObjectsAndKeys:
+      @"visible", @"auth_message_type", _(@"Enter your account name."), @"auth_message", nil];
+    [self loginServicePrompt:prompt];
+    NSString *name = [[prompt objectForKey:@"response"] stringByTrimmingCharactersInSet:
+      [NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    choice = [name length] ? [self addLoginAccount:name] : selectedAccount;
+    [sender selectItem:choice ?: [[sender itemArray] firstObject]];
+  }
+  if (choice != selectedAccount) [password setStringValue:@""];
+  selectedAccount = choice;
+  [self setNativeControlsEnabled:YES];
+  [self focusLoginControl];
+}
+
+- (void)configureNativeFields
+{
+  NSRect frame = [userName frame];
+  [userName setHidden:YES];
+  accountMenu = [[NSPopUpButton alloc] initWithFrame:frame pullsDown:NO];
+  [accountMenu setFont:[NSFont systemFontOfSize:[NSFont systemFontSize]]];
+  [accountMenu setTarget:self];
+  [accountMenu setAction:@selector(accountChanged:)];
+  [[userName superview] addSubview:accountMenu];
+  [accountMenu release];
+
+  if (!lockedUser || canSwitchUsers) {
+    for (NSString *name in loginAccounts()) [self addLoginAccount:name];
+  }
+  NSString *preferred = lockedUser ?: [self lastLoggedInUser];
+  if ([preferred length]) {
+    selectedAccount = [self addLoginAccount:preferred];
+  } else {
+    selectedAccount = [[accountMenu itemArray] firstObject];
+  }
+  if (!lockedUser) [accountMenu addItemWithTitle:_(@"Other…")];
+  if (!selectedAccount) {
+    [accountMenu insertItemWithTitle:_(@"Choose Account") atIndex:0];
+    [[accountMenu menu] setAutoenablesItems:NO];
+    [[accountMenu itemAtIndex:0] setEnabled:NO];
+    [[accountMenu lastItem] setEnabled:YES];
+  }
+  [accountMenu selectItem:selectedAccount ?: [[accountMenu itemArray] firstObject]];
+
+  [password setBezeled:YES];
+  [password setDrawsBackground:YES];
+
+  NSView *buttonRow = [shutDownBtn superview];
+  NSRect powerFrame = [shutDownBtn frame];
+  NSRect restartFrame = [restartBtn frame];
+  NSRect passwordFrame = [buttonRow convertRect:[password bounds] fromView:password];
+  CGFloat submitWidth = 68;
+  NSRect buttonFrame = NSMakeRect(NSMaxX(passwordFrame) - submitWidth, NSMinY(powerFrame),
+                                  submitWidth, NSHeight(powerFrame));
+  NSRect rowBounds = [buttonRow bounds];
+  CGFloat leadingInset = NSMaxX(rowBounds) - NSMaxX(powerFrame);
+  CGFloat shift = NSMinX(rowBounds) + leadingInset - NSMinX(restartFrame);
+  [restartBtn setFrame:NSOffsetRect(restartFrame, shift, 0)];
+  [shutDownBtn setFrame:NSOffsetRect(powerFrame, shift, 0)];
+
+  submitButton = [[NSButton alloc] initWithFrame:buttonFrame];
+  [submitButton setFont:[NSFont systemFontOfSize:[NSFont smallSystemFontSize]]];
+  [submitButton setTarget:self];
+  [submitButton setAction:@selector(authenticate:)];
+  [submitButton setImage:LoginImage(@"LoginButtonIcon", nil)];
+  [submitButton setImagePosition:NSImageAbove];
+  [submitButton setKeyEquivalent:@"\r"];
+  [buttonRow addSubview:submitButton];
+  [submitButton release];
+
+  [accountMenu setNextKeyView:password];
+  [password setNextKeyView:submitButton];
+  [submitButton setNextKeyView:accountMenu];
+  [self setNativeControlsEnabled:YES];
+}
+- (void)nativeScreensChanged:(NSNotification *)notification
+{
+  if (isWindowActive && [window isVisible]) [window center];
+}
+- (void)startNativeLogin
+{
+  if (getuid() == 0 || geteuid() == 0) return;
+  if (![GSCurrentServer() respondsToSelector:@selector(logicalDesktopBounds)]) {
+    fprintf(stderr, "Login: the native Wayland backend is required.\n");
+    exit(1);
+  }
+  if (LoginIsScreenLock()) {
+    struct passwd *account = getpwuid(getuid());
+    if (account) lockedUser = [[NSString alloc] initWithUTF8String:account->pw_name];
+    if (![lockedUser length] || !(nativeLock = beginScreenLock(GSCurrentServer()))) {
+      fprintf(stderr, "Login: unable to acquire the private Lock Screen role.\n");
+      exit(1);
+    }
+    canSwitchUsers = displayManagerSwitch(nil);
+  } else {
+    NSString *path = [[[NSProcessInfo processInfo] environment] objectForKey:@"GREETD_SOCK"];
+    nativeLogin = [[GreetdSession alloc] initWithSocketPath:path delegate:self];
+  }
+  [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(nativeScreensChanged:)
+    name:NSApplicationDidChangeScreenParametersNotification object:nil];
+  [self configureNativeFields];
+  [self setWindowVisible:YES];
+  [self focusLoginControl];
+  isWindowActive = YES;
+}
+
+- (void)unlockFinished:(NSDictionary *)result
+{
+  unlockPending = NO;
+  if ([[result objectForKey:@"success"] boolValue] && nativeLock->acknowledged) {
+    [window shrinkPanel];
+    ext_session_lock_v1_unlock_and_destroy(nativeLock->lock);
+    if (wl_display_roundtrip(nativeLock->display) < 0) exit(1);
+    [NSApp stop:self];
+    return;
+  }
+  [self loginServiceFinished:@{@"authentication_error": [NSNumber numberWithBool:YES],
+    @"cancelled": [result objectForKey:@"cancelled"]}];
+}
+
+- (void)unlockWithPassword:(NSString *)submittedPassword
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  struct UnlockPrompt prompt = {.controller = self, .password = submittedPassword};
+  struct pam_conv conversation = {unlockConversation, &prompt};
+  pam_handle_t *handle = NULL;
+  /* Use the distribution's existing unprivileged screen-lock PAM policy. */
+  int status = pam_start("swaylock", [lockedUser UTF8String], &conversation, &handle);
+  if (status == PAM_SUCCESS) {
+    status = pam_authenticate(handle, PAM_DISALLOW_NULL_AUTHTOK);
+    if (status == PAM_SUCCESS) status = pam_acct_mgmt(handle, 0);
+    if (status == PAM_SUCCESS) {
+      const void *authenticatedUser = NULL;
+      status = pam_get_item(handle, PAM_USER, &authenticatedUser);
+      if (status == PAM_SUCCESS && (!authenticatedUser || strcmp(authenticatedUser, [lockedUser UTF8String])))
+        status = PAM_USER_UNKNOWN;
+    }
+    pam_end(handle, status);
+  }
+  [self performSelectorOnMainThread:@selector(unlockFinished:)
+    withObject:@{@"success": [NSNumber numberWithBool:status == PAM_SUCCESS],
+                 @"cancelled": [NSNumber numberWithBool:prompt.cancelled]} waitUntilDone:NO];
+  [pool drain];
+}
+
+- (void)userSwitchFinished:(NSNumber *)switched
+{
+  unlockPending = NO;
+  selectedAccount = [self addLoginAccount:lockedUser];
+  [accountMenu selectItem:selectedAccount];
+  [self setNativeControlsEnabled:YES];
+  if (![switched boolValue])
+    NXTRunAlertPanel(_(@"Switch User"), _(@"The display manager could not switch users."),
+      _(@"OK"), nil, nil);
+  [self focusLoginControl];
+}
+
+- (void)switchToUser:(NSString *)name
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSNumber *switched = [NSNumber numberWithBool:displayManagerSwitch(name)];
+  [self performSelectorOnMainThread:@selector(userSwitchFinished:) withObject:switched waitUntilDone:NO];
+  [pool drain];
 }
 
 - (void)authenticate:(id)sender
 {
-  if ([self isNativeLogin]) { [self authenticateNative:sender]; return; }
-  NSString *user = [[NSString alloc] initWithString:[userName stringValue]];
-
-  // [self setBusyCursor];
-
-  NSLog(@"[Controller authenticate:] userName: %@", user);
-
-  if (sender == userName) {
-    if ([user isEqualToString:@"console"]) {
-#ifdef __FreeBSD__
-      int fd = open("/dev/ttyv0", O_RDONLY, 0);
-
-      NSLog(@"Switch to console %i", fd);
-      ioctl(fd, VT_ACTIVATE, 1);
-      ioctl(fd, VT_WAITACTIVE, 1);
-      NSLog(@"Switch to console %i completed!", fd);
-      close(fd);
-#endif
-      [self clearFields];
-      return;
-    } else if ([user isEqualToString:@"quit"]) {
-      NSLog(@"Application will be stopped");
-      panelExitCode = QuitExitCode;
-      [NSApp terminate:self];  // Go out of run loop
-      return;
-    } else if ([user isEqualToString:@"terminate"]) {
-      NSLog(@"Application will quit");
-      panelExitCode = QuitExitCode;
-      [NSApp terminate:self];  // Equivalent to "Quit" menu item
-      return;
-    } else if ([user isEqualToString:@"shake"]) {  // for testing
-      [window shakePanel];
-      return;
-    } else {
-      [window makeFirstResponder:password];
-      return;
-    }
+  if (![submitButton isEnabled]) return;
+  if ([nativeLogin isActive] || unlockPending || nativePowerPending) return;
+  NSString *user = [selectedAccount representedObject];
+  if (![user length]) return;
+  if (lockedUser && !nativeLock->acknowledged) return;
+  if ([self isSwitchingAccount]) {
+    if (!canSwitchUsers) return;
+    unlockPending = YES;
+    [self setNativeControlsEnabled:NO];
+    [NSThread detachNewThreadSelector:@selector(switchToUser:) toTarget:self withObject:user];
+    return;
   }
-
-  if ([self authenticateUser:user] == YES) {
-    [window shrinkPanel];
-    [self setWindowVisible:NO];
-    isWindowActive = NO;
-    [self openSessionForUser:user];
-  } else {
-    [window shakePanel];
-  }
-
-  [self clearFields];
-  // [self destroyBusyCursor];
-  [user release];
-}
-
-- (void)restart:sender
-{
-  NSInteger alertResult;
-
-  NSLog(@"[Controller restart] initial exit code: %d", panelExitCode);
-
-  // No need to ask user if exit code already defined.
-  if (panelExitCode == 0) {
-    alertResult = NXTRunAlertPanel(_(@"Restart"), _(@"Do you really want to restart the computer?"),
-                                   _(@"Restart"), _(@"Cancel"), nil);
-
-    if (alertResult == NSAlertDefaultReturn) {
-      panelExitCode = RebootExitCode;
-    }
-  }
-
-  if (panelExitCode == RebootExitCode) {
-    if ([self isNativeLogin]) { [self requestNativePower:OSEPowerReboot]; return; }
-    NSLog(@"[Controller] restart: application will be stopped with exit code: %d", panelExitCode);
-    [NSApp stop:self];  // Go out of run loop
-  }
-}
-
-- (void)shutDown:sender
-{
-  NSInteger alertResult;
-
-  NSLog(@"[Controller shutDown] initial exit code: %d", panelExitCode);
-
-  // Ask user to verify his choice
-  if (panelExitCode == 0) {
-    alertResult = NXTRunAlertPanel(_(@"Power"), _(@"Do you really want to turn off the computer?"),
-                                   _(@"Turn it off"), _(@"Cancel"), nil);
-
-    if (alertResult == NSAlertDefaultReturn) {
-      panelExitCode = ShutdownExitCode;
-    }
-  }
-
-  if (panelExitCode == ShutdownExitCode) {
-    if ([self isNativeLogin]) { [self requestNativePower:OSEPowerOff]; return; }
-    NSLog(@"[Controller] shutDown: application will be stopped with exit code: %d", panelExitCode);
-    [NSApp stop:self];  // Go out of run loop
-  }
-}
-
-- (void)clearFields
-{
-  NSString *user = [self lastLoggedInUser];
-
+  [password validateEditing];
+  NSString *submitted = [[password stringValue] copy];
+  [self setNativeControlsEnabled:NO];
   [password setStringValue:@""];
-
-  if (user && [user length] > 0) {
-    [userName setStringValue:user];
-    [window makeFirstResponder:password];
-  } else {
-    [userName setStringValue:@""];
-    [window makeFirstResponder:userName];
+  if (lockedUser) {
+    unlockPending = YES;
+    [NSThread detachNewThreadSelector:@selector(unlockWithPassword:) toTarget:self withObject:submitted];
+    [submitted release];
+    return;
   }
+  NSArray *arguments = [self loginPreference:@"NativeSessionCommand"];
+  if (!arguments) arguments = [NSArray arrayWithObject:@"/usr/NextSpace/bin/nextspace-wayland-session"];
+  [nativeLogin authenticateUser:user password:submitted arguments:arguments];
+  [submitted release];
 }
-
+- (void)loginServicePrompt:(NSMutableDictionary *)message
+{
+  NSString *kind = [message objectForKey:@"auth_message_type"];
+  BOOL input = [kind isEqual:@"secret"] || [kind isEqual:@"visible"];
+  NXTAlert *prompt = [[NXTAlert alloc] initWithTitle:_(@"Login")
+    message:[message objectForKey:@"auth_message"] defaultButton:_(@"Continue")
+    alternateButton:_(@"Cancel") otherButton:nil];
+  NSTextField *field = nil;
+  if (input) {
+    field = [kind isEqual:@"secret"] ? [[NSSecureTextField alloc] initWithFrame:NSMakeRect(0,0,320,24)] :
+      [[NSTextField alloc] initWithFrame:NSMakeRect(0,0,320,24)];
+    [field setTarget:prompt];
+    [field setAction:@selector(buttonPressed:)];
+    [field setTag:NSAlertDefaultReturn];
+    [prompt setAccessoryView:field];
+    [[prompt panel] makeFirstResponder:field];
+  }
+  NSInteger result = [prompt runModal];
+  if (result != NSAlertDefaultReturn) [message setObject:[NSNumber numberWithBool:YES] forKey:@"cancelled"];
+  else if (input) [message setObject:[[[field stringValue] copy] autorelease] forKey:@"response"];
+  [field setStringValue:@""];
+  [field release]; [prompt release];
+}
+- (void)loginServiceWillStart:(NSString *)user
+{
+  [self setLastLoggedInUser:user];
+  [window shrinkPanel];
+  [self setWindowVisible:NO];
+  isWindowActive = NO;
+}
+- (void)loginServiceFinished:(NSDictionary *)result
+{
+  if ([[result objectForKey:@"success"] boolValue]) { [NSApp stop:self]; return; }
+  [password setStringValue:@""];
+  [submitButton setTitle:[self nativeSubmitTitle]];
+  [self setWindowVisible:YES];
+  isWindowActive = YES;
+  if (![[result objectForKey:@"cancelled"] boolValue]) {
+    [window shakePanel];
+    if (![[result objectForKey:@"authentication_error"] boolValue])
+      NXTRunAlertPanel(_(@"Login"), @"%@", _(@"OK"), nil, nil,
+        [result objectForKey:@"message"] ?: _(@"Unable to start the session."));
+  }
+  [self setNativeControlsEnabled:YES];
+  [self focusLoginControl];
+}
+- (void)requestNativePower:(OSEPowerAction)action
+{
+  if ([nativeLogin isActive] || unlockPending || nativePowerPending) return;
+  nativePowerPending = YES;
+  [self setNativeControlsEnabled:NO];
+  [password setStringValue:@""];
+  [NSThread detachNewThreadSelector:@selector(nativePower:) toTarget:self
+    withObject:[NSNumber numberWithUnsignedInteger:action]];
+}
+- (void)nativePower:(NSNumber *)action
+{
+  NSAutoreleasePool *pool = [NSAutoreleasePool new];
+  NSError *error = nil;
+  BOOL accepted = [OSEPower requestAction:[action unsignedIntegerValue] error:&error];
+  NSMutableDictionary *result = [NSMutableDictionary dictionaryWithObject:[NSNumber numberWithBool:accepted] forKey:@"accepted"];
+  if (error) [result setObject:[error localizedDescription] forKey:@"message"];
+  [self performSelectorOnMainThread:@selector(nativePowerFinished:) withObject:result waitUntilDone:YES];
+  [pool drain];
+}
+- (void)nativePowerFinished:(NSDictionary *)result
+{
+  if ([[result objectForKey:@"accepted"] boolValue]) return;
+  nativePowerPending = NO;
+  [self setNativeControlsEnabled:YES];
+  NXTRunAlertPanel(_(@"Power"), @"%@", _(@"OK"), nil, nil,
+    [result objectForKey:@"message"] ?: _(@"The power request was not accepted."));
+  [self focusLoginControl];
+}
 @end

@@ -42,6 +42,7 @@ cp "$repo/Applications/Login/GreetdClient.h" "$repo/Applications/Login/GreetdCli
   NEXTSPACE_FRAMEWORKS_DIR="$repo/Frameworks" \
   NEXTSPACE_PROTOCOLS_DIR="$repo/Protocols" WaylandProbe.all.tool.variables \
   PasteboardProbe.all.tool.variables WorkspaceProbe.all.tool.variables DragProbe.all.tool.variables \
+  PrintingProbe.all.tool.variables NameServerLockProbe.all.tool.variables \
   EventQueueProbe.all.tool.variables \
   ShellConnectionProbe.all.tool.variables OutputResultProbe.all.tool.variables DockSettingsProbe.all.tool.variables \
   LoginSessionProbe.all.tool.variables LoginWindowProbe.all.tool.variables) > "$build/probe-build.log" 2>&1 || {
@@ -115,6 +116,8 @@ else
   meson setup --wipe "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true \
     -Dwlroots_rpath="$wlroots_libdir"
 fi
+# Installed fixtures retain the same pinned library as the build directory.
+meson configure "$build/compositor" -Dwlroots_rpath="$wlroots_libdir"
 meson compile -C "$build/compositor"
 ldd "$build/compositor/nextspace-compositor" > "$build/compositor-libraries.txt"
 meson test -C "$build/compositor" --print-errorlogs
@@ -148,6 +151,8 @@ python3 "$repo/Tests/Wayland/login_window.py" --compositor "$build/compositor/ne
   --probe "$build/fixture/obj/LoginWindowProbe" --image "$repo/Applications/Login/Resources/loginwindow.tiff" \
   --artifacts "$build/results/login-window"
 install_root=$(mktemp -d "$build/install.XXXXXX")
+# PAM/session fixtures execute these installed binaries as a disposable user.
+chmod 755 "$install_root"
 meson install -C "$build/compositor" --no-rebuild --destdir "$install_root"
 installed_bin=$(python3 - "$install_root" <<'PY'
 from pathlib import Path
@@ -157,6 +162,7 @@ assert len(paths) == 1 and paths[0].is_file(), paths
 print(paths[0].parent)
 PY
 )
+printf '%s\n' "$installed_bin" > "$build/results/installed-session-bin.txt"
 if [ "${NEXTSPACE_TEST_LOCK_PAM:-0}" = 1 ]; then
   python3 "$repo/Tests/Wayland/lock_pam.py" --supervisor "$installed_bin/nextspace-session" \
     --compositor "$installed_bin/nextspace-compositor" --locker /usr/bin/swaylock \
@@ -262,7 +268,7 @@ for pair in native-native gtk-native native-gtk; do
   python3 "$repo/Tests/Wayland/drag.py" "$@" --pair "$pair" --negative-origin --file-drag --framed \
     --artifacts "$build/results/drag-negative-$pair"
 done
-for supervisor_mode in native compositor-loss private-bus bus-loss private-bus-compositor-loss native-launcher; do
+for supervisor_mode in native compositor-loss private-bus bus-loss private-bus-compositor-loss; do
   supervisor="$build/compositor/nextspace-session"
   compositor="$build/compositor/nextspace-compositor"
   case "$supervisor_mode" in
@@ -271,11 +277,6 @@ for supervisor_mode in native compositor-loss private-bus bus-loss private-bus-c
     private-bus) set -- --private-bus ;;
     bus-loss) set -- --private-bus --bus-loss ;;
     private-bus-compositor-loss) set -- --private-bus --compositor-loss ;;
-    native-launcher)
-      supervisor="$installed_bin/nextspace-session"
-      compositor="$installed_bin/nextspace-compositor"
-      set -- --private-bus --launcher "$installed_bin/nextspace-wayland-session"
-      ;;
   esac
   python3 "$repo/Tests/Wayland/supervisor.py" --supervisor "$supervisor" \
     --compositor "$compositor" --shell-probe "$build/fixture/obj/ShellConnectionProbe" \

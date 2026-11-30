@@ -7,7 +7,11 @@ import subprocess
 
 
 def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    checksum = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            checksum.update(block)
+    return checksum.hexdigest()
 
 
 def fetch(repo, cache, relative, url, checksum):
@@ -33,11 +37,17 @@ def snapshot_sources(files, destination, expected):
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target, follow_symlinks=False)
+    verify_source_snapshot(destination, expected)
+
+
+def verify_source_snapshot(destination, expected):
     root = destination.resolve()
     for name, value in expected.items():
         target = destination / name
-        assert target.is_file() and target.resolve().is_relative_to(root) and \
-            source_digest(target) == value, ('Modified or incomplete source snapshot', name)
+        if not target.is_file() or not target.resolve().is_relative_to(root):
+            raise ValueError(f'Missing or invalid source file: {name}')
+        if source_digest(target) != value:
+            raise ValueError(f'Source file checksum or link target differs: {name}')
 
 
 def run(command, log, **kwargs):

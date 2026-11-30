@@ -337,6 +337,7 @@ struct nextspace_popup {
 	struct wl_list link;
 	struct wlr_xdg_popup *xdg_popup;
 	struct wl_listener commit;
+	struct wl_listener unmap;
 	struct wl_listener reposition;
 	struct wl_listener destroy;
 };
@@ -2059,31 +2060,23 @@ static void server_new_xdg_toplevel(struct wl_listener *listener, void *data) {
 	wl_signal_add(&xdg_toplevel->events.request_fullscreen, &toplevel->request_fullscreen);
 }
 
-static void constrain_xdg_popup(struct nextspace_popup *popup)
-{
-  struct nextspace_server *server = popup->server;
-  struct nextspace_toplevel *view = view_for_surface(server, popup->xdg_popup->parent);
-  int x, y;
-  if (!view || !wlr_scene_node_coords(&view->content_tree->node, &x, &y)) return;
-
+static void xdg_popup_unconstrain(struct nextspace_popup *popup) {
+  struct nextspace_toplevel *owner = view_for_surface(popup->server, popup->xdg_popup->parent);
+  int root_x, root_y;
+  if (!owner || !wlr_scene_node_coords(&owner->content_tree->node, &root_x, &root_y)) return;
   struct wlr_box geometry;
-  view_geometry(view, &geometry);
-  struct wlr_output *output = wlr_output_layout_output_at(server->output_layout,
-    x + geometry.width / 2, y + geometry.height / 2);
+  view_geometry(owner, &geometry);
+  struct wlr_output *output = wlr_output_layout_output_at(popup->server->output_layout,
+    root_x + geometry.width / 2, root_y + geometry.height / 2);
+  if (!output) {
+    struct nextspace_output *visible = policy_size_output(owner, 0, NULL);
+    if (visible) output = visible->wlr_output;
+  }
   if (!output) return;
-
-  struct wlr_box bounds;
-  wlr_output_layout_get_box(server->output_layout, output, &bounds);
-  bounds.x -= x;
-  bounds.y -= y;
-  wlr_xdg_popup_unconstrain_from_box(popup->xdg_popup, &bounds);
-}
-
-static void xdg_popup_reposition(struct wl_listener *listener, void *data)
-{
-  struct nextspace_popup *popup = wl_container_of(listener, popup, reposition);
-  /* wlroots schedules the new configure before emitting reposition. */
-  constrain_xdg_popup(popup);
+  struct wlr_box box;
+  wlr_output_layout_get_box(popup->server->output_layout, output, &box);
+  box.x -= root_x; box.y -= root_y;
+  wlr_xdg_popup_unconstrain_from_box(popup->xdg_popup, &box);
 }
 
 static void xdg_popup_commit(struct wl_listener *listener, void *data) {
@@ -2091,9 +2084,28 @@ static void xdg_popup_commit(struct wl_listener *listener, void *data) {
   policy_update_popups(popup->server);
 
   if (popup->xdg_popup->base->initial_commit) {
-    constrain_xdg_popup(popup);
+    xdg_popup_unconstrain(popup);
     wlr_xdg_surface_schedule_configure(popup->xdg_popup->base);
   }
+}
+
+static void xdg_popup_reposition(struct wl_listener *listener, void *data) {
+  struct nextspace_popup *popup = wl_container_of(listener, popup, reposition);
+  /* wlroots schedules the new configure before emitting this request. */
+  xdg_popup_unconstrain(popup);
+}
+
+static void xdg_popup_clear_pointer(struct nextspace_popup *popup) {
+  struct wlr_surface *focused = popup->server->seat->pointer_state.focused_surface;
+  if (focused && wlr_surface_get_root_surface(focused) == popup->xdg_popup->base->surface) {
+    wlr_seat_pointer_notify_clear_focus(popup->server->seat);
+    policy_refresh_pointer(popup->server);
+  }
+}
+
+static void xdg_popup_unmap(struct wl_listener *listener, void *data) {
+  struct nextspace_popup *popup = wl_container_of(listener, popup, unmap);
+  xdg_popup_clear_pointer(popup);
 }
 
 static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
@@ -2101,10 +2113,12 @@ static void xdg_popup_destroy(struct wl_listener *listener, void *data) {
 	struct nextspace_popup *popup = wl_container_of(listener, popup, destroy);
 
 	wl_list_remove(&popup->commit.link);
+	wl_list_remove(&popup->unmap.link);
 	wl_list_remove(&popup->reposition.link);
 	wl_list_remove(&popup->destroy.link);
 	wl_list_remove(&popup->link);
   if (popup->holder) wlr_scene_node_destroy(&popup->holder->node);
+  xdg_popup_clear_pointer(popup);
 
 	free(popup);
 }
@@ -2143,8 +2157,11 @@ static void server_new_xdg_popup(struct wl_listener *listener, void *data) {
 	popup->commit.notify = xdg_popup_commit;
 	wl_signal_add(&xdg_popup->base->surface->events.commit, &popup->commit);
 
-	popup->reposition.notify = xdg_popup_reposition;
-	wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
+  popup->unmap.notify = xdg_popup_unmap;
+  wl_signal_add(&xdg_popup->base->surface->events.unmap, &popup->unmap);
+
+  popup->reposition.notify = xdg_popup_reposition;
+  wl_signal_add(&xdg_popup->events.reposition, &popup->reposition);
 
 	popup->destroy.notify = xdg_popup_destroy;
 	wl_signal_add(&xdg_popup->events.destroy, &popup->destroy);

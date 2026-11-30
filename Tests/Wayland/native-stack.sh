@@ -9,6 +9,7 @@ mkdir -p "$build"
 build=$(CDPATH= cd -- "$build" && pwd)
 . "$repo/Packaging/Sources/native-foundation.sh"
 sh "$repo/Tests/Wayland/build.sh"
+python3 "$repo/Tests/Wayland/process_failure.py" --artifacts "$build/results/process-failure"
 python3 "$repo/Tests/Wayland/name_server_lock.py" --probe "$build/fixture/obj/NameServerLockProbe" \
   --artifacts "$build/results/name-server-lock"
 python3 "$repo/Packaging/Sources/build-capture.py" --repo "$repo" --build "$build/capture" \
@@ -20,6 +21,9 @@ ldd "$build/fixture/obj/WaylandProbe" >> "$build/native-runtime.txt"
 
 . "$repo/Packaging/Sources/native-desktop.sh"
 build_runtime_frameworks
+# Match the desktop package's font discovery before launching its applications.
+install -m644 "$repo/OS/Linux/etc/fonts/conf.d/25-nextspace-fonts.conf" /etc/fonts/conf.d/25-nextspace-fonts.conf
+fc-cache /Library/Fonts
 (cd "$build/fixture"; stage DisplayModelProbe-build make WAYLAND_TESTS=yes SYSTEMKIT_TESTS=yes \
   NEXTSPACE_FRAMEWORKS_DIR="$repo/Frameworks" \
   DisplayModelProbe.all.tool.variables GammaModelProbe.all.tool.variables PowerProbe.all.tool.variables AlertProbe.all.tool.variables)
@@ -30,10 +34,20 @@ python3 "$repo/Tests/Wayland/outputs.py" --compositor "$build/compositor/nextspa
   --shell-probe "$build/compositor/shell-probe" --registry-probe "$build/compositor/registry-probe" \
   --readonly-probe "$build/fixture/obj/DisplayModelProbe" --artifacts "$build/results/display-bootstrap"
 build_runtime_applications
+# The installed user launcher also needs Login's production hook executable.
+installed_bin=$(cat "$build/results/installed-session-bin.txt")
+install -m755 "$build/apps/Login/obj/nextspace-session-hook" "$installed_bin/nextspace-session-hook"
+ldd "$installed_bin/nextspace-compositor" >> "$build/native-runtime.txt"
+WAYLAND_DEBUG=client python3 "$repo/Tests/Wayland/supervisor.py" --supervisor "$installed_bin/nextspace-session" \
+  --compositor "$installed_bin/nextspace-compositor" --shell-probe "$build/fixture/obj/ShellConnectionProbe" \
+  --client "$build/compositor/gtk-probe" --input-method-probe "$build/compositor/registry-probe" \
+  --private-bus --launcher "$installed_bin/nextspace-wayland-session" \
+  --artifacts "$build/results/supervisor-native-launcher"
 XDG_DESKTOP_PORTAL_DIR="$repo/OS/Linux/usr/share/xdg-desktop-portal/portals" \
 python3 "$repo/Tests/Wayland/portal.py" --compositor "$build/compositor/nextspace-compositor" \
   --shell-probe "$build/compositor/shell-probe" --receiver "$build/compositor/pipewire-probe" \
   --chooser "$build/apps/Workspace/obj/nextspace-screencast-chooser" --client "$build/compositor/gtk-probe" \
+  --client-argument=--capture-pattern \
   --backend "$build/capture-stage/usr/NextSpace/libexec/nextspace-wayland/portal/xdg-desktop-portal-wlr" \
   --native-chooser --supervisor "$build/compositor/nextspace-session" \
   --workspace-probe "$build/fixture/obj/ShellConnectionProbe" --lock-probe "$build/compositor/lock-probe" \

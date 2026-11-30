@@ -4,6 +4,8 @@ from io import BytesIO
 import json
 import os
 from pathlib import Path
+import pwd
+import re
 import select
 import shutil
 import socket
@@ -13,11 +15,45 @@ import time
 import uuid
 
 
+def remove_test_account(name, uid, artifacts):
+    """Remove an owned fixture account after its killed processes are reaped."""
+    assert name.startswith('nextspace-') and uid > 0
+    assert pwd.getpwnam(name).pw_uid == uid
+    killed = subprocess.run(['pkill', '-KILL', '-u', name], capture_output=True)
+    if killed.returncode not in (0, 1):
+        killed.check_returncode()
+    started = time.monotonic()
+    busy = []
+    while True:
+        result = subprocess.run(['userdel', name], capture_output=True, text=True)
+        elapsed = time.monotonic() - started
+        if result.returncode == 0:
+            return dict(user=name, uid=uid, removed=True,
+                        reap_wait_seconds=elapsed, busy_responses=busy)
+        # SIGKILL delivery precedes reaping by the container's init process.
+        # Only shadow-utils' "user currently used by process" result is transient.
+        if result.returncode != 8 or elapsed >= 10:
+            artifacts.mkdir(parents=True, exist_ok=True)
+            (artifacts / 'account-cleanup-failure.json').write_text(json.dumps(dict(
+                user=name, uid=uid, returncode=result.returncode, stderr=result.stderr,
+                reap_wait_seconds=elapsed, busy_responses=busy), indent=2) + '\n')
+            result.check_returncode()
+        if result.stderr not in busy:
+            busy.append(result.stderr)
+        time.sleep(0.05)
+
+
 def process_runtime(pid):
     process = Path('/proc') / str(pid)
-    libraries = sorted({line.split()[-1] for line in (process/'maps').read_text().splitlines()
+    candidates = sorted({line.split()[-1] for line in (process/'maps').read_text().splitlines()
         if line.split()[-1].startswith('/') and
            ('.so' in line.split()[-1] or 'libgnustep-' in line.split()[-1])})
+    libraries = []
+    for path in candidates:
+        # The loader also maps non-ELF data such as /etc/ld.so.cache.
+        with Path(path).open('rb') as image:
+            if image.read(4) == b'\x7fELF':
+                libraries.append(path)
     return dict(pid=pid, executable=str((process/'exe').resolve()), libraries=libraries)
 
 
@@ -49,15 +85,21 @@ def capture_process_failure(process, artifacts, name):
             state['runtime'] = process_runtime(process.pid)
         except OSError:
             pass
-        if shutil.which('gdb'):
-            with (artifacts/(name+'-backtrace.log')).open('w') as log:
+        debugger = dict(available=bool(shutil.which('gdb')), backtrace_collected=False)
+        state['debugger'] = debugger
+        if debugger['available']:
+            path = artifacts/(name+'-backtrace.log')
+            with path.open('w') as log:
                 try:
-                    subprocess.run(['gdb','--batch','--nx',
+                    result = subprocess.run(['gdb','--batch','--nx',
                         '-iex','set debuginfod enabled off',
                         '-iex','set auto-load python-scripts off','-p',str(process.pid),
                         '-ex','thread apply all bt'],stdout=log,stderr=log,timeout=15)
+                    debugger['returncode'] = result.returncode
                 except subprocess.TimeoutExpired:
+                    debugger['timed_out'] = True
                     log.write('\nDebugger timed out.\n')
+            debugger['backtrace_collected'] = bool(re.search(r'^#0\s', path.read_text(), re.MULTILINE))
     (artifacts/(name+'.json')).write_text(json.dumps(state,indent=2)+'\n')
 
 

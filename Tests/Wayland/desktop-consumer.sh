@@ -11,10 +11,18 @@ cleanup()
 {
   status=$?
   if [ "$status" = 0 ]; then docker rm "$name" >/dev/null
-  else echo "Retained disposable consumer $name for diagnosis." >&2; fi
+  else
+    echo "Retained disposable consumer $name for diagnosis." >&2
+    for log in lifecycle.log consumer-source.log consumer-tools.log; do
+      if [ -r "$output/$log" ]; then
+        tail -80 "$output/$log" >&2 || :
+        break
+      fi
+    done
+  fi
 }
 trap cleanup EXIT
-docker create --init --name "$name" -v "$repo:/src:ro" -v "$output:/results" \
+docker create --init --cap-add=SYS_PTRACE --name "$name" -v "$repo:/src:ro" -v "$output:/results" \
   -e NEXTSPACE_PACKAGE_TEST_DISPOSABLE=1 -e FIRST="$first" -e SECOND="$second" \
   debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad sh -c '
     set -eu

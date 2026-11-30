@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise real native buffers, scale transitions, input and rollback."""
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
@@ -68,7 +69,7 @@ def submitted_image_pixels(rgb, pattern, logical_size, scale):
         assert all(abs(c - 213) <= 1 for c in sample(82, 8)), "Cropped vector line lost density or opacity"
     return dict(scale=scale, vector_matches_direct=True)
 
-def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, registry_probe=None, pasteboard_probe=None, pasteboard_server=None, comparators=(), applications=None, workspace_probe=None, primary_selection=False, server_frames=False, during_upgrade=None):
+def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=None, pasteboard_probe=None, pasteboard_server=None, comparators=(), applications=None, workspace_probe=None, primary_selection=False, server_frames=False, during_upgrade=None):
     artifacts.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="nextspace-runtime-") as runtime:
         env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS="headless",
@@ -86,8 +87,6 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
             switches = {"native": [], "no-fractional": ["-F"], "no-viewporter": ["-V"],
                         "no-placement": ["-A"], "surface-v1": ["-1"],
                         "surface-v1-no-viewporter": ["-1", "-V"]}[protocol_mode]
-            if x11_probe:
-                switches.append("-x")
             server = subprocess.Popen([compositor, "-c", str(child.fileno()), *switches],
                 pass_fds=[child.fileno()], env=env, stdout=subprocess.PIPE,
                 stderr=log, text=True)
@@ -119,7 +118,8 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                 target = max(outputs, key=lambda o: o["x"])["name"]
                 origin = min(outputs, key=lambda o: o["x"])
                 with (artifacts / "probe.log").open("w") as stdout, (artifacts / "probe-errors.log").open("w") as stderr:
-                    client = subprocess.Popen([probe, "-GSBackend", "libgnustep-wayland", "-GSTheme", "NextSpace"],
+                    client = subprocess.Popen([probe, "-GSBackend", "libgnustep-wayland", "-GSTheme", "NextSpace",
+                                               "-PointerButtonProbe", "YES" if protocol_mode == "native" else "NO"],
                                               env=env, stdout=stdout, stderr=stderr)
 
                 def window():
@@ -149,6 +149,7 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                         w["buffer_width"], w["buffer_height"]) == expected
 
                 until(lambda: dimensions(120), "initial 100% buffer")
+                (artifacts / "client-runtime.json").write_text(json.dumps(process_runtime(client.pid), indent=2) + "\n")
                 if during_upgrade:
                     before = dict(compositor=process_runtime(server.pid), client=process_runtime(client.pid))
                     for name, pid in (('compositor', server.pid), ('client', client.pid)):
@@ -210,6 +211,10 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                 until(lambda: len([e for e in events() if e["event"] == "click"]) >= 8, "logical pointer delivery")
                 clicks = [e for e in events() if e["event"] == "click"]
                 assert all(e["x"] == 200 and e["y"] == 301 for e in clicks), clicks
+                if protocol_mode == "native":
+                    from pointer_buttons import check
+                    (artifacts / "pointer-buttons.json").write_text(json.dumps(
+                        check(command, events, until, wid, target, dimensions), indent=2) + "\n")
                 scales = [e for e in events() if e["event"] == "scale"]
                 glyphs = [e for e in events() if e["event"] == "glyph-advance"]
                 readbacks = [e for e in events() if e["event"] == "readback"]
@@ -666,93 +671,58 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                     assert command(f"test-scale {target} 180 10000")["ok"]
                     assert command("confirm")["ok"]
                     until(lambda: dimensions(180), "density after stalled clipboard source")
-                if x11_probe:
-                    def xready():
-                        state = command("x-display")
-                        return state if state["ready"] else None
-
-                    display = until(xready, "managed Xwayland readiness")["display"]
-                    if registry_probe:
-                        subprocess.run([registry_probe], env=env, check=True)
-                        subprocess.run([registry_probe, "--invalid-placement"], env=env, check=True)
-                        subprocess.run([registry_probe, "--placement"], env=env, check=True)
-                        subprocess.run([registry_probe, "--no-focus"], env=env, check=True)
-                    xenv = dict(env, DISPLAY=display)
-                    if pasteboard_probe:
-                        assert command(f"focus {wid}")["ok"]
-                        assert command(f"pointer {output['x'] + 210} 310")["ok"]
-                        assert command("button 272")["ok"]
-                        key(46, True); key(46, False)
-                        until(lambda: any(m.startswith("application/x-nextspace-session-") for m in command("selection")),
-                              "native clipboard republished")
-                        copied = artifacts / "x11-native-copy.txt"
-                        with (artifacts / "x11-clipboard-reader.log").open("w") as log:
-                            reader = subprocess.Popen([x11_probe, "--clipboard-read", str(copied)], env=xenv, stdout=log, stderr=log)
-                        try:
-                            until(lambda: reader.poll() is not None, "native to Xwayland clipboard")
-                            assert reader.returncode == 0
-                            assert copied.read_text() == expected, "Xwayland changed native UTF-8 clipboard"
-                        finally:
-                            if reader.poll() is None: reader.terminate(); reader.wait(timeout=5)
-                        external = artifacts / "x11-external-copy.txt"
-                        external.write_text("Xwayland:日本語\n" * 6000)
-                        previous_selection = command("selection-state")["serial"]
-                        with (artifacts / "x11-clipboard-writer.log").open("w") as log:
-                            writer = subprocess.Popen([x11_probe, "--clipboard-write", str(external)], env=xenv, stdout=log, stderr=log)
-                        try:
-                            until(lambda: "X11 clipboard source set" in (artifacts / "x11-clipboard-writer.log").read_text(),
-                                  "X11 source selection")
-                            until(lambda: command("selection-state")["serial"] != previous_selection,
-                                  "new Xwayland selection generation")
-                            until(lambda: command("selection") and not any(m.startswith("application/x-nextspace-session-")
-                                  for m in command("selection")), "XWM exported selection")
-                            assert command(f"focus {wid}")["ok"]
-                            until(lambda: subprocess.run([pasteboard_probe, "--text-file", str(external)], env=env).returncode == 0,
-                                  "Xwayland to native clipboard")
-                            until(lambda: command("selection-state")["owned"], "Xwayland clipboard snapshot")
-                        finally:
-                            writer.terminate(); writer.wait(timeout=5)
-                        subprocess.run([pasteboard_probe, "--text-file", str(external)], env=env, check=True)
-                        persisted = artifacts / "x11-clipboard-after-owner-exit.txt"
-                        subprocess.run([registry_probe, "--clipboard-read", str(persisted)], env=env, check=True, timeout=10)
-                        assert persisted.read_bytes() == external.read_bytes(), "Xwayland producer exit lost the selection"
-                    with (artifacts / "x11.log").open("w") as log, (artifacts / "x11-errors.log").open("w") as errors:
-                        legacy = subprocess.Popen([x11_probe], env=xenv, stdout=log, stderr=errors)
-                    try:
-                        def xwindow():
-                            return next((w for w in command("windows") if w["title"] == "NextSpaceX11Probe" and w["legacy"]), None)
-
-                        xw = until(xwindow, "rootless X11 window")
-                        xid = xw["id"]
-                        assert command(f"x-rebind {xid}")["ok"]
-                        assert xwindow()["id"] == xid, "Observing an existing Xwayland map must retain its window"
-                        assert command(f"move {xid} {output['x'] + 10} 10")["ok"]
-                        assert command(f"focus {xid}")["ok"]
-                        until(lambda: xwindow()["x"] == output["x"] + 10, "legacy placement")
-                        assert (xwindow()["buffer_width"], xwindow()["buffer_height"]) == (801, 601), "Legacy quality policy changed"
-                        assert command(f"pointer {output['x'] + 210} 310")["ok"]
-                        assert command("button 272")["ok"]
-                        until(lambda: '"event":"click"' in (artifacts / "x11.log").read_text(), "Xwayland pointer delivery")
-                        xevents = read_json_lines(artifacts / "x11.log")
-                        assert any(e == dict(event="click", x=200, y=300) for e in xevents), xevents
-                        assert any(e["event"] == "focus" for e in xevents), xevents
-                        assert command(f"close {xid}")["ok"]
-                        until(lambda: legacy.poll() is not None, "X11 close")
-                        assert legacy.returncode == 0
-                        until(lambda: xwindow() is None, "XWM surface cleanup")
-                        results.append(dict(legacy="Xwayland", display=display, window=xw))
-                    finally:
-                        if legacy.poll() is None:
-                            legacy.terminate(); legacy.wait(timeout=5)
                 for toolkit, executable in comparators:
                     toolkit_env = dict(env, GDK_BACKEND="wayland", GSK_RENDERER="cairo", GTK_A11Y="none",
                                        QT_QPA_PLATFORM="wayland", QT_QUICK_BACKEND="software")
                     path = artifacts / f"{toolkit}.log"
                     with path.open("w") as log, (artifacts / f"{toolkit}-errors.log").open("w") as errors:
-                        comparator = subprocess.Popen([executable], env=toolkit_env, stdout=log, stderr=errors)
+                        # Allocate GTK's menu button before opening the popover.
+                        args = [executable, "--popup-controls"] if toolkit == "GtkProbe" else [executable]
+                        comparator = subprocess.Popen(args, env=toolkit_env, stdout=log, stderr=errors)
                     try:
+                        def comparator_events(event):
+                            return [row for row in read_json_lines(path) if row["event"] == event]
+
+                        def comparator_key(code, control=False):
+                            keys = [(code, 1), (code, 0)]
+                            if control: keys = [(29, 1), *keys, (29, 0)]
+                            for key_code, pressed in keys:
+                                assert command(f"key {key_code} {pressed}")["ok"]
+
                         def comparator_window():
                             return next((w for w in command("windows") if w["title"] == toolkit), None)
+                        def comparator_popup_trial(bounds, x, y, dx, dy):
+                            assert command(f"move {cid} {x} {y}")["ok"]
+                            parent = comparator_window()
+                            assert (parent["x"], parent["y"]) == (x, y), parent
+                            assert command(f"focus {cid}")["ok"]
+                            activations = len(comparator_events("popup-activate"))
+                            comparator_key(25)  # p: open the toolkit's native popup.
+
+                            def comparator_popup():
+                                popups = command("popups")
+                                if len(popups) != 1: return None
+                                popup = popups[0]
+                                if (popup["width"], popup["height"]) != (200, 120): return None
+                                expected = tuple((popup[n] * scale + 60) // 120 for n in ("width", "height"))
+                                return popup if (popup["buffer_width"], popup["buffer_height"]) == expected else None
+
+                            popup = until(comparator_popup, f"{toolkit} native popup at {scale}/120")
+                            assert bounds["x"] <= popup["x"] <= bounds["x"] + bounds["width"] - popup["width"], popup
+                            assert bounds["y"] <= popup["y"] <= bounds["y"] + bounds["height"] - popup["height"], popup
+                            assert command(f"move {cid} {x + dx} {y + dy}")["ok"]
+                            moved = until(lambda: next((p for p in command("popups") if
+                                (p["x"], p["y"]) == (popup["x"] + dx, popup["y"] + dy)), None),
+                                f"{toolkit} popup follows its parent")
+                            px, py = moved["x"] + moved["width"] // 2, moved["y"] + moved["height"] // 2
+                            assert command(f"hit {px} {py}") == dict(id=cid, popup=True)
+                            assert command(f"pointer {px} {py}")["ok"]
+                            assert command("button 272")["ok"]
+                            until(lambda: len(comparator_events("popup-activate")) == activations + 1,
+                                  f"{toolkit} popup action")
+                            until(lambda: not command("popups"), f"{toolkit} popup cleanup")
+                            return dict(parent=parent, output=bounds, initial=popup, moved=moved, action_activated=True)
+
                         cw = until(comparator_window, f"{toolkit} native window")
                         cid = cw["id"]
                         for scale in (120, 150, 180, 210, 240):
@@ -767,16 +737,71 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                             assert not cw["legacy"], cw
                             assert command(f"pointer {cw['x'] + 200} {cw['y'] + 300}")["ok"]
                             assert command("button 272")["ok"]
-                            results.append(dict(toolkit=toolkit, scale=scale, window=cw))
+                            trial = dict(toolkit=toolkit, scale=scale, window=cw)
+                            if registry_probe and pasteboard_probe:
+                                # A distinct offer per density prevents stale data from passing.
+                                copy_count = (120, 150, 180, 210, 240).index(scale) + 1
+                                text = (f"{toolkit}:{copy_count}:日本語\n" * 4096).encode()
+                                expected_file = artifacts / f"{toolkit}-clipboard-{scale}.txt"
+                                expected_file.write_bytes(text)
+                                previous_serial = command("selection-state")["serial"]
+                                assert command(f"focus {cid}")["ok"]
+                                comparator_key(46, control=True)
+                                until(lambda: any(row["count"] == copy_count for row in
+                                    comparator_events("clipboard-copy")), f"{toolkit} clipboard copy")
+                                until(lambda: command("selection-state")["serial"] != previous_serial,
+                                      f"{toolkit} fresh clipboard offer")
+                                assert command(f"focus {wid}")["ok"]
+                                until(lambda: subprocess.run([pasteboard_probe, "--text-file", str(expected_file)],
+                                    env=env, capture_output=True).returncode == 0,
+                                    f"{toolkit} clipboard imported into AppKit")
+
+                                previous_serial = command("selection-state")["serial"]
+                                copies = sum(e["event"] == "clipboard-copy" for e in events())
+                                comparator_key(46)
+                                until(lambda: sum(e["event"] == "clipboard-copy" for e in events()) > copies,
+                                      "native clipboard copy for comparator")
+                                until(lambda: command("selection-state")["serial"] != previous_serial and
+                                    "org.nextspace.test.binary" in command("selection"), "fresh AppKit clipboard offer")
+                                assert command(f"focus {cid}")["ok"]
+                                pastes = len(comparator_events("clipboard-paste"))
+                                comparator_key(47, control=True)
+                                until(lambda: len(comparator_events("clipboard-paste")) > pastes,
+                                      f"AppKit clipboard pasted in {toolkit}")
+                                pasted = base64.b64decode(comparator_events("clipboard-paste")[-1]["base64"], validate=True)
+                                assert pasted == (artifacts / "native-copy.txt").read_bytes(), f"{toolkit} changed clipboard bytes"
+                                trial["clipboard"] = dict(to_native_bytes=len(text), from_native_bytes=len(pasted))
+                            current_output = next(o for o in command("outputs") if o["name"] == target)
+                            edge_x = current_output["x"] + max(0, current_output["width"] - cw["width"])
+                            edge_y = current_output["y"] + max(0, current_output["height"] - cw["height"])
+                            trial["popup"] = comparator_popup_trial(current_output, edge_x, edge_y, -20, -20)
+                            # Keep the menu-bearing edge visible while the parent center is off-screen.
+                            left = min(command("outputs"), key=lambda o: o["x"])
+                            previous_scale = left["scale"]
+                            assert command(f"test-scale {left['name']} {scale} 10000")["ok"]
+                            assert command("confirm")["ok"]
+                            heads = command("outputs")
+                            left = next(o for o in heads if o["name"] == left["name"])
+                            partial = comparator_popup_trial(left, left["x"] - 700,
+                                left["y"] + max(0, left["height"] - cw["height"]), 20, -20)
+                            parent = partial["parent"]
+                            cx, cy = parent["x"] + parent["width"] / 2, parent["y"] + parent["height"] / 2
+                            assert not any(o["x"] <= cx < o["x"] + o["width"] and o["y"] <= cy < o["y"] + o["height"] for o in heads)
+                            assert parent["x"] < left["x"] < parent["x"] + parent["width"]
+                            trial["partial_parent_popup"] = partial
+                            assert command(f"test-scale {left['name']} {previous_scale} 10000")["ok"]
+                            assert command("confirm")["ok"]
+                            results.append(trial)
                             assert command(f"move {cid} 10 10")["ok"]
-                        until(lambda: len(read_json_lines(path)) >= 5, f"{toolkit} logical clicks")
-                        assert read_json_lines(path) == [
+                        until(lambda: len(comparator_events("click")) >= 5, f"{toolkit} logical clicks")
+                        assert comparator_events("click") == [
                             dict(event="click", x=200, y=300)] * 5
                         assert command(f"close {cid}")["ok"]
                         until(lambda: comparator.poll() is not None, f"{toolkit} close")
                         assert comparator.returncode == 0
                     except BaseException:
-                        diagnostic = dict(windows=command("windows"), exit_code=comparator.poll())
+                        diagnostic = dict(windows=command("windows"), popups=command("popups"),
+                                          outputs=command("outputs"), exit_code=comparator.poll())
                         for name in ("status", "wchan"):
                             try:
                                 diagnostic[name] = Path(f"/proc/{comparator.pid}/{name}").read_text()
@@ -788,7 +813,14 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                         if comparator.poll() is None: comparator.terminate(); comparator.wait(timeout=5)
                     assert command(f"test-scale {target} 180 10000")["ok"]
                     assert command("confirm")["ok"]
-                    until(lambda: dimensions(180), "GNUstep density restored after comparator")
+                    output = next(o for o in command("outputs") if o["name"] == target)
+                    assert command(f"move {wid} {output['x'] + 10} {output['y'] + 10}")["ok"]
+                    try:
+                        until(lambda: dimensions(180), "GNUstep density restored after comparator")
+                    except BaseException:
+                        (artifacts / f"{toolkit}-restore-failure.json").write_text(json.dumps(dict(
+                            windows=command("windows"), outputs=command("outputs")), indent=2) + "\n")
+                        raise
                 if applications:
                     results.extend(run_applications(command, env, artifacts, applications, until))
                     # Application trials can change either output's geometry.
@@ -838,7 +870,7 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                 if primary_selection:
                     from primary_selection import check
                     check(command, env, registry_probe, pasteboard_probe, artifacts, wid, target, dimensions,
-                          protocol_source, key, events, expected, x11_probe, locals().get("xenv"))
+                          protocol_source, key, events, expected)
                 (artifacts / "results.json").write_text(json.dumps(results, indent=2) + "\n")
                 if protocol_mode == "native":
                     if registry_probe and pasteboard_probe:
@@ -922,8 +954,6 @@ def run(compositor, probe, artifacts, protocol_mode="native", x11_probe=None, re
                         raise cleanup_errors[0]
                 if primary_failure is None:
                     assert server.returncode == 0, f"Compositor exit: {server.returncode}"
-                if x11_probe and "xenv" in locals():
-                    assert subprocess.run([x11_probe, "--check"], env=xenv).returncode != 0, "Orphaned Xwayland server"
 
 
 if __name__ == "__main__":
@@ -933,7 +963,6 @@ if __name__ == "__main__":
     parser.add_argument("--artifacts", type=Path, default=Path("/tmp/nextspace-wayland-results"))
     parser.add_argument("--protocol-mode", choices=["native", "no-fractional", "no-viewporter", "no-placement",
                                                    "surface-v1", "surface-v1-no-viewporter"], default="native")
-    parser.add_argument("--x11-probe")
     parser.add_argument("--registry-probe")
     parser.add_argument("--pasteboard-probe")
     parser.add_argument("--pasteboard-server")
@@ -948,7 +977,7 @@ if __name__ == "__main__":
     parser.add_argument("--primary-selection", action="store_true")
     parser.add_argument("--server-frames", action="store_true", help="Require native server frames and inspect the actual cropped viewport and compositor title buffers")
     args = parser.parse_args()
-    run(args.compositor, args.probe, args.artifacts, args.protocol_mode, args.x11_probe, args.registry_probe, args.pasteboard_probe, args.pasteboard_server,
+    run(args.compositor, args.probe, args.artifacts, args.protocol_mode, args.registry_probe, args.pasteboard_probe, args.pasteboard_server,
         [(name, path) for name, path in (("GtkProbe", args.gtk_probe), ("QtProbe", args.qt_probe)) if path],
         dict(terminal=args.terminal, textedit=args.textedit, review=args.review, timemon=args.timemon,
              pasteboard=args.pasteboard_probe, review_probe=args.review_probe)

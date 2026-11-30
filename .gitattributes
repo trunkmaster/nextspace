@@ -2,5 +2,6 @@
 Applications/Artwork/NeXTSpirit/** -text
 Applications/Artwork/Fonts/** -text
 Tests/Wayland/artwork-originals/** -text
+Tests/Wayland/fixtures/title-reference/** -text
 # Unified patch context uses a prefix space even on otherwise blank lines.
 Libraries/gnustep/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof

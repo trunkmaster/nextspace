@@ -12,7 +12,8 @@ import sys
 import tarfile
 import tempfile
 
-from common import digest, source_digest, snapshot_sources, run, source_files as collect_sources, write_binary
+from common import (digest, source_digest, snapshot_sources, run, source_files as collect_sources,
+                    verify_source_snapshot, write_binary)
 
 PACKAGE = 'nextspace-wayland-compositor'
 PREFIX = 'usr/NextSpace'
@@ -63,13 +64,16 @@ def build(repo, work, output, version, maintainer, dependency):
         archive = specification['archive']
         files['sources/' + archive] = Path(metadata['archives'][archive])
         expected['sources/' + archive] = specification['sha256']
-    assert all(source_digest(path) == expected[name] for name, path in files.items()), 'Build inputs changed'
+    for name, path in files.items():
+        if source_digest(path) != expected[name]:
+            raise ValueError(f'Build input changed: {name}')
     key = hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()[:16]
     build_root = work / key
     source = build_root / 'source'
-    if not source.exists():
+    if source.exists():
+        verify_source_snapshot(source, expected)
+    else:
         snapshot_sources(files, source, expected)
-    assert all(source_digest(source / name) == value for name, value in expected.items()), 'Modified source snapshot'
     stage = build_root / 'stage'
     build_dir = build_root / 'build'
     env = dict(os.environ, PKG_CONFIG_PATH=metadata['pkgconfig'])
@@ -81,6 +85,7 @@ def build(repo, work, output, version, maintainer, dependency):
         run(['meson', 'compile', '-C', str(build_dir), '-j', os.environ.get('JOBS', '4')], log, env=env)
         run(['meson', 'test', '-C', str(build_dir), '--print-errorlogs'], log, env=env)
         run(['meson', 'install', '-C', str(build_dir), '--destdir', str(stage)], log, env=env)
+    verify_source_snapshot(source, expected)
     architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
     name = f'{PACKAGE}_{version}_{architecture}'
     binary_package = output / (name + '.deb')

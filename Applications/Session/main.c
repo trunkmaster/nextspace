@@ -52,6 +52,7 @@ static pid_t launch_fds(char *const arguments[], int descriptor, int extra, int 
 {
   pid_t parent = getpid();
   pid_t pid = fork();
+  if (pid < 0) fprintf(stderr, "[session] Cannot fork %s: %s\n", arguments[0], strerror(errno));
   if (pid != 0) return pid;
   if (prctl(PR_SET_PDEATHSIG, SIGTERM) < 0 || getppid() != parent) _exit(126);
   if (output >= 0) install_fd(output, STDOUT_FILENO);
@@ -374,6 +375,26 @@ static bool read_ready(int descriptor, bool *wayland)
   return true;
 }
 
+static void report_compositor_exit(pid_t pid)
+{
+  /* A dying child can close its files before its exit status is waitable. */
+  int64_t deadline = milliseconds() + 50;
+  for (;;) {
+    siginfo_t status = {0};
+    if (waitid(P_PID, pid, &status, WEXITED | WNOHANG | WNOWAIT) < 0) {
+      fprintf(stderr, "[session] Cannot inspect compositor exit: %s\n", strerror(errno)); return;
+    }
+    if (status.si_pid) {
+      fprintf(stderr, "[session] Compositor terminal status: code=%d, status=%d.\n", status.si_code, status.si_status);
+      return;
+    }
+    if (milliseconds() >= deadline) {
+      fprintf(stderr, "[session] No compositor exit status available before cleanup.\n"); return;
+    }
+    poll(NULL, 0, 1);
+  }
+}
+
 /* The supervisor owns a process group and remains its live leader until cleanup
    finishes. A subreaper also collects helpers orphaned by a Workspace crash. */
 static int owned_children(int signal)
@@ -643,7 +664,7 @@ int main(int argc, char **argv)
       int menu = native_ui_workspace(&native);
       workspace = launch_workspace(broker[0], argv + optind, initial, menu, locker_command != NULL);
       if (menu >= 0) close(menu);
-      if (workspace < 0) break;
+      if (workspace < 0) { fprintf(stderr, "[session] Cannot start Workspace.\n"); break; }
       initial = false;
     }
     int timeout = workspace < 0 ? (int)((wayland ? restart : deadline) - milliseconds()) : -1;
@@ -677,17 +698,31 @@ int main(int argc, char **argv)
       {native.workspace, POLLIN | ((native.reply_size || native.announced !=
         (native.ready ? native.pid : 0)) ? POLLOUT : 0), 0},
       {native.connections.epoll, POLLIN, 0}};
-    if (poll(descriptors, 7, timeout) < 0) { if (errno == EINTR) continue; break; }
+    if (poll(descriptors, sizeof(descriptors) / sizeof(*descriptors), timeout) < 0) {
+      if (errno == EINTR) continue;
+      fprintf(stderr, "[session] Event polling failed: %s\n", strerror(errno)); break;
+    }
     native_ui_dispatch(&native, descriptors[4].revents, descriptors[5].revents);
     if (descriptors[6].revents && !native_connections_dispatch(&native.connections)) {
       fprintf(stderr, "[session] Native activation role failed.\n"); native_ui_failed(&native);
     }
-    if (descriptors[1].revents & (POLLHUP | POLLERR | POLLNVAL)) { result = 1; break; }
-    if ((descriptors[1].revents & POLLIN) && !read_ready(output[0], &wayland)) { result = 1; break; }
+    if (descriptors[1].revents & (POLLHUP | POLLERR | POLLNVAL)) {
+      fprintf(stderr, "[session] Compositor output closed (poll events %#x).\n", descriptors[1].revents);
+      report_compositor_exit(server);
+      result = 1; break;
+    }
+    if ((descriptors[1].revents & POLLIN) && !read_ready(output[0], &wayland)) {
+      fprintf(stderr, "[session] Invalid compositor readiness output.\n"); result = 1; break;
+    }
     if (descriptors[2].revents) {
       char event;
       ssize_t count = recv(broker[0], &event, 1, MSG_DONTWAIT | MSG_TRUNC);
-      if (count != 1) { result = 1; break; }
+      if (count != 1) {
+        fprintf(stderr, "[session] Compositor broker receive failed (%zd bytes): %s\n",
+          count, count < 0 ? strerror(errno) : "closed or malformed message");
+        report_compositor_exit(server);
+        result = 1; break;
+      }
       if (event == 'R') {
         if (!lock_requested) { lock_requested = true; lock_failures = 0; }
         if (!locker_command) fprintf(stderr, "[session] No locker configured; desktop remains locked.\n");
@@ -705,7 +740,10 @@ int main(int argc, char **argv)
         session_logind_sleep_protected(&logind);
         lock_confirmed = true;
         session_logind_hint(&logind, true);
-      } else { result = 1; break; }
+      } else {
+        fprintf(stderr, "[session] Unexpected compositor broker event %#x.\n", (unsigned char)event);
+        result = 1; break;
+      }
     }
     if (!descriptors[0].revents) continue;
     struct signalfd_siginfo info;
@@ -720,7 +758,11 @@ int main(int argc, char **argv)
     int status;
     pid_t child;
     while ((child = waitpid(-1, &status, WNOHANG)) > 0) {
-      if (child == server || child == bus) { stopping = true; result = 1; }
+      if (child == server || child == bus) {
+        fprintf(stderr, "[session] %s exited with %d.\n", child == server ? "Compositor" : "D-Bus daemon",
+          WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
+        stopping = true; result = 1;
+      }
       else if (child == profile) {
         profile = -1; profile_ready = true; profile_deadline = 0;
         if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)

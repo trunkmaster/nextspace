@@ -8,7 +8,7 @@
 #import "nextspace-shell-v1-client-protocol.h"
 #import "Session.h"
 #import "Recycler.h"
-#import "RecyclerIcon.h"
+#import "RecyclerIconView.h"
 #import "WSIconTileView.h"
 #import "WSDockSettings.h"
 #import "WSDesktopApplications.h"
