@@ -877,8 +877,9 @@ failure without weakening behavior assertions or deadlines.
   Wayland pointer events and verify the same logical click position at every scale.
 - Change scale while mapped, confirm it, and test compositor timeout/disconnect
   rollback. Invalid scales and confirmation without a pending transaction fail.
-- Resize through xdg configure/ack, verify largest-area output selection on both
-  sides of a spanning window, and check stable tie behavior. Close native windows
+- Resize through xdg configure/ack, verify the largest-overlap primary output on
+  both sides of a spanning window, and check stable ties. Verify that the surface
+  keeps the highest backing scale among the outputs it enters. Close native windows
   using the actual client-drawn close button. Snap configure sizes to an AppKit
   cell grid; skip Terminal's X11-only base-size access on native backends.
 - Validate owned placement, reject invalid surface roles, recover offscreen

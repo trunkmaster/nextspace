@@ -260,9 +260,10 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
                     assert (state["width"], state["height"], state["hotspot_x"], state["hotspot_y"]) == (19, 17, 3, 5), state
                     assert state["samples"] == [0xff00ff00, 0xff00ff00, 0xffff0000, 0xffff0000], state
                     cursor_results.append(dict(scale=scale, cursor=state))
-                # The cursor follows its own output while its window spans both.
-                assert command(f"move {wid} {output['x'] - 400} 10")["ok"]
-                until(lambda: dimensions(120), "spanning cursor test window")
+                # Keep the primary output at 100% while both outputs intersect the window.
+                assert command(f"move {wid} {output['x'] - 600} 10")["ok"]
+                until(lambda: dimensions(240) and window()["preferred_scale"] == 120,
+                      "spanning window uses the higher backing density")
                 for x, scale in ((output["x"] - 300, 120), (output["x"] + 100, 240)):
                     assert command(f"pointer {x} 310")["ok"]
                     expected = ((19 * effective_scale(scale) + 60) // 120,
@@ -274,7 +275,7 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
                         (artifacts / "cursor-failure.json").write_text(json.dumps(dict(
                             cursor=command("cursor-state"), outputs=command("outputs"), window=window(), pointer_x=x, expected=expected), indent=2))
                         raise
-                    assert dimensions(120), "Cursor output changed the window backing"
+                    assert dimensions(240), "Cursor output changed the window backing"
                     cursor_results.append(dict(pointer_x=x, cursor=state))
                 assert command(f"move {wid} {output['x'] + 10} 10")["ok"]
                 assert command(f"pointer {output['x'] + 210} 310")["ok"]
@@ -335,22 +336,23 @@ def run(compositor, probe, artifacts, protocol_mode="native", registry_probe=Non
 
                     assert command(f"resize {wid} 800 600")["ok"]
                     until(lambda: (by_id()["width"], by_id()["height"]) == (800, 600), "configure resize")
-                    # Test the two sides of the largest-area decision, then an exact tie.
-                    for offset, width in ((-399, 1200), (-401, 800)):
+                    # The largest overlap selects the primary output. Both placements
+                    # still use the higher backing scale while both outputs are entered.
+                    for offset, primary in ((-399, 180), (-401, 120)):
                         assert command(f"move {wid} {output['x'] + offset} 10")["ok"]
-                        until(lambda: by_id()["buffer_width"] == width, "spanning output preference")
+                        until(lambda: (by_id()["preferred_scale"], by_id()["buffer_width"]) == (primary, 1200),
+                              "spanning primary output and backing scale")
                     assert command(f"move {wid} {output['x'] - 400} 10")["ok"]
                     tie_scale = by_id()["preferred_scale"]
                     assert tie_scale in (120, 180)
-                    tie_width = 800 * tie_scale // 120
-                    until(lambda: by_id()["buffer_width"] == tie_width, "initial tie render")
+                    until(lambda: by_id()["buffer_width"] == 1200, "initial tie render")
                     for x in (origin["x"] + 10, output["x"] + 10):
                         assert command(f"move {wid} {x} 10")["ok"]
                         width = 800 if x == origin["x"] + 10 else 1200
                         until(lambda: by_id()["buffer_width"] == width, "fully moved before tie")
                         assert command(f"move {wid} {output['x'] - 400} 10")["ok"]
                         assert by_id()["preferred_scale"] == tie_scale, "Tie policy changed with movement history"
-                        until(lambda: by_id()["buffer_width"] == tie_width, "stable tie policy")
+                        until(lambda: by_id()["buffer_width"] == 1200, "backing scale on a tied overlap")
                     assert command(f"resize {wid} 801 601")["ok"]
                     assert command(f"move {wid} {output['x'] + 10} 10")["ok"]
                     until(lambda: dimensions(180), "restored size after spanning tests")

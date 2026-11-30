@@ -113,6 +113,8 @@ def run(compositor, gui_probe, application_probe, artifacts):
                                     w["width"], w["height"]) else None
                             before = until(aligned, "AppKit floating/maximized geometry acknowledged")
                             before_window = window()
+                            if not maximized:
+                                floating_frame = frame(before_window)
                             query("fullscreen")
                             current = until(lambda: fullscreen(density), "AppKit fullscreen frame/content/backing contract")
                             assert current["window"]["maximized"] == maximized
@@ -167,9 +169,10 @@ def run(compositor, gui_probe, application_probe, artifacts):
                             (artifacts / "partial-results.json").write_text(json.dumps(rows, indent=2) + "\n")
                             if maximized:
                                 query("zoom")
-                                until(lambda: not window()["maximized"], "final AppKit unzoom")
+                                # The compositor clears the flag before the client commits the restored size.
+                                until(lambda: not window()["maximized"] and frame(window()) == floating_frame,
+                                      "AppKit unzoom restores the floating frame")
                     if transparent:
-                        normal = window()
                         query("fullscreen")
                         until(lambda: fullscreen(density), "native fullscreen before output removal")
                         removed = target
@@ -180,7 +183,7 @@ def run(compositor, gui_probe, application_probe, artifacts):
                         assert not recovered["window"]["maximized"]
                         query("fullscreen")
                         until(lambda: not window()["fullscreen"] and (window()["width"], window()["height"]) ==
-                            (normal["width"], normal["height"]), "floating size survives fullscreen output removal")
+                            floating_frame[2:], "floating size survives fullscreen output removal")
                         restored_state = until(aligned, "AppKit floating geometry after output removal")
                         assert restored_state["style_mask"] == 15
                         (artifacts / "hotplug.json").write_text(json.dumps(dict(removed=removed,
