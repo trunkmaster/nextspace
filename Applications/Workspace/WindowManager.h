@@ -10,6 +10,7 @@
 - (void)setWindow:(NSWindow *)window shaded:(BOOL)shaded;
 - (NSArray *)undockedApplications;
 - (BOOL)isApplicationRunning:(NSString *)name;
+- (BOOL)activateRunningApplicationAtPath:(NSString *)executablePath;
 - (pid_t)executeCommand:(NSString *)command;
 - (void)unhideWorkspace;
 - (void)hideOtherApplications;

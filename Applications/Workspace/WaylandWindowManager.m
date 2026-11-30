@@ -741,14 +741,14 @@ static NSString *commandForPID(pid_t pid)
   if (desktop && ![desktop launchWithError:&error])
     NSLog(@"Cannot open %@: %@", [desktop name], error);
 }
-- (void)activateDockApplication:(NSString *)name
+- (BOOL)activateApplicationMatching:(BOOL (^)(NSDictionary *))matches
 {
   BOOL found = NO;
   NSDictionary *candidate = nil;
   NSDictionary *minimizedCandidate = nil;
   for (NSDictionary *window in [_connection windows]) {
     if (!([[window objectForKey:@"style"] unsignedIntValue] & (NSIconWindowMask | NSMiniWindowMask)) &&
-        [self window:window belongsToDockApplication:name]) {
+        matches(window)) {
       found = YES;
       [_connection setWindow:[window objectForKey:@"id"] presented:YES];
       unsigned int flags = [[window objectForKey:@"flags"] unsignedIntValue];
@@ -767,8 +767,22 @@ static NSString *commandForPID(pid_t pid)
       if ([[candidate objectForKey:@"flags"] unsignedIntValue] & 16)
         [_connection setWindow:[candidate objectForKey:@"id"] shaded:YES];
     }
-    return;
   }
+  return found;
+}
+- (BOOL)activateRunningApplicationAtPath:(NSString *)executablePath
+{
+  if (![executablePath isAbsolutePath]) return NO;
+  NSString *path = [executablePath stringByResolvingSymlinksInPath];
+  return [self activateApplicationMatching:^BOOL(NSDictionary *window) {
+    return [path isEqualToString:nativeWindowExecutable(window)];
+  }];
+}
+- (void)activateDockApplication:(NSString *)name
+{
+  if ([self activateApplicationMatching:^BOOL(NSDictionary *window) {
+    return [self window:window belongsToDockApplication:name];
+  }]) return;
   for (NSDictionary *entry in _dockEntries)
     if ([[entry objectForKey:@"Name"] isEqualToString:name]) {
       [self launchDockEntry:entry]; break;

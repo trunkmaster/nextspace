@@ -3,6 +3,7 @@
 #import <DesktopKit/NXTIconView.h>
 #import "WSApplicationsPanel.h"
 #import "WSDesktopApplications.h"
+#import "WindowManager.h"
 
 @implementation WSApplicationsPanel
 - (id)init
@@ -130,8 +131,14 @@
   if (!launcher) return;
 
   NSString *error = nil;
-  BOOL launched = [launcher isKindOfClass:[NSString class]] ?
-    [[NSWorkspace sharedWorkspace] launchApplication:launcher] : [launcher launchWithError:&error];
+  BOOL launched;
+  if ([launcher isKindOfClass:[NSString class]]) {
+    NSString *executable = [[NSBundle bundleWithPath:launcher] executablePath];
+    launched = [WSCurrentWindowManager() activateRunningApplicationAtPath:executable] ||
+      [[NSWorkspace sharedWorkspace] launchApplication:launcher];
+  } else {
+    launched = [launcher launchWithError:&error];
+  }
   if (!launched)
     NSRunAlertPanel(NSLocalizedString(@"Could Not Open Application", @""), @"%@",
       NSLocalizedString(@"OK", @""), nil, nil, error ?: [icon labelString]);
