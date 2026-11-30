@@ -325,9 +325,13 @@ def run(compositor, application, probe, density_probe, desktopkit_resources, the
                     if workspace_artwork is not None:
                         from directory_artwork import run as directory_artwork
                         assert drag_app is not None
+                        root_access = subprocess.run([*prefix, sys.executable, '-c',
+                            'import os; print(os.access("/", os.W_OK))'],
+                            capture_output=True, text=True, check=True)
                         directory_states = directory_artwork(command, env, application, probe, density_probe,
                             workspace_artwork, app.pid, artifacts/'directory-states', neighbors,
-                            source_window, artifacts/'drag-source.log', drag_source, desktopkit_resources)
+                            source_window, artifacts/'drag-source.log', drag_source, desktopkit_resources,
+                            root_writable=root_access.stdout.strip() == 'True')
                     from selection_artwork import run as selection_artwork
                     selection = selection_artwork(command,env,application,probe,density_probe,app.pid,
                         artifacts/'multiple-selection')
