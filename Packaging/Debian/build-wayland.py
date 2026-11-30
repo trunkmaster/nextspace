@@ -87,11 +87,11 @@ def build(repo, work, output, version, maintainer, dependency):
         run(['meson', 'install', '-C', str(build_dir), '--destdir', str(stage)], log, env=env)
     verify_source_snapshot(source, expected)
     architecture = subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip()
-    name = f'{PACKAGE}_{version}_{architecture}'
-    binary_package = output / (name + '.deb')
-    source_package = output / (name + '.source.tar.gz')
+    package_stem = f'{PACKAGE}_{version}_{architecture}'
+    binary_package = output / (package_stem + '.deb')
+    source_package = output / (package_stem + '.source.tar.gz')
     if binary_package.exists() or source_package.exists():
-        raise FileExistsError('Package output already exists: ' + name)
+        raise FileExistsError('Package output already exists: ' + package_stem)
     with tempfile.TemporaryDirectory(prefix='deb-', dir=build_root) as temporary:
         temporary = Path(temporary)
         package = temporary / PACKAGE
@@ -156,7 +156,7 @@ def build(repo, work, output, version, maintainer, dependency):
         binary=str(binary_package), binary_sha256=digest(binary_package),
         source=str(source_package), source_sha256=digest(source_package),
         build=str(build_root), dependencies=dependencies, payload_hashes=payload_hashes, inputs=expected)
-    (output / (name + '.json')).write_text(json.dumps(result, indent=2) + '\n')
+    (output / (package_stem + '.json')).write_text(json.dumps(result, indent=2) + '\n')
     return result
 
 
