@@ -565,10 +565,9 @@ static const struct zwp_primary_selection_device_v1_listener primary_device_list
   foreignSelection = offer && ![selectionMimes(offer) containsObject:marker];
   if ((!offer && pending) || [selectionMimes(offer) containsObject:marker]) return;
   pending = NO;
-  if (offer && config->keyboard_focus)
-    [self importSelection:nil];
-  else
-    [self performSelector:@selector(importSelection:) withObject:nil afterDelay:0 inModes:WaylandApplicationModes()];
+  /* Drain queued focus and selection events before requesting data. A later
+     leave or selection can invalidate this offer in the same dispatch. */
+  [self performSelector:@selector(importSelection:) withObject:nil afterDelay:0 inModes:WaylandApplicationModes()];
 }
 - (void)readAvailableTypes
 {
@@ -601,6 +600,7 @@ static const struct zwp_primary_selection_device_v1_listener primary_device_list
 }
 - (void)selectionRead:(WaylandPasteboardRead *)reader
 {
+  if (!config->keyboard_focus) { [self focusLost]; return; }
   NSString *mime = [reader mime];
   NSString *type = WaylandTypeForMime([mime UTF8String]);
   if ([importReaders objectForKey:type] != reader) return;

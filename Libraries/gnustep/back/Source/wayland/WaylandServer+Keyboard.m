@@ -70,7 +70,9 @@ void WaylandApplicationFocusChanged(WaylandConfig *config)
 {
   WaylandServer *server = (WaylandServer *)GSCurrentServer();
   WaylandCancelDeactivation(config);
-  if (!config->keyboard_focus&&!WaylandHasPendingActivation(config))
+  if (config->keyboard_focus) return;
+  WaylandPasteboardFocusLost(config);
+  if (!WaylandHasPendingActivation(config))
     [server performSelector:@selector(deactivateIfUnfocused:) withObject:nil afterDelay:0
       inModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode, NSConnectionReplyMode,
         NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil]];
@@ -428,7 +430,6 @@ const struct wl_keyboard_listener keyboard_listener
   /* Keep AppKit resignation outside protocol callbacks. A new enter or
      activation request cancels this pending completion. */
   if (wlconfig && !wlconfig->keyboard_focus && !WaylandHasPendingActivation(wlconfig)) {
-    WaylandPasteboardFocusLost(wlconfig);
     /* Embedded native components can present before AppKit consumes enter.
      * Deliver the confirmed leave even if the application is still inactive;
      * ordinary NSApplication already treats repeated deactivation as a no-op. */
