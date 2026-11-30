@@ -127,7 +127,7 @@ def run(compositor, workspace, probe, artifacts, client=None, gui_probe=None, di
             start_workspace()
             if checkmark_only:
                 from workspace_checkmark import run as checkmark
-                checkmark(command, query, artifacts / "checkmark")
+                checkmark(command, query, artifacts / "checkmark", shell.pid)
                 return
             def display_request(action, **values):
                 path = Path(runtime) / "display-request.json"
@@ -495,7 +495,7 @@ def run(compositor, workspace, probe, artifacts, client=None, gui_probe=None, di
                               for w in command("windows")), "Recycler input on a negative-origin display")
             if gui_probe:
                 from workspace_checkmark import run as checkmark
-                checkmark(command, query, artifacts / "checkmark")
+                checkmark(command, query, artifacts / "checkmark", shell.pid)
             (artifacts / "results.json").write_text(json.dumps(dict(windows=command("windows"),
                 recycler_panel=panel, applications=query("--list"),
                 scales=scales, native_foreign_instances=len(applications), workspace_starts=starts,
