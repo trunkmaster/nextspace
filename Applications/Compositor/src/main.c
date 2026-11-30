@@ -1235,6 +1235,31 @@ static void process_cursor_resize(struct nextspace_server *server, uint32_t time
 	view_resize(toplevel, new_width, new_height);
 }
 
+static bool surface_has_popup_grab(struct wlr_surface *surface, struct wlr_seat *seat)
+{
+  struct wlr_xdg_surface *xdg = wlr_xdg_surface_try_from_wlr_surface(wlr_surface_get_root_surface(surface));
+  return xdg && xdg->role == WLR_XDG_SURFACE_ROLE_POPUP && xdg->popup && xdg->popup->seat == seat;
+}
+
+static void notify_pointer_enter(struct nextspace_server *server, struct nextspace_toplevel *view,
+    struct wlr_surface *surface, double sx, double sy)
+{
+  struct wlr_seat *seat = server->seat;
+  struct wlr_surface *focused = seat->pointer_state.focused_surface;
+  if (view && focused && focused != surface && seat->pointer_state.button_count && !seat->drag &&
+      wlr_seat_pointer_has_grab(seat) && view == view_for_surface(server, focused) &&
+      wl_resource_get_client(focused->resource) == wl_resource_get_client(surface->resource) &&
+      (surface_has_popup_grab(surface, seat) || surface_has_popup_grab(focused, seat))) {
+    /* The same client's popup tracking needs the release of its opening
+       press. wlroots would clear the pressed buttons on the surface change.
+       Retain the gesture while respecting the popup grab's enter policy. */
+    struct wlr_seat_pointer_grab *grab = seat->pointer_state.grab;
+    grab->interface->enter(grab, surface, sx, sy);
+    return;
+  }
+  wlr_seat_pointer_notify_enter(seat, surface, sx, sy);
+}
+
 static void process_cursor_motion(struct nextspace_server *server, uint32_t time) {
 	if (server->locked) { session_lock_pointer_motion(server, time); return; }
   if (server->color_pick_window) { color_pick_motion(server); return; }
@@ -1290,7 +1315,7 @@ static void process_cursor_motion(struct nextspace_server *server, uint32_t time
 		 * the surface has already has pointer focus or if the client is already
 		 * aware of the coordinates passed.
 		 */
-		wlr_seat_pointer_notify_enter(seat, surface, sx, sy);
+		notify_pointer_enter(server, toplevel, surface, sx, sy);
 		wlr_seat_pointer_notify_motion(seat, time, sx, sy);
 	} else {
 		/* Clear pointer focus so future button events and such are not sent to
@@ -1381,7 +1406,7 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
     if (event->state == WL_POINTER_BUTTON_STATE_RELEASED && xdg &&
         xdg->role == WLR_XDG_SURFACE_ROLE_POPUP && toplevel == view_for_surface(server, focused) &&
         wlr_seat_pointer_has_grab(server->seat))
-      wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+      notify_pointer_enter(server, toplevel, surface, sx, sy);
     /* An implicit content grab keeps its release, even over a server frame. */
     surface = server->seat->pointer_state.focused_surface;
     toplevel = view_for_surface(server, surface);
@@ -1447,7 +1472,7 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
     if (!wlr_seat_pointer_has_grab(server->seat) &&
         surface != server->seat->pointer_state.focused_surface) {
       if (surface)
-        wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
+        notify_pointer_enter(server, view, surface, sx, sy);
       else
         wlr_seat_pointer_notify_clear_focus(server->seat);
     }
