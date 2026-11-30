@@ -25,7 +25,7 @@ def build(repo, work, output, version, maintainer):
     work.mkdir(parents=True)
     output.mkdir(parents=True, exist_ok=True)
     cache = work / 'archives'; cache.mkdir()
-    files = source_files(repo, SOURCE_DIRS, ['LICENSE'])
+    files = source_files(repo, SOURCE_DIRS, ['LICENSE', 'Libraries/NativeUI/Host/Activation.h'])
     native = json.loads((repo / 'Tests/Wayland/native-stack-sources.json').read_text())
     for name, package in native.items():
         relative = 'sources/native/' + name + '.tar.gz'
