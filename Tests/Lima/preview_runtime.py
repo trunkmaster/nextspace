@@ -58,6 +58,22 @@ def use_packaged_network_preferences(stage, runtime):
             link.symlink_to(bundle.resolve())
 
 
+def _link_application_tree(destination, *roots):
+    destination.mkdir()
+    entries = {}
+    for root in roots:
+        if root.is_dir():
+            for entry in root.iterdir():
+                entries.setdefault(entry.name, []).append(entry)
+    for name, sources in entries.items():
+        source = sources[-1]
+        target = destination / name
+        if source.is_dir() and not source.is_symlink():
+            _link_application_tree(target, *(path for path in sources if not path.is_symlink()))
+        else:
+            target.symlink_to(source)
+
+
 def use_packaged_applications(stage, runtime, env):
     """Use verified app bundles inside the preview while retaining installed apps."""
     packaged = Path(stage) / 'Applications'
@@ -69,18 +85,20 @@ def use_packaged_applications(stage, runtime, env):
         raise ValueError('GNUstep local applications directory could not be resolved')
     applications = Path(runtime) / 'local-apps'
     applications.mkdir()
+    bundles = {bundle.name: bundle for bundle in packaged.glob('*.app') if bundle.is_dir()}
     for entry in installed.iterdir():
-        if not (packaged / entry.name).exists():
+        if entry.name not in bundles:
             destination = applications / entry.name
             if entry.suffix == '.app' and not entry.is_symlink() and entry.is_dir():
                 # GNUstep's recursive bundle search skips symlinked directories.
-                shutil.copytree(entry, destination, symlinks=True, copy_function=os.symlink)
+                _link_application_tree(destination, entry)
             else:
                 destination.symlink_to(entry)
     replacements = {}
-    for bundle in packaged.glob('*.app'):
-        (applications / bundle.name).symlink_to(bundle.resolve())
-        replacements[str(installed / bundle.name / bundle.stem)] = str(applications / bundle.name / bundle.stem)
+    for name, bundle in bundles.items():
+        # A preview may ship only the executable. Keep the rest of the installed bundle.
+        _link_application_tree(applications / name, installed / name, bundle)
+        replacements[str(installed / name / bundle.stem)] = str(applications / name / bundle.stem)
     with Path(env['GNUSTEP_CONFIG_FILE']).open('a') as config:
         config.write(f'\nGNUSTEP_LOCAL_APPS={applications}\n')
 

@@ -174,6 +174,12 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
     for apps in (installed_apps, stage/'Applications'):
         (apps/terminal).parent.mkdir(parents=True)
         (apps/terminal).touch()
+    terminal_icon = Path('Terminal.app/Resources/Terminal.tiff')
+    (installed_apps/terminal_icon).parent.mkdir(parents=True)
+    (installed_apps/terminal_icon).write_bytes(b'installed icon')
+    extension = Path('Terminal.app/Resources/Example.bundle/Resources/bundle.registry')
+    (stage/'Applications'/extension).parent.mkdir(parents=True)
+    (stage/'Applications'/extension).write_text('packaged extension registry')
     state_file = stage/'Workspace.app/Resources/WMState.plist'
     state_file.parent.mkdir(parents=True)
     state_file.write_bytes(plistlib.dumps({'Dock': {'Applications': [
@@ -185,6 +191,10 @@ with tempfile.TemporaryDirectory(prefix='nxs-preview-runtime-') as temporary:
     scanned = {Path(directory) for directory, _, _ in os.walk(overlay)}
     check('recursive-discovery-finds-installed-preferences-panes',
           (overlay/pane).parent in scanned and (overlay/pane).samefile(installed_apps/pane))
+    check('recursive-discovery-finds-packaged-extensions',
+          (overlay/extension).parent in scanned and (overlay/extension).samefile(stage/'Applications'/extension))
+    check('partial-preview-app-keeps-installed-resources',
+          (overlay/terminal_icon).samefile(installed_apps/terminal_icon))
     dock_state = plistlib.loads((session/'defaults/.NextSpace/WMState.plist').read_bytes())
     check('preview-dock-uses-packaged-terminal', (overlay/terminal).samefile(stage/'Applications'/terminal) and
           dock_state['Dock']['Applications'][0]['Command'] == str(overlay/terminal))
