@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Repeated trusted owner snapshots retain an in-flight native menu binding."""
+"""Trusted owner snapshots retain menus and dismiss popups on focus loss."""
 import argparse,importlib.util,json,os,socket,sys,tempfile
 from pathlib import Path
+from types import SimpleNamespace
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ChromiumScrollers'))
+from native_controls import NativeControlServer
 
 p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('--broker',type=Path,default=Path(__file__).with_name('broker.py'))
@@ -27,7 +29,7 @@ with tempfile.TemporaryDirectory(prefix='native-owner-reuse-') as temporary:
     broker=object.__new__(module.MenuBroker)
     broker.control=control;broker.native=None;broker.output=Path(temporary)
     broker.models=None;broker.current=None;broker.pending=module._UNCHANGED;broker.selected_pid=0
-    broker.dispatch=lambda *args:None;broker.log=lambda *args,**kw:None
+    broker.dispatch=lambda *args:None;broker.log=lambda *args,**kw:None;broker.focus_changed=None
     request=dict(operation='bind',window=12,pid=os.getpid(),title='Original application',service=':1.8',path='/native/menu')
     def send(**updates):
         peer.send(json.dumps(dict(request,**updates)).encode());broker.receive()
@@ -62,6 +64,31 @@ with tempfile.TemporaryDirectory(prefix='native-owner-reuse-') as temporary:
         check('clear-owner-accepted',send(operation='clear')['accepted'])
         check('native-app-context-dismissal-before-tick',models.context_owners[-1]==0)
         check('clear-retires-pending-menu',broker.pending is None and not changed['binding'].is_alive() and broker.selected_pid==0)
+
+        closed=[];invalidated=[]
+        forms=object.__new__(NativeControlServer)
+        forms.popup_focus=None;forms.active=None;forms.log=broker.log
+        forms.native=SimpleNamespace(nxs_control_popup_open=lambda native,opened:closed.append((native,opened)) or 1)
+        forms.auxiliary_activation=SimpleNamespace(ancestor=lambda child,parent:child==parent,
+                                                   prune=lambda:None,retire=lambda state:None)
+        forms.menus=SimpleNamespace(cleanup=lambda:None)
+        forms.invalidate=lambda process,state:invalidated.append(state['key'])
+        popup=dict(key=(1,22,6),native=1,destroy=False,popup_visible=True)
+        picker=dict(key=(1,23,17),native=2,destroy=False,popup_visible=True)
+        forms.controls={state['key']:state for state in (popup,picker)}
+        broker.focus_changed=forms.popup_focus_changed
+        check('focus-received-without-detached-menu',send(operation='clear',focused_window=12,focused_pid=os.getpid())['accepted'])
+        forms.watch_popup_focus(popup,os.getpid())
+        send(operation='clear',focused_window=12,focused_pid=os.getpid());forms.cleanup()
+        check('same-window-keeps-popup-open',not closed and popup['popup_visible'])
+        check('malformed-focus-does-not-dismiss',not send(operation='clear',focused_window=0,focused_pid=os.getpid())['accepted'])
+        send(operation='clear',focused_window=24,focused_pid=os.getpid())
+        send(operation='clear',focused_window=12,focused_pid=os.getpid());forms.cleanup()
+        check('focus-round-trip-dismisses-popup-even-within-one-process',closed==[(1,0)] and not popup['popup_visible'])
+        check('dismissal-notifies-owner-and-leaves-picker-open',invalidated==[popup['key']] and picker['popup_visible'])
+        forms.watch_popup_focus(popup,os.getpid());popup['popup_visible']=True
+        send(operation='clear',focused_window=25,focused_pid=os.getppid());forms.cleanup()
+        check('switch-to-another-app-dismisses-reopened-popup',closed==[(1,0),(1,0)] and not popup['popup_visible'])
         print(json.dumps(dict(complete=True,checks=len(rows))))
     finally:
         for item in [broker.current,broker.pending if broker.pending is not module._UNCHANGED else None]:

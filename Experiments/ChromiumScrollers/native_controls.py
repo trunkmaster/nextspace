@@ -164,6 +164,7 @@ class NativeControlServer:
         self.reply_barriers={};self.menu_reply_barriers={}
         self.dispatch=dispatch
         self.input_owner=None
+        self.popup_focus=None
         self.controls, self.contexts = {}, {}
         self.identities = itertools.count(1)
         self.active = None
@@ -728,6 +729,8 @@ class NativeControlServer:
         for state in self.controls.values():
             if state['key'][2] in (6,17) and not state['destroy'] and (state['key'][2]==6 or self.specialized_capabilities&256):
                 visible=bool(self.native.nxs_control_popup_state(state['native']).visible)
+                if not visible and state.get('popup_focus') and not self._tracking(state):
+                    state.pop('popup_focus')
                 if visible!=state.get('popup_visible',False):
                     state['popup_visible']=visible
                     process,control,kind=state['key']
@@ -751,6 +754,31 @@ class NativeControlServer:
                 self.log('native-form-invalidation', process=process, control=control, kind=kind,
                          generation=self.generations[process])
         return self.event_deadline
+
+    def watch_popup_focus(self,state,pid):
+        if self.popup_focus is not None and pid and 'popup_focus' not in state:
+            window,focused_pid=self.popup_focus
+            owner=window if focused_pid and self.auxiliary_activation.ancestor(pid,focused_pid) else 0
+            state['popup_focus']=(pid,owner)
+
+    def popup_focus_changed(self,window,pid):
+        if self.popup_focus==(window,pid):return
+        self.popup_focus=(window,pid)
+        for state in list(self.controls.values()):
+            if state['destroy'] or not state.get('popup_focus'):continue
+            source,owner=state['popup_focus']
+            if pid and (not owner or owner==window) and self.auxiliary_activation.ancestor(source,pid):
+                state['popup_focus']=(source,window)
+                continue
+            # A nested native loop can receive the focus change during the
+            # opening press. Cancel that gesture and dismiss after it unwinds.
+            state['popup_focus']=False
+            if state.get('starting'):
+                state['cancel_start']=True
+                state['starting']=False
+            elif self.active is state:
+                self.native.nxs_control_send(state['native'],0,-10000,-10000,0)
+                self.native.nxs_control_send(state['native'],1,-10000,-10000,0)
 
     def prepare(self):
         # AppKit loads shared fonts/images lazily on its first draw. Finish
@@ -1240,6 +1268,7 @@ class NativeControlServer:
                 return
             if req.operation==14 and req.kind in (6,17) and self.popup_open_capabilities:
                 accepted=int(bool(state['client'] is client and not req.text_size and req.state in (0,1) and
+                    (not req.state or state.get('popup_focus') is not False) and
                     (req.kind==6 or self.specialized_capabilities&256) and self.native.nxs_control_popup_open(state['native'],req.state)))
                 self.record_input_result(client,req,state,accepted)
                 if accepted:
@@ -1247,8 +1276,12 @@ class NativeControlServer:
                     # select retains keyboard focus and forwards native menu
                     # keys; activating its auxiliary surface would blur and
                     # dismiss the source before an item can be selected.
-                    if req.state:self.auxiliary_activation.open(state,sender_pid,activate=req.kind!=6)
-                    else:self.auxiliary_activation.retire(state)
+                    if req.state:
+                        if req.kind==6:self.watch_popup_focus(state,sender_pid)
+                        self.auxiliary_activation.open(state,sender_pid,activate=req.kind!=6)
+                    else:
+                        state.pop('popup_focus',None)
+                        self.auxiliary_activation.retire(state)
                 self._respond(client,req,state,input_result=accepted)
                 return
             if req.operation==12 and req.kind==6 and self.popup_capabilities:
@@ -1274,9 +1307,10 @@ class NativeControlServer:
                              x=req.x,y=req.y)
                 self._respond(client,req,state,input_result=accepted)
                 return
-            if req.operation == 2 and self.idle():
+            if req.operation == 2 and self.idle() and state.get('popup_focus') is not False:
                 state['starting'] = True
                 state['press_sequence']=req.reserved
+                if req.kind==6 and self.popup_open_capabilities:self.watch_popup_focus(state,sender_pid)
                 self.pending.append(lambda: self.track(state, req.x, req.y, req.modifiers))
             elif req.operation==68:
                 accepted=bool(state['client'] is client and not req.text_size and
@@ -1664,6 +1698,13 @@ class NativeControlServer:
         for process in {state['key'][0] for state in self.controls.values() if state.get('text_filter')}:
             self.update_text_filters(process)
         for key, state in list(self.controls.items()):
+            if (not state['destroy'] and state.get('popup_focus') is False and
+                    self.native.nxs_control_popup_open(state['native'],0)):
+                state.pop('popup_focus')
+                state['popup_visible']=False
+                self.auxiliary_activation.retire(state)
+                self.invalidate(key[0],state)
+                self.log('native-popup-focus-dismissed',process=key[0],control=key[1])
             if state['destroy'] and self.native.nxs_control_destroy(state['native']):
                 if key[2] == 5:
                     self.log('native-progress-destroy', process=key[0], control=key[1])

@@ -47,6 +47,14 @@ static BOOL usableMenuWindow(NSDictionary *window)
   return !([[window objectForKey:@"flags"] unsignedIntValue] & excluded);
 }
 
+static NSDictionary *menuSnapshot(NSDictionary *request, NSNumber *window, NSNumber *pid)
+{
+  NSMutableDictionary *snapshot = [[request mutableCopy] autorelease];
+  [snapshot setObject:window ?: @0 forKey:@"focused_window"];
+  [snapshot setObject:pid ?: @0 forKey:@"focused_pid"];
+  return snapshot;
+}
+
 int WSConsumeNativeMenuDescriptor(void)
 {
   static BOOL consumed = NO;
@@ -107,16 +115,9 @@ int WSConsumeNativeMenuDescriptor(void)
   [self watchWrite:NO];
   [_sent release]; _sent = [_desired copy]; _waiting = YES;
 }
-- (NSDictionary *)menuForAccessoryWindow
+- (NSDictionary *)menuForAccessoryWindow:(NSDictionary *)focused
 {
   NSArray *windows = [_shell windows];
-  NSDictionary *focused = nil;
-  for (NSDictionary *window in windows) {
-    if ([[window objectForKey:@"flags"] unsignedIntValue] & NEXTSPACE_SHELL_V1_FLAGS_FOCUSED) {
-      focused = window;
-      break;
-    }
-  }
   NSNumber *parentID = [focused objectForKey:@"parent_id"];
   if (!parentID || [parentID unsignedIntValue] || !usableMenuWindow(focused)) return nil;
 
@@ -164,6 +165,13 @@ int WSConsumeNativeMenuDescriptor(void)
 - (void)windowsChanged:(NSNotification *)notification
 {
   if (![_shell isConnected]) { [self invalidate]; return; }
+  NSDictionary *focused = nil;
+  for (NSDictionary *window in [_shell windows]) {
+    if ([[window objectForKey:@"flags"] unsignedIntValue] & NEXTSPACE_SHELL_V1_FLAGS_FOCUSED) {
+      focused = window;
+      break;
+    }
+  }
   if (![_shell windowForID:@(_focusReturnSource)]) {
     _focusReturnSource = 0;
     _focusReturnOwner = 0;
@@ -178,7 +186,7 @@ int WSConsumeNativeMenuDescriptor(void)
     [_recentMenuWindows removeObject:directOwner];
     [_recentMenuWindows insertObject:directOwner atIndex:0];
   }
-  if (!desired) desired = [self menuForAccessoryWindow] ?: @{@"operation": @"clear"};
+  if (!desired) desired = [self menuForAccessoryWindow:focused] ?: @{@"operation": @"clear"};
   NSNumber *identifier = [desired objectForKey:@"window"];
   if (identifier) {
     NSDictionary *window = [_shell windowForID:identifier];
@@ -189,7 +197,10 @@ int WSConsumeNativeMenuDescriptor(void)
       desired = named;
     }
   }
-  if ([_rejected isEqual:desired]) desired = @{@"operation": @"clear"};
+  NSNumber *focusedID = [focused objectForKey:@"id"];
+  NSNumber *focusedPID = [focused objectForKey:@"pid"];
+  desired = menuSnapshot(desired, focusedID, focusedPID);
+  if ([_rejected isEqual:desired]) desired = menuSnapshot(@{@"operation": @"clear"}, focusedID, focusedPID);
   else { [_rejected release]; _rejected = nil; }
   if ([_desired isEqual:desired]) return;
   [_desired release]; _desired = [desired copy];
@@ -248,7 +259,9 @@ int WSConsumeNativeMenuDescriptor(void)
     NSLog(@"[Workspace] Native menu address rejected: %@", _sent);
     if ([[_sent objectForKey:@"operation"] isEqual:@"bind"] && [_desired isEqual:_sent]) {
       [_rejected release]; _rejected = [_sent copy];
-      [_desired release]; _desired = [@{@"operation": @"clear"} copy];
+      [_desired release];
+      _desired = [menuSnapshot(@{@"operation": @"clear"}, [_sent objectForKey:@"focused_window"],
+        [_sent objectForKey:@"focused_pid"]) copy];
     }
   }
   [self sendDesired];

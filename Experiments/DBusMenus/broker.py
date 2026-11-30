@@ -12,14 +12,14 @@ _UNCHANGED=object()
 
 
 class MenuBroker:
-    def __init__(self,native,descriptor,output,dispatch,log,models=None):
+    def __init__(self,native,descriptor,output,dispatch,log,models=None,focus_changed=None):
         self.native,self.output,self.dispatch,self.log=native,Path(output),dispatch,log
         self.control=socket.socket(fileno=descriptor)
         if self.control.family!=socket.AF_UNIX or self.control.getsockopt(socket.SOL_SOCKET,socket.SO_TYPE)!=socket.SOCK_SEQPACKET:
             raise ValueError('Menu broker requires an inherited Unix SEQPACKET endpoint')
         self.control.setblocking(False)
         self.loop=GLibLoop();self.current=None;self.pending=_UNCHANGED;self.connected=True
-        self.models=models;self.selected_pid=0
+        self.models=models;self.selected_pid=0;self.focus_changed=focus_changed
         if models:models.presentation=self.model_visibility
         self.key_capabilities=bool(native.nxs_native_ui_menu_capabilities()&8)
         if self.key_capabilities:
@@ -47,6 +47,7 @@ class MenuBroker:
 
     def stop(self):
         self.selected_pid=0
+        if self.focus_changed:self.focus_changed(0,0)
         if self.models:self.models.select_owner(0)
         if self.current:self.current['binding'].stop()
         if self.pending is not _UNCHANGED and self.pending:self.pending['binding'].stop()
@@ -67,7 +68,13 @@ class MenuBroker:
                 if self.current:self.current['binding'].dump_states()
                 reply=dict(accepted=True)
             elif operation in ('bind','clear'):
-                selected_pid=0
+                window=selected_pid=0
+                focused_window=request.get('focused_window',request.get('window',0) if operation=='bind' else 0)
+                focused_pid=request.get('focused_pid',request.get('pid',0) if operation=='bind' else 0)
+                if (type(focused_window) is not int or not 0<=focused_window<2**32 or
+                        type(focused_pid) is not int or not 0<=focused_pid<2**31 or
+                        (not focused_window and focused_pid)):
+                    raise ValueError('Invalid focused window identity')
                 if operation=='bind':
                     window,pid=request.get('window'),request.get('pid')
                     title=request.get('title')
@@ -96,6 +103,7 @@ class MenuBroker:
                         if not self.dispose(self.pending):raise RuntimeError('Previous menu replacement is busy')
                     self.pending=candidate
                 self.selected_pid=selected_pid
+                if self.focus_changed:self.focus_changed(focused_window,focused_pid)
                 # This channel is also pumped by native modal tracking.
                 # Cancel the previous owner's context immediately; waiting
                 # for tick() would require that same tracking loop to finish.

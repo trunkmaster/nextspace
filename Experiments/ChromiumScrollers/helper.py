@@ -320,7 +320,8 @@ def run(library,path,menu_descriptor=None,menu_output=None,prepared=None,activat
         if not forms or not forms.notification_capabilities:raise RuntimeError('Shared menus require authenticated native owner notifications')
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'DBusMenus'))
         from broker import MenuBroker
-        menu_broker=MenuBroker(native,menu_descriptor,menu_output or path.parent/'menus',reentrant_dispatch,log,models=forms.menus)
+        menu_broker=MenuBroker(native,menu_descriptor,menu_output or path.parent/'menus',reentrant_dispatch,log,
+                               models=forms.menus,focus_changed=forms.popup_focus_changed)
         forms.input_owner=menu_broker.allows_input
         if menu_broker.key_capabilities:
             forms.menus.application_key=menu_broker.key;forms.menus.capabilities|=2
