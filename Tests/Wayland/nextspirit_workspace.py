@@ -124,6 +124,11 @@ def run(command, env, application, probe, density_probe, art, desktopkit_resourc
                 else:
                     view, name = state['image'], 'RecyclerFull' if phase == 'full' else 'RecyclerEmpty'
                     assert view['name'] == name and state['badge'] == ('1' if phase == 'full' else '')
+                if phase in folder_phases:
+                    # The viewers share a position. Reveal the one being tested
+                    # before waiting for the scene to request its new backing.
+                    window = current_window(state)
+                    assert command(f"focus {window['id']}")['ok']
                 path = Path(env['NEXTSPACE_WAYLAND_CAPTURE_DIR'])/f"window-{state['window']}-{density}.png"
                 path.unlink(missing_ok=True)
                 state = query(mode, directory, *arguments)

@@ -59,6 +59,7 @@ def run(command, env, application, probe, density_probe, workspace_art, owner, a
         w = window(state)
         # Keep the control clear of Workspace's floating menu and Inspector.
         assert command(f"move {w['id']} {target['x']+240} {target['y']+100}")['ok']
+        assert command(f"focus {w['id']}")['ok']
         until(lambda: window(state)['preferred_scale'] == density, 'button density')
         return query(kind, density)
 
