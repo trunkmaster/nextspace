@@ -538,6 +538,21 @@
       "role": "Original coastal photograph reconstructed from authored high-resolution photographic detail and SVG palette corrections on the unmodified NeXTSpirit monitor housing; original artwork by Serg Stoyan, 2005; personal preview only.",
       "overlay_artwork": "ReviewScreen.svg",
       "overlay_symbol": "review-screen"
+    },
+    "Network": {
+      "source": "set2/www-RETINA.icns",
+      "pixels": 1024,
+      "logical": [
+        48,
+        48
+      ],
+      "circle_diameter": 43,
+      "targets": {
+        "preferences": [
+          "Modules/Network/Resources/Network.tiff"
+        ]
+      },
+      "role": "Network Preferences globe using the artist's continents, water and lighting inside a centered circular outline."
     }
   }
 }

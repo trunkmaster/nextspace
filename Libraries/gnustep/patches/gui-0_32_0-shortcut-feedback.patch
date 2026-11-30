@@ -1,0 +1,210 @@
+--- a/Source/NSMenuView.m
++++ b/Source/NSMenuView.m
+@@ -37,6 +37,7 @@
+ #import <Foundation/NSNotification.h>
+ #import <Foundation/NSRunLoop.h>
+ #import <Foundation/NSString.h>
++#import <Foundation/NSTimer.h>
+ #import <Foundation/NSValue.h>
+ 
+ #import "AppKit/NSApplication.h"
+@@ -71,6 +72,17 @@
+ #include <GNUstepBase/GSIArray.h>
+ 
+ static NSMapTable *viewInfo = 0;
++static NSMapTable *shortcutHighlights = 0;
++
++static BOOL cancelShortcutHighlight(NSMenuView *view)
++{
++  NSTimer *timer = NSMapGet(shortcutHighlights, view);
++  if (timer == nil)
++    return NO;
++  [timer invalidate];
++  NSMapRemove(shortcutHighlights, view);
++  return YES;
++}
+ 
+ #define cellRects ((GSIArray)NSMapGet(viewInfo, self))
+ 
+@@ -148,6 +160,8 @@
+     {
+       viewInfo = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
+                                   NSNonOwnedPointerMapValueCallBacks, 20);
++      shortcutHighlights = NSCreateMapTable(NSNonOwnedPointerMapKeyCallBacks,
++                                            NSObjectMapValueCallBacks, 4);
+ 
+       [[NSNotificationCenter defaultCenter] addObserver: self
+ 	selector: @selector(_themeWillDeactivate:)
+@@ -233,6 +247,7 @@
+ 
+ - (void) dealloc
+ {
++  cancelShortcutHighlight(self);
+   [[NSNotificationCenter defaultCenter] removeObserver: self];
+ 
+   // We must remove the menu view from the menu list of observers.
+@@ -276,6 +291,9 @@
+   unsigned count;
+   unsigned i;
+ 
++  if (cancelShortcutHighlight(self))
++    [self setNeedsDisplay: YES];
++
+   if (_attachedMenu != nil)
+     {
+       // Remove this menu view from the old menu list of observers.
+@@ -392,6 +410,9 @@
+ - (void) setHighlightedItemIndex: (NSInteger)index
+ {
+   NSMenuItemCell *aCell;
++
++  if (cancelShortcutHighlight(self))
++    [self setNeedsDisplay: YES];
+ 
+   if (index == _highlightedItemIndex)
+     return;
+@@ -1391,12 +1412,84 @@
+   return NO;
+ }
+ 
+++ (void) _finishShortcutHighlight: (NSTimer *)timer
++{
++  NSValue *reference = [[timer userInfo] objectAtIndex: 0];
++  NSMenuView *view = [reference nonretainedObjectValue];
++
++  /* The view cancels its timer on teardown or when input takes over. */
++  if (NSMapGet(shortcutHighlights, view) == timer)
++    {
++      NSMapRemove(shortcutHighlights, view);
++      [view setNeedsDisplay: YES];
++    }
++}
++
++- (void) _flashShortcutItemAtIndex: (NSInteger)index
++{
++  if (index < 0 || index >= (NSInteger)[_itemCells count]
++      || ![[self window] isVisible] || [self isHiddenOrHasHiddenAncestor])
++    return;
++
++  cancelShortcutHighlight(self);
++  NSArray *info = [NSArray arrayWithObjects:
++    [NSValue valueWithNonretainedObject: self],
++    [self menuItemCellForItemAtIndex: index], nil];
++  NSTimer *timer = [NSTimer timerWithTimeInterval: 0.1
++                                          target: [NSMenuView class]
++                                        selector: @selector(_finishShortcutHighlight:)
++                                        userInfo: info
++                                         repeats: NO];
++  NSMapInsert(shortcutHighlights, self, timer);
++
++  NSRunLoop *loop = [NSRunLoop currentRunLoop];
++  [loop addTimer: timer forMode: NSDefaultRunLoopMode];
++  [loop addTimer: timer forMode: NSModalPanelRunLoopMode];
++  [loop addTimer: timer forMode: NSEventTrackingRunLoopMode];
++  [self setNeedsDisplay: YES];
++}
++
+ - (void) drawRect: (NSRect)rect
+ {
+-  [[GSTheme theme] drawMenuRect: rect
+-		   inView: self
+-		   isHorizontal: _horizontal
+-		   itemCells: _itemCells];
++  NSTimer *timer = NSMapGet(shortcutHighlights, self);
++  NSMenuItemCell *flashCell = [[timer userInfo] objectAtIndex: 1];
++  NSMenuItemCell *trackedCell = nil;
++  BOOL flashWasHighlighted = NO;
++
++  /* Feedback is only a drawing state. Mouse and keyboard tracking keep
++     their actual selection, even when the action changes the menu. */
++  if (flashCell != nil
++      && [_itemCells indexOfObjectIdenticalTo: flashCell] != NSNotFound)
++    {
++      flashWasHighlighted = [flashCell isHighlighted];
++      if (_highlightedItemIndex >= 0)
++        {
++          trackedCell = [self menuItemCellForItemAtIndex: _highlightedItemIndex];
++          if (trackedCell == flashCell || ![trackedCell isHighlighted])
++            trackedCell = nil;
++        }
++      [trackedCell retain];
++      [flashCell retain];
++      [trackedCell setHighlighted: NO];
++      [flashCell setHighlighted: YES];
++    }
++  else
++    flashCell = nil;
++
++  @try
++    {
++      [[GSTheme theme] drawMenuRect: rect
++                       inView: self
++                       isHorizontal: _horizontal
++                       itemCells: _itemCells];
++    }
++  @finally
++    {
++      [flashCell setHighlighted: flashWasHighlighted];
++      [trackedCell setHighlighted: YES];
++      [trackedCell release];
++      [flashCell release];
++    }
+ }
+ 
+ /*
+@@ -1528,8 +1621,8 @@
+ {
+   NSMenu     *candidateMenu = _attachedMenu;
+   NSMenuView *targetMenuView;
+-  int        indexToHighlight = index;
+-  int        oldHighlightedIndex;
++  NSMenu *actionMenu = [candidateMenu retain];
++  NSInteger indexToHighlight = index;
+ 
+   for (;;)
+     {
+@@ -1540,30 +1633,23 @@
+           || [candidateMenu isTornOff])
+         {
+           targetMenuView = [candidateMenu menuRepresentation];
+-
+           break;
+         }
++      indexToHighlight = [superMenu indexOfItemWithSubmenu: candidateMenu];
++      candidateMenu = superMenu;
++    }
++
++  @try
++    {
++      if ([actionMenu _ownedByPopUp])
++        [targetMenuView setHighlightedItemIndex: indexToHighlight];
+       else
+-        {
+-          indexToHighlight = [superMenu indexOfItemWithSubmenu: candidateMenu];
+-          candidateMenu = superMenu;
+-        }
+-    }
+-        
+-  oldHighlightedIndex = [targetMenuView highlightedItemIndex];
+-  [targetMenuView setHighlightedItemIndex: indexToHighlight];
+-
+-  /* We need to let the run loop run a little so that the fact that
+-   * the item is highlighted gets displayed on screen.
+-   */
+-  [[NSRunLoop currentRunLoop] 
+-    runUntilDate: [NSDate dateWithTimeIntervalSinceNow: 0.1]];
+-
+-  [_attachedMenu performActionForItemAtIndex: index];
+-
+-  if (![_attachedMenu _ownedByPopUp])
+-    {
+-      [targetMenuView setHighlightedItemIndex: oldHighlightedIndex];
++        [targetMenuView _flashShortcutItemAtIndex: indexToHighlight];
++      [actionMenu performActionForItemAtIndex: index];
++    }
++  @finally
++    {
++      [actionMenu release];
+     }
+ }
+ 

@@ -1,0 +1,152 @@
+surface	panel	role	accessibility_path_or_menu_id	control	showing	enabled	qualification
+Terminal		page tab	0.0.1.0		True	True	untested
+Terminal		terminal	0.0.1.0.0.0.0	Terminal	True	True	untested
+Terminal		scroll bar	0.0.1.0.0.0.1		True	True	untested
+Find		combo box	1.0.0.0.1		True	True	untested
+Find		text	1.0.0.0.1.1		True	True	untested
+Find		check box	1.0.0.1	Match case	True	True	untested
+Find		check box	1.0.0.2	Match entire word only	True	True	untested
+Find		check box	1.0.0.3	Match as regular expression	True	True	untested
+Find		check box	1.0.0.4	Search backwards	True	True	untested
+Find		check box	1.0.0.5	Wrap around	True	True	untested
+Find		button	1.0.1.0.0	Close	True	True	untested
+Find		button	1.0.1.0.1	Find	True	True	untested
+Detached menu		standard	0.2	_File	True	True	untested
+Detached menu		standard	0.2.4	Open _Terminal	True	True	untested
+Detached menu		standard	0.2.5	Open _Terminal	False	True	untested
+Detached menu		standard	0.2.5.7	Empty	False	False	untested
+Detached menu		standard	0.2.8	Open Ta_b	True	True	untested
+Detached menu		standard	0.2.9	Open Ta_b	False	True	untested
+Detached menu		standard	0.2.9.11	Empty	False	False	untested
+Detached menu		standard	0.2.13	New _Profile…	True	True	untested
+Detached menu		standard	0.2.14	_Save Contents	False	True	untested
+Detached menu		standard	0.2.16	C_lose Tab	True	False	untested
+Detached menu		standard	0.2.17	_Close Window	True	True	untested
+Detached menu		standard	0.2.18	Empty	False	False	untested
+Detached menu		standard	0.19	_Edit	True	True	untested
+Detached menu		standard	0.19.21	_Copy	True	True	untested
+Detached menu		standard	0.19.22	_Paste	True	True	untested
+Detached menu		standard	0.19.23	Paste _Filenames	False	False	untested
+Detached menu		standard	0.19.25	Select _All	True	True	untested
+Detached menu		standard	0.19.27	P_rofiles…	True	True	untested
+Detached menu		standard	0.19.28	_Keyboard Shortcuts…	True	True	untested
+Detached menu		standard	0.19.29	Pr_ofile Preferences	True	True	untested
+Detached menu		standard	0.19.30	Empty	False	False	untested
+Detached menu		standard	0.31	_View	True	True	untested
+Detached menu		standard	0.31.33	Show _Menubar	True	True	untested
+Detached menu		standard	0.31.34	_Full Screen	True	True	untested
+Detached menu		standard	0.31.36	Zoom _In	True	True	untested
+Detached menu		standard	0.31.37	Zoom _Out	True	True	untested
+Detached menu		standard	0.31.38	_Normal Size	True	True	untested
+Detached menu		standard	0.31.39	Empty	False	False	untested
+Detached menu		standard	0.40	_Search	True	True	untested
+Detached menu		standard	0.40.42	_Find...	True	True	untested
+Detached menu		standard	0.40.43	Find Ne_xt	True	True	untested
+Detached menu		standard	0.40.44	Find Pre_vious	True	True	untested
+Detached menu		standard	0.40.45	Empty	False	False	untested
+Detached menu		standard	0.46	_Terminal	True	True	untested
+Detached menu		standard	0.46.48	Change _Profile	True	False	untested
+Detached menu		standard	0.46.48.51	Default	True	True	untested
+Detached menu		standard	0.46.48.54	_Next Profile	True	True	untested
+Detached menu		standard	0.46.48.55	_Previous Profile	True	True	untested
+Detached menu		standard	0.46.48.56	Empty	False	False	untested
+Detached menu		standard	0.46.57	_Set Title…	True	True	untested
+Detached menu		standard	0.46.58	Set _Character Encoding	True	True	untested
+Detached menu		standard	0.46.58.61	Current Locale (UTF-8)	True	True	untested
+Detached menu		standard	0.46.58.62	Unicode (UTF-8)	True	True	untested
+Detached menu		standard	0.46.58.65	_Add or Remove…	True	True	untested
+Detached menu		standard	0.46.58.66	Empty	False	False	untested
+Detached menu		standard	0.46.68	_Reset	True	True	untested
+Detached menu		standard	0.46.69	Reset and C_lear	True	True	untested
+Detached menu		standard	0.46.72	_1. 80x24	True	True	untested
+Detached menu		standard	0.46.73	_2. 80x43	True	True	untested
+Detached menu		standard	0.46.74	_3. 132x24	True	True	untested
+Detached menu		standard	0.46.75	_4. 132x43	True	True	untested
+Detached menu		standard	0.46.77	Empty	False	False	untested
+Detached menu		standard	0.78	Ta_bs	False	True	untested
+Detached menu		standard	0.78.80	_Next Tab	True	False	untested
+Detached menu		standard	0.78.81	_Previous Tab	True	False	untested
+Detached menu		standard	0.78.83	Move Tab _Left	True	False	untested
+Detached menu		standard	0.78.84	Move Tab _Right	True	False	untested
+Detached menu		standard	0.78.86	_Detach tab	True	False	untested
+Detached menu		standard	0.78.88	felixding@lima-nextspace-gui: /	True	True	untested
+Detached menu		standard	0.78.89	Empty	False	False	untested
+Detached menu		standard	0.90	_Help	True	True	untested
+Detached menu		standard	0.90.92	_Contents	True	True	untested
+Detached menu		standard	0.90.93	_About	True	True	untested
+Detached menu		standard	0.90.94	Empty	False	False	untested
+Profile editor		page tab	1.0.0.0.0.0.0	General	True	True	untested
+Profile editor	General	text	1.0.0.0.0.0.0.0.0.1		False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.1	Use the system fixed width font	False	True	untested
+Profile editor	General	button	1.0.0.0.0.0.0.0.2.0.1	Monospace Regular	False	False	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.3	Allow bold text	False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.4	Show menubar by default in new terminals	False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.5	Terminal bell	False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.6	Copy selected text into clipboard	False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.7	Highlight S/Key challenges under mouse pointer	False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.8	Highlight URLs under mouse pointer	False	True	untested
+Profile editor	General	combo box	1.0.0.0.0.0.0.0.9.1	Use system settings	False	True	untested
+Profile editor	General	combo box	1.0.0.0.0.0.0.0.10.1	Block	False	True	untested
+Profile editor	General	text	1.0.0.0.0.0.0.0.11.1		False	True	untested
+Profile editor	General	check box	1.0.0.0.0.0.0.0.12	Use custom default terminal size	False	True	untested
+Profile editor	General	spin button	1.0.0.0.0.0.0.0.13.0.1.0		False	False	untested
+Profile editor	General	spin button	1.0.0.0.0.0.0.0.13.0.2.0		False	False	untested
+Profile editor		page tab	1.0.0.0.0.0.1	Title and Command	True	True	untested
+Profile editor	Title and Command	text	1.0.0.0.0.0.1.0.0.1.0.0.1		False	True	untested
+Profile editor	Title and Command	combo box	1.0.0.0.0.0.1.0.0.1.0.1.1	Replace initial title	False	True	untested
+Profile editor	Title and Command	check box	1.0.0.0.0.0.1.0.1.1.0.0.0	Run command as a login shell	False	True	untested
+Profile editor	Title and Command	check box	1.0.0.0.0.0.1.0.1.1.0.0.1	Run a custom command instead of my shell	False	True	untested
+Profile editor	Title and Command	text	1.0.0.0.0.0.1.0.1.1.0.0.2.0.1		False	False	untested
+Profile editor	Title and Command	combo box	1.0.0.0.0.0.1.0.1.1.0.0.3.1	Exit the terminal	False	True	untested
+Profile editor		page tab	1.0.0.0.0.0.2	Colors	True	True	untested
+Profile editor	Colors	check box	1.0.0.0.0.0.2.0.0.1.0.0	Use colors from system theme	False	True	untested
+Profile editor	Colors	combo box	1.0.0.0.0.0.2.0.0.1.0.1.1	Custom	False	False	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.0.1.0.2.0.1		False	False	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.0.1.0.2.0.2		False	False	untested
+Profile editor	Colors	check box	1.0.0.0.0.0.2.0.0.1.0.2.1.0	Same as text color	False	True	untested
+Profile editor	Colors	check box	1.0.0.0.0.0.2.0.0.1.0.2.1.1	Same as text color	False	False	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.0.1.0.2.1.4		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.0.1.0.2.1.5		False	False	untested
+Profile editor	Colors	combo box	1.0.0.0.0.0.2.0.1.1.0.2	Custom	False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.0		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.1		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.2		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.3		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.4		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.5		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.6		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.7		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.8		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.9		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.10		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.11		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.12		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.13		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.14		False	True	untested
+Profile editor	Colors	button	1.0.0.0.0.0.2.0.1.1.0.3.15		False	True	untested
+Profile editor		page tab	1.0.0.0.0.0.3	Background	True	True	untested
+Profile editor	Background	radio button	1.0.0.0.0.0.3.0.0	Solid color	False	True	untested
+Profile editor	Background	radio button	1.0.0.0.0.0.3.0.1.0	Background image	False	True	untested
+Profile editor	Background	button	1.0.0.0.0.0.3.0.1.1.0.0.1.0	(None)	False	True	untested
+Profile editor	Background	combo box	1.0.0.0.0.0.3.0.1.1.0.0.1.1		False	True	untested
+Profile editor	Background	check box	1.0.0.0.0.0.3.0.1.1.0.1	Background image scrolls	False	True	untested
+Profile editor	Background	radio button	1.0.0.0.0.0.3.0.2	Transparent background	False	True	untested
+Profile editor	Background	slider	1.0.0.0.0.0.3.0.3.2.1		False	False	untested
+Profile editor		page tab	1.0.0.0.0.0.4	Scrolling	True	True	untested
+Profile editor	Scrolling	combo box	1.0.0.0.0.0.4.0.0.0	On the right side	True	True	untested
+Profile editor	Scrolling	check box	1.0.0.0.0.0.4.0.1	Unlimited	True	True	untested
+Profile editor	Scrolling	spin button	1.0.0.0.0.0.4.0.3.0		True	True	untested
+Profile editor	Scrolling	check box	1.0.0.0.0.0.4.0.4	Scroll on keystroke	True	True	untested
+Profile editor	Scrolling	check box	1.0.0.0.0.0.4.0.5	Scroll on output	True	True	untested
+Profile editor		page tab	1.0.0.0.0.0.5	Compatibility	True	True	untested
+Profile editor	Compatibility	combo box	1.0.0.0.0.0.5.0.1.1	Escape sequence	False	True	untested
+Profile editor	Compatibility	combo box	1.0.0.0.0.0.5.0.1.2	ASCII DEL	False	True	untested
+Profile editor	Compatibility	button	1.0.0.0.0.0.5.0.2.0	Reset Compatibility Options to Defaults	False	True	untested
+Profile editor		scroll bar	1.0.0.1		True	True	untested
+Profile editor		scroll bar	1.0.0.2		True	True	untested
+Profile editor		button	1.0.1.0.0	Help	True	True	untested
+Profile editor		button	1.0.1.0.1	Close	True	True	untested
+Tabs	First terminal tab	button	visually observed	Select tab	True	True	pass
+Tabs	First terminal tab	button	visually observed	Close tab	True	True	untested
+Tabs	Second terminal tab	button	visually observed	Select tab	True	True	untested
+Tabs	Second terminal tab	button	visually observed	Close tab	True	True	pass

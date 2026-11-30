@@ -40,6 +40,10 @@
 #import "math.h"
 
 #import "Controller.h"
+#import "Controller+NSWorkspace.h"
+#if NEXTSPACE_BUILD_WAYLAND
+#import "WSDesktopApplications.h"
+#endif
 #import "ModuleLoader.h"
 #import "Inspectors/Inspector.h"
 #import <Finder.h>
@@ -261,6 +265,10 @@
          selector:@selector(directorySortMethodChanged:)
              name:WMFolderSortMethodDidChangeNotification
            object:nil];
+#if NEXTSPACE_BUILD_WAYLAND
+  [nc addObserver:self selector:@selector(desktopApplicationsChanged:)
+             name:WSDesktopApplicationsDidChange object:nil];
+#endif
 
   // Start filesystem event monitor
   fileSystemMonitor = [[NSApp delegate] fileSystemMonitor];
@@ -620,10 +628,21 @@
 
   showHiddenFiles = [fm isShowHiddenFiles];
 
-  return [fm directoryContentsAtPath:path
-                             forPath:targetPath
-                            sortedBy:sortFilesBy
-                          showHidden:showHiddenFiles];
+  NSArray *files = [fm directoryContentsAtPath:path forPath:targetPath
+                                    sortedBy:sortFilesBy showHidden:showHiddenFiles];
+  NSDictionary *launchers = [[NSApp delegate] desktopLauncherNamesInDirectory:path];
+  if (![launchers count]) return files;
+
+  NSComparator compareNames = ^NSComparisonResult(NSString *first, NSString *second) {
+    NSString *firstName = [launchers objectForKey:first] ?: first;
+    NSString *secondName = [launchers objectForKey:second] ?: second;
+    NSComparisonResult order = [firstName localizedCaseInsensitiveCompare:secondName];
+    return order == NSOrderedSame ? [first compare:second] : order;
+  };
+  NSArray *identifiers = [launchers allKeys];
+  if (sortFilesBy == NXTSortByName)
+    return [[files arrayByAddingObjectsFromArray:identifiers] sortedArrayUsingComparator:compareNames];
+  return [files arrayByAddingObjectsFromArray:[identifiers sortedArrayUsingComparator:compareNames]];
 }
 
 //=============================================================================
@@ -642,7 +661,8 @@
   fullPath = [rootPath stringByAppendingPathComponent:relativePath];
   while ((fileName = [e nextObject])) {
     filePath = [fullPath stringByAppendingPathComponent:fileName];
-    if ([fm fileExistsAtPath:filePath] && [fm isReadableFileAtPath:filePath]) {
+    if (([fm fileExistsAtPath:filePath] && [fm isReadableFileAtPath:filePath]) ||
+        [[NSApp delegate] desktopLauncherNameForPath:filePath]) {
       [files addObject:fileName];
     }
   }
@@ -684,7 +704,8 @@
   fullPath = [self absolutePathFromPath:path];
   // Non-readable and non-executable path components left in place for
   // the ability to view attributes and permissions in the Inspector.
-  while (![fm fileExistsAtPath:fullPath isDirectory:&isDir]) {
+  while (![fm fileExistsAtPath:fullPath isDirectory:&isDir] &&
+         ![[NSApp delegate] desktopLauncherNameForPath:fullPath]) {
     if ([path isEqualToString:@"/"]) {
       if (!isRootViewer) {
         DESTROY(*filenames);
@@ -878,8 +899,18 @@
   [lock unlock];
 }
 
+- (BOOL)selectionHasDesktopLauncher
+{
+  NSString *directory = [self absolutePath];
+  for (NSString *filename in selection)
+    if ([[NSApp delegate] desktopLauncherNameForPath:[directory stringByAppendingPathComponent:filename]])
+      return YES;
+  return NO;
+}
+
 - (BOOL)renameCurrentFileTo:(NSString *)newName updateViewer:(BOOL)updateViewer
 {
+  if ([self selectionHasDesktopLauncher]) return NO;
   NSFileManager *fm = [NSFileManager defaultManager];
   BOOL isDir;
   NSString *oldFullPath = nil;
@@ -1253,6 +1284,18 @@
 
 //=============================================================================
 #pragma mark - Notifications
+#if NEXTSPACE_BUILD_WAYLAND
+- (void)desktopApplicationsChanged:(NSNotification *)notification
+{
+  if (![[NSApp delegate] isLocalApplicationsDirectory:[self absolutePath]]) return;
+  NSArray *remaining = [self checkSelection:selection atPath:displayedPath];
+  if ([selection count] != [remaining count]) {
+    [self displayPath:displayedPath selection:remaining sender:nil];
+  }
+  [_viewer reloadPath:displayedPath];
+  [pathView setPath:displayedPath selection:selection];
+}
+#endif
 //=============================================================================
 - (void)shelfResizableStateChanged:(NSNotification *)notif
 {
@@ -1618,6 +1661,7 @@
 
 - (void)cut:(id)sender
 {
+  if ([self selectionHasDesktopLauncher]) return;
   NSString *sourceDir = [self absolutePath];
   NSArray *objects = selection;
 
@@ -1633,6 +1677,7 @@
 
 - (void)copy:(id)sender
 {
+  if ([self selectionHasDesktopLauncher]) return;
   NSString *sourceDir = [self absolutePath];
   NSArray *objects = selection;
 
@@ -1704,6 +1749,7 @@
 
 - (void)openAsFolder:(id)sender
 {
+  if ([self selectionHasDesktopLauncher]) return;
   NSString *filePath = [self absolutePath];
   NSString *wrapperName;
   FileViewer *fv = nil;
@@ -1757,6 +1803,7 @@
 
 - (void)duplicate:(id)sender
 {
+  if ([self selectionHasDesktopLauncher]) return;
   NSArray *files = nil;
 
   NSDebugLLog(@"FileViewer", @"[FileViewer duplicate] path=%@ selection=%@", [self absolutePath],
@@ -1781,6 +1828,7 @@
 
 - (void)destroy:(id)sender
 {
+  if ([self selectionHasDesktopLauncher]) return;
   NSString *fullPath;
   NSArray *files = nil;
   BOOL started;
@@ -1827,6 +1875,11 @@
 {
   NSString *menuTitle = [[menuItem menu] title];
   NSString *selectedPath = [self absolutePath];
+  SEL action = [menuItem action];
+  if ((action == @selector(cut:) || action == @selector(copy:) ||
+       action == @selector(duplicate:) || action == @selector(compress:) ||
+       action == @selector(destroy:) || action == @selector(openAsFolder:)) &&
+      [self selectionHasDesktopLauncher]) return NO;
 
   // File operations
   if ([menuTitle isEqualToString:@"File"]) {

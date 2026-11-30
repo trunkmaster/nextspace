@@ -91,11 +91,13 @@ def run(executable, probe, env, command, query, processes, artifacts):
 
     initial_input = input_request("input-state")
     initial_modifiers = query("--preferences-action", "Keyboard", "sectionsBtn", "5")["controls"]
-    for control, value, option in (("swapCAMtrx", "1", "altwin:swap_lalt_lwin"),
-                                    ("capsLockBtn", "Control", "caps:ctrl_modifier"),
-                                    ("composeKeyBtn", "Menu", "compose:menu")):
+    for control, value, expected_options in (
+            ("swapCAMtrx", "1", {"ctrl:swap_lalt_lctl", "ctrl:rctrl_ralt"}),
+            ("swapCAMtrx", "2", {"altwin:swap_lalt_lwin", "altwin:alt_win"}),
+            ("capsLockBtn", "Control", {"caps:ctrl_modifier"}),
+            ("composeKeyBtn", "Menu", {"compose:menu"})):
         query("--preferences-action", "Keyboard", control, value)
-        assert option in input_request("input-state")["options"].split(",")
+        assert expected_options.issubset(input_request("input-state")["options"].split(","))
         # Reopening must look up the saved selection in a live configuration
         # dictionary, including when compose and Caps Lock options already exist.
         query("--preferences-action", "Keyboard", "sectionsBtn", "5")
@@ -255,9 +257,17 @@ def run(executable, probe, env, command, query, processes, artifacts):
     inactive = until(lambda: (state if not (state := query("--application-state", "Preferences"))["active"] else None),
                      "Preferences resigns application activation")
     assert not inactive["menu_visible"], "Inactive application menu remains visible"
-    query("--preferences-metadata", "Display")
+    # Return through the seat. A background metadata call does not carry
+    # the user input needed to activate a different Wayland client.
+    panel = window("Mouse Preferences")
+    assert panel
+    x, y = panel["x"] + panel["width"] // 2, panel["y"] + panel["frame_top"] // 2
+    assert command(f"hit {x} {y}")["id"] == panel["id"], panel
+    assert command(f"pointer {x} {y}")["ok"]
+    assert command("button 272")["ok"]
     reactivated = until(lambda: (state if (state := query("--application-state", "Preferences"))["active"] else None),
                        "Preferences regains application activation")
+    query("--preferences-metadata", "Display")
     (artifacts / "preferences-results.json").write_text(json.dumps(dict(initial=initial, measurements=measurements,
         metadata=metadata, restored=restored, densities=densities,
         application_activation=dict(active=active, inactive=inactive, reactivated=reactivated),

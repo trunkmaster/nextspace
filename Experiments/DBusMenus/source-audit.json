@@ -1,0 +1,68 @@
+{
+  "date": "2026-11-06",
+  "firefox_revision": "d63de7b9609253a860fbb0050f678700f4cdc492",
+  "firefox_build_id": "20261022211647",
+  "sources": [
+    {
+      "path": "widget/gtk/NativeMenuSupport.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/NativeMenuSupport.cpp",
+      "sha256": "0d751b6362660f0b26f8f26a40e91a4c7f5901006e071fbae8eea2b8463b31c0",
+      "bytes": 1307
+    },
+    {
+      "path": "widget/gtk/NativeMenuGtk.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/NativeMenuGtk.cpp",
+      "sha256": "242568b19d6841b503f774c144a099d0dcc5496ae3ea97adaf051112f2597595",
+      "bytes": 28382
+    },
+    {
+      "path": "widget/gtk/NativeMenuGtk.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/NativeMenuGtk.h",
+      "sha256": "a87764a4ecd04f171f69149e8c8658c5a9ed903b8d09b84bcb8774e637f62d3b",
+      "bytes": 2500
+    },
+    {
+      "path": "widget/gtk/DBusMenu.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/DBusMenu.cpp",
+      "sha256": "6c91017c0ee05c4b2fe68fd0d11eeb06ebe74a4c2276d2d570540a440892ec1b",
+      "bytes": 2408
+    },
+    {
+      "path": "widget/gtk/DBusMenu.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/DBusMenu.h",
+      "sha256": "8de50550db88f91bbca065086e0a72fa30149d819bffdee2eda7f22e6be90417",
+      "bytes": 6463
+    },
+    {
+      "path": "Protocols/appmenu.xml",
+      "upstream": "KDE/plasma-wayland-protocols",
+      "git_blob": "02a72f7ef4c8111a3703a49f4386d3d462a416b8",
+      "url": "https://api.github.com/repos/KDE/plasma-wayland-protocols/git/blobs/02a72f7ef4c8111a3703a49f4386d3d462a416b8",
+      "sha256": "7d0251ee00d3d4bc7ee41e3cd1161beaf68a0c18c4f56f48ff1907a475846022",
+      "license": "MIT"
+    }
+  ],
+  "application_boundary": "Firefox exports its real menubar through MenubarModelDBus; no new menu model extraction or DOM script is introduced. One optional pinned browser callback completes its hidden internal menubar lifecycle using Gecko trusted-event dispatch. Browser behavior and controls remain in their existing libraries.",
+  "wayland_boundary": "Firefox checks registrar name ownership, then sets its D-Bus address through org_kde_kwin_appmenu. The compositor retains metadata on the owning surface and sends it only to the authorized shell through version 19. Existing application controls and standard Wayland ownership stay separate.",
+  "native_boundary": "The generic importer binds application data to actual installed GNUstep NSMenu/NSMenuItem controls through NativeUI. The opt-in lifecycle path prepares an invisible branch before inherited native sizing/tracking and balances opened/closed events. NativeMenuView attachment and NSMenu display/close methods add lifecycle calls around inherited behavior. No layout, drawing, hit testing, tracking loop or shortcut table is copied.",
+  "authentication": "Resolve a unique session-bus owner, compare GetConnectionUnixProcessID with the compositor-provided window PID, and pin calls/signals to that unique owner. Wayland address metadata by itself is not D-Bus authentication.",
+  "findings": [
+    "Firefox Wayland export requires both widget.gtk.global-menu.enabled and widget.gtk.global-menu.wayland.enabled, two libdbusmenu runtime libraries, a registrar name and the KDE Wayland app-menu manager. Test preferences affect only isolated profiles.",
+    "The two Debian packages were extracted under /var/tmp without installation. The public fixture name holder implements no X11 registration methods and is not a production desktop registrar.",
+    "Firefox MenubarModelDBus uses opened/closed events for popup lifecycle and can rebuild every remote item ID when a lazy branch opens. NativeUI supplies real native lifecycle callbacks; opaque native identities remain separate from exporter IDs, with ambiguous rebuilt identities retired.",
+    "The compositor keeps an inert protocol object after surface destruction, and rejects duplicate objects on one owned surface. Metadata update/release invalidates the regular window snapshot rather than maintaining a second string cache.",
+    "Compositor frame acknowledgment can precede AppKit visibility/highlight changes. Tests must request and await a fresh NativeUI snapshot before using item geometry or releasing a highlighted leaf.",
+    "The API appends lifecycle/branch replacement slots after byte 360, retaining ABI 1 with a 376-byte ARM64 struct and menu capabilities 7. The 360-byte provider rejects lifecycle safely.",
+    "GNUstep menuNeedsUpdate is also called outside submenu opening, so it cannot substitute for actual native attach/display lifecycle. The provider subclasses only the lifecycle seam, retaining native superclass behavior.",
+    "Fourteen physical lifecycle checks include pixel equality with the original eager native menus. Ten Firefox checks qualify native Undo/Redo and real nested Places bookmark navigation; the separate clipboard suite currently stops at the internal menubar dismissal precondition.",
+    "The optional Firefox lifecycle adapter keeps its hidden internal toolbar inactive through Gecko RunDOMEventWhenSafe. The fresh final fixture passes native menu actions, geometry and the unchanged 83 clipboard/keyboard checks in sequence.",
+    "Native root-menu model updates preserve the actual root window; a negative control fails against the old provider. Only a definite matching libdbusmenu missing-ID rejection allows bounded re-resolution; uncertain results are never repeated."
+  ],
+  "remaining": [
+    "Automatic authenticated desktop/window/focus association and production registrar.",
+    "Native keyboard routing shared with the editor helper, complete native menu shortcuts and special-key/multi-chord metadata.",
+    "Ambiguous rebuilt sibling identities, updates to already visible branches, icons and torn-off menus.",
+    "Bus/window replacement and recovery, other browser controls/dialogs, IME, accessibility and scaling.",
+    "Chrome/Vivaldi/Firefox derivatives and complete GTK/Qt/KDE integration."
+  ]
+}

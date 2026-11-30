@@ -23,7 +23,7 @@ def stop_process(process):
 
 
 class Client:
-    def __init__(self, executable, mode, env, artifacts, name, broker=None, broker_role=b"I"):
+    def __init__(self, executable, mode, env, artifacts, name, broker=None, broker_role=b"I", ready_event="ready", arguments=()):
         self.events, self.pending = [], b""
         self.log = (artifacts / f"{name}.jsonl").open("w")
         connection = None
@@ -33,12 +33,12 @@ class Client:
             server.close()
             env = dict(env, WAYLAND_SOCKET=str(connection.fileno()))
         with (artifacts / f"{name}.stderr").open("w") as errors:
-            self.process = subprocess.Popen([executable, *([mode] if mode else [])], env=env,
+            self.process = subprocess.Popen([executable, *([mode] if mode else []), *arguments], env=env,
                 pass_fds=[connection.fileno()] if connection else [], stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE, stderr=errors)
         if connection: connection.close()
         os.set_blocking(self.process.stdout.fileno(), False)
-        self.wait("ready")
+        if ready_event: self.wait(ready_event)
 
     def pump(self):
         while select.select([self.process.stdout], [], [], 0)[0]:
@@ -233,7 +233,7 @@ def run_terminal(executable, query_probe, method, env, command, artifacts):
 
 
 def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspace_probe=None,
-        pasteboard_server=None, pasteboard_probe=None):
+        pasteboard_server=None, pasteboard_probe=None, editing_probe=None):
     artifacts.mkdir(parents=True, exist_ok=True)
     clients = []
     with tempfile.TemporaryDirectory(prefix="nextspace-ime-") as runtime:
@@ -260,6 +260,16 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             item.sync()
             assert not any(e["event"] == event for e in item.events[start:]), item.events[start:]
 
+        def check_window_order_keys(item, expected):
+            for arrow in (103, 108):
+                start = item.sync()
+                for key, pressed in ((56, 1), (arrow, 1), (arrow, 0), (56, 0)):
+                    assert command(f"key {key} {pressed}")["ok"]
+                item.sync()
+                states = [event["state"] for event in item.events[start:]
+                          if event["event"] == "key" and event["key"] == arrow]
+                assert states == expected, (arrow, states, expected)
+
         storage = None
         try:
             assert select.select([server.stdout], [], [], 10)[0], "compositor startup"
@@ -270,7 +280,12 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
                 until(lambda: subprocess.run([pasteboard_probe, "--ping"], env=env).returncode == 0,
                       "test-owned pasteboard storage")
             subprocess.run([probe], env=env, check=True, timeout=10)
+            if editing_probe:
+                with (artifacts / "text-editing-shortcuts.log").open("w") as log:
+                    subprocess.run([editing_probe, "-GSBackend", "libgnustep-wayland"],
+                                   env=env, stdout=log, stderr=log, check=True, timeout=15)
             text = client(); text.wait("enter")
+            check_window_order_keys(text, [])
             text.send("enable"); text.sync()
             method = client(True); method.wait("activate")
             assert method.wait("surrounding")["hex"] == "hello日本".encode().hex()
@@ -278,6 +293,9 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             method.wait("done")
             global_id = method.wait("ready")["global"]
             subprocess.run([probe, "--forbidden-input-method", str(global_id)], env=env, check=True, timeout=10)
+
+            # Default window raise/lower shortcuts must reach an active editor.
+            check_window_order_keys(text, [1, 0])
 
             method.send("preedit 0 6 日本"); method.send("done"); method.sync()
             assert text.wait("preedit")["hex"] == "日本".encode().hex()
@@ -338,6 +356,21 @@ def run(compositor, probe, artifacts, native_probe=None, terminal=None, workspac
             text.wait("key", start); text.sync()
             assert [e["state"] for e in text.events[start:] if e["event"] == "key"] == [1, 0]
             no_event(method, "key", method_start)
+
+            # A delayed edit between two forwarded keys stays between them on
+            # the receiving connection, even when the method has newer context.
+            prior_serial = [e['serial'] for e in method.events if e['event'] == 'done'][-1]
+            method_start = method.sync()
+            text.send('state 5 5 12 14 2 18 order'); text.sync()
+            assert method.wait('done', method_start)['serial'] != prior_serial
+            start = text.sync()
+            method.send('forward 30 1')
+            method.send('commit ordered'); method.send(f'done {prior_serial}')
+            method.send('forward 30 0'); method.sync(); text.sync()
+            edits = [e for e in text.events[start:] if e['event'] in ('key', 'commit')]
+            assert [e['event'] for e in edits] == ['key', 'commit', 'key'], edits
+            assert edits[0]['state'] == 1 and edits[2]['state'] == 0, edits
+            assert edits[1]['hex'] == b'ordered'.hex(), edits
 
             method.send("popup"); method.wait("rectangle")
             window = next(w for w in command("windows") if w["title"] == "TextInputProbe")
@@ -406,8 +439,8 @@ if __name__ == "__main__":
     parser.add_argument("--workspace-probe")
     parser.add_argument("--pasteboard-server")
     parser.add_argument("--pasteboard-probe")
+    parser.add_argument("--editing-probe")
     args = parser.parse_args()
     if args.terminal and not args.workspace_probe: parser.error("--terminal requires --workspace-probe")
     if bool(args.pasteboard_server) != bool(args.pasteboard_probe): parser.error("Pasteboard server and probe must be supplied together")
-    run(args.compositor, args.probe, args.artifacts, args.native_probe, args.terminal, args.workspace_probe,
-        args.pasteboard_server, args.pasteboard_probe)
+    run(**vars(args))

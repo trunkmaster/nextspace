@@ -1,0 +1,191 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Detached menu	0	standard			enabled	untested
+Detached menu	2	standard	_Project		enabled	untested
+_Project	3	separator			enabled	untested
+_Project	4	separator			enabled	untested
+_Project	5	standard	_New Project	Control+n	enabled	untested
+_Project / _New Project	6	separator			enabled	untested
+_Project / _New Project	7	standard	New _Audio Project		enabled	untested
+_Project / _New Project	8	standard	New _Data Project		enabled	untested
+_Project / _New Project	9	standard	New _Video Project		enabled	untested
+_Project / _New Project	10	standard	Copy _Disc…		enabled	untested
+_Project / _New Project	11	standard	_Burn Image…		enabled	untested
+_Project / _New Project	12	standard	Empty		disabled	untested
+_Project	13	separator			enabled	untested
+_Project	14	standard	_Open…	Control+o	enabled	untested
+_Project	15	standard	_Recent Projects		enabled	untested
+_Project / _Recent Projects	16	standard	No items found		disabled	untested
+_Project	17	separator			enabled	untested
+_Project	18	standard	_Save	Control+s	enabled	untested
+_Project	19	standard	Save _As…		enabled	untested
+_Project	20	separator			enabled	untested
+_Project	21	standard	_Burn…		enabled	untested
+_Project	22	separator			enabled	untested
+_Project	23	separator			enabled	untested
+_Project	24	standard	_Quit	Control+q	enabled	untested
+_Project	25	standard	Empty		disabled	untested
+Detached menu	26	standard	_Edit		enabled	untested
+_Edit	27	separator			enabled	untested
+_Edit	28	separator			enabled	untested
+_Edit	29	standard	_Add Files		enabled	untested
+_Edit	30	standard	_Remove Files		disabled	untested
+_Edit	31	standard	E_mpty Project		enabled	untested
+_Edit	32	separator			enabled	untested
+_Edit	65	standard	New _Folder		enabled	untested
+_Edit	33	separator			enabled	untested
+_Edit	34	separator			enabled	untested
+_Edit	35	standard	P_lugins		enabled	untested
+_Edit	36	standard	Empty		disabled	untested
+Detached menu	37	standard	_View		enabled	untested
+_View	38	separator			enabled	untested
+_View	39	separator			enabled	untested
+_View	40	standard	_Show Side Panel	F7	enabled	untested
+_View	41	standard	P_review	F11	enabled	untested
+_View	42	separator			enabled	untested
+_View	43	standard	_Vertical Layout		enabled	untested
+_View	44	standard	_Horizontal Layout		enabled	untested
+_View	45	separator			enabled	untested
+_View	46	separator			enabled	untested
+_View	47	standard	Empty		disabled	untested
+Detached menu	48	standard	_Tools		enabled	untested
+_Tools	49	separator			enabled	untested
+_Tools	50	separator			enabled	untested
+_Tools	51	separator			enabled	untested
+_Tools	52	standard	_Cover Editor		enabled	untested
+_Tools	53	separator			enabled	untested
+_Tools	54	separator			enabled	untested
+_Tools	55	standard	E_ject		enabled	untested
+_Tools	56	standard	_Blank…		enabled	untested
+_Tools	57	standard	_Check Integrity…		enabled	untested
+_Tools	58	standard	Empty		disabled	untested
+Detached menu	59	standard	_Help		enabled	untested
+_Help	60	separator			enabled	untested
+_Help	61	standard	_Contents	F1	enabled	untested
+_Help	62	separator			enabled	untested
+_Help	63	standard	_About		enabled	untested
+_Help	64	standard	Empty		disabled	untested
+Data project	0/0/0/0	menu	Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2	menu	New Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2/1	menu item	New Audio Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2/2	menu item	New Data Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2/3	menu item	New Video Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2/4	menu item	Copy Disc…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/2/5	menu item	Burn Image…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/4	menu item	Open…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/5	menu	Recent Projects	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/7	menu item	Save	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/8	menu item	Save As…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/10	menu item	Burn…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/0/13	menu item	Quit	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/1	menu	Edit	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/1/2	menu item	Add Files	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/1/4	menu item	Empty Project	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/1/6	menu item	New Folder	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/1/9	menu item	Plugins	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/2	menu	View	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/2/2	check menu item	Show Side Panel	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/2/3	check menu item	Preview	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/2/5	check menu item	Vertical Layout	click	checked,enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/2/6	check menu item	Horizontal Layout	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/3	menu	Tools	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/3/3	menu item	Cover Editor	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/3/6	menu item	Eject	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/3/7	menu item	Blank…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/3/8	menu item	Check Integrity…	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/4	menu	Help	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/4/1	menu item	Contents	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/0/4/3	menu item	About	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/0/0/0/1/0	button	Burn image	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/0/0/0/1/1	button	Disc copy	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/0/0/0/1/2	button	Video project	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/0/0/0/1/3	button	Data project	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/0/0/0/1/4	button	Audio project	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/1/0/0/1/0	button	Add	click	enabled,focusable,has-tooltip,sensitive,showing,visible,is-default	untested
+Data project	0/0/1/1/0/0/2/0	button	Remove	click	focusable,has-tooltip,showing,visible	untested
+Data project	0/0/1/1/0/0/3/0	button	Empty Project	click	enabled,focusable,has-tooltip,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/0/6/0	button	New Folder	click	enabled,focusable,has-tooltip,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1	split pane			enabled,focusable,horizontal,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/0/0/0/0	combo box	Browse the file system	press	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/0/0/0/0	menu item	Browse the file system	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/0/1	button	Close	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0	file chooser		show_location	enabled,sensitive,vertical,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0	split pane			enabled,focusable,horizontal,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0	scroll pane	Places		enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/0	list item			enabled,focusable,has-tooltip,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/0/0/0/0/3	button		click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/1	list item			enabled,focusable,has-tooltip,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/1/0/0/0/3	button		click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/2	list item			enabled,focusable,has-tooltip,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/2/0/0/0/3	button		click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/3	list item			enabled,focusable,has-tooltip,selectable,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/3/0/0/0/3	button		click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/4	list item			enabled,focusable,has-tooltip,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/0/0/0/4/0/0/0/3	button		click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/0/0/0/0/0/0	toggle button	File System Root	click	checked,enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/0/0/0/0/0/1	button	Up Path	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/0/0/0/0/0/2	button	Down Path	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/0/0/0/0/1	toggle button	Create Folder	click	enabled,focusable,has-tooltip,sensitive	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0	scroll pane			enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0/0	panel	Files		enabled,focusable,has-tooltip,sensitive,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0/0/0	table column header	Name	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0/0/1	table column header	Size	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0/0/2	table column header	Type	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/0/0/1/1/0/0/0/0/3	table column header	Modified	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/1/1/0	combo box	All files	press	enabled,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/1/1/0/0/0	menu item	All files	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/1/1/0/0/1	menu item	Audio files	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/1/1/0/0/2	menu item	Movies	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/0/0/0/0/1/1/0/0/3	menu item	Image files	click	enabled,selectable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0	scroll pane			enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0/0	tree table			enabled,focusable,sensitive,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0/0/0	table column header	Playlists	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0/0/1	table column header	Number of Songs	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0/0/2	table column header	Length	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/0/0/3	table column header	Genre	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/1/0	button	Remove	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/0/0/1/1/0/0/1/1	button	Add	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0	scroll pane			enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0/0	panel			enabled,focusable,sensitive,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0/0/0	table column header	Track	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0/0/1	table column header	Title	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0/0/2	table column header	Artist	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/0/0/0/0/3	table column header	Length	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0	scroll pane			enabled,focusable,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0	tree table			enabled,focusable,focused,sensitive,showing,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/0	table column header	Files	click	enabled,focusable,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/1	table column header	Size	click	enabled,focusable,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/2	table column header	Description	click	enabled,focusable,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/3	table column header	Space	click	enabled,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/4	table cell		expand or contract,edit,activate	active,enabled,expandable,focusable,focused,selectable,sensitive,showing,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/4/0	table cell		expand or contract,edit,activate	active,enabled,expandable,focusable,focused,selectable,sensitive,showing,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/4/1	table cell	Audiobooks	expand or contract,edit,activate	active,enabled,expandable,focusable,focused,selectable,sensitive,showing,single-line,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/5	table cell	Empty	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/6	table cell	Folder	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/0/0/0/7	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1	toggle button	No file filtered	activate	enabled,expandable,focusable,has-tooltip,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/0	scroll pane			enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/0/0	table			enabled,focusable,sensitive,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/0/0/0	table column header	Files	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/0/0/1	table column header	Type	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/1/0	button	Restore	click	focusable,has-tooltip,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/1/0/1/0/0/1/1	button	Options…	click	enabled,focusable,has-tooltip,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/2/0/0/0	scroll pane			enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/2/0/0/0/0	panel			enabled,focusable,sensitive,visible,manages-descendants	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/2/0/0/0/0/0	table column header	Title	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/0/0/2/0/0/0/0/1	table column header	Size	click	enabled,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/1/1/0/0/0/0	text			enabled,focusable,multi-line,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/2/0/0/1/0	button	Zoom Out	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/2/0/0/1/1	button	Zoom In	click	enabled,focusable,sensitive,visible	untested
+Data project	0/0/1/1/0/1/1/0/2/0/0/1/2	slider	Volume	popup,popdown	enabled,focusable,has-tooltip,sensitive,vertical,visible	untested
+Data project	0/0/1/1/0/1/1/0/3/0	text		activate	editable,enabled,focusable,sensitive,showing,single-line,visible	untested
+Data project	0/0/1/1/0/1/1/0/3/0/0	icon		activate	enabled,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/3/1/0	button	Burn…	click	enabled,focusable,has-tooltip,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/3/2	combo box	"Image File: ""/home/felixding.guest/brasero.iso"""	press	enabled,has-tooltip,sensitive,showing,visible	untested
+Data project	0/0/1/1/0/1/1/0/3/2/0/0	menu item	"Image File: ""/home/felixding.guest/brasero.iso"""	click	enabled,selectable,sensitive,visible	untested
+Data project	0/1/0/1	button	Create	click	focusable,visible	untested
+Data project	0/1/0/2	text		activate	editable,enabled,focusable,sensitive,single-line,visible	untested
+Data project	0/2/0/1	button	Rename	click	focusable,visible	untested
+Data project	0/2/0/2	text		activate	editable,enabled,focusable,sensitive,single-line,visible	untested
+Data project	0/5/0/0	button	Volume Up	click	enabled,focusable,sensitive,visible	untested
+Data project	0/5/0/1	slider			enabled,focusable,sensitive,vertical,visible	untested
+Data project	0/5/0/2	button	Volume Down	click	enabled,focusable,sensitive,visible	untested

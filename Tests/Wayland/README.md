@@ -437,12 +437,11 @@ changes, raster-grid traces, traced captions and bitmap enlargement.
 `--images <Login.gorm>` verifies every submitted representation against its SVG
 geometry. These source comparisons are separate from native qualification.
 
-`login_fields.py` runs the actual greeter at all five target scales, compares panel
-regions, field borders, labels and normal/pressed buttons with independently
-composited TIFFs using measured image placement. It exports both images assigned
-to each button. The panel
-regions cover the wordmark, cube, separators and frame; field masks exclude the
-overlaid text controls and their carets. Original-reference fidelity checks run
+`login_fields.py` runs the actual greeter at all five target scales and compares
+the panel, labels and normal/pressed buttons with independently composited TIFFs.
+It checks the power and login button positions and compares the exposed pixels
+around the account and password fields with the panel artwork. It exports both images
+assigned to each power button. Original-reference fidelity checks run
 separately from this native-buffer comparison. The normal/highlighted assignments
 must match the original Gorm archive; the older real binary is rejected for
 reversing them. This fixture also checks keyboard authentication against the
@@ -588,8 +587,8 @@ fractional-sharp locker artwork and installed session locking remain open.
 The integrated candidate adds shell version 17's immediate blanking request,
 ordinary apps opened while locked, and a separate `--greeter` request-isolation
 case. `lock_pam.py --supervisor /path/to/nextspace-session` tests the actual
-supervisor and installed foreground launcher. It checks Ctrl-Alt-L and supervisor
-SIGUSR1, real PAM rejection/success at five densities, blocked password-free
+supervisor and installed foreground launcher. It checks Control+Main Modifier+Q
+and supervisor SIGUSR1, real PAM rejection/success at five densities, blocked password-free
 locker SIGUSR1, crash recovery, three bounded zero-status exits, ten-second
 startup timeout, manual recovery and cleanup. Actual loaded compositor/locker/PAM
 libraries and authentication module hashes are recorded. The final supervisor
@@ -878,8 +877,9 @@ failure without weakening behavior assertions or deadlines.
   Wayland pointer events and verify the same logical click position at every scale.
 - Change scale while mapped, confirm it, and test compositor timeout/disconnect
   rollback. Invalid scales and confirmation without a pending transaction fail.
-- Resize through xdg configure/ack, verify largest-area output selection on both
-  sides of a spanning window, and check stable tie behavior. Close native windows
+- Resize through xdg configure/ack, verify the largest-overlap primary output on
+  both sides of a spanning window, and check stable ties. Verify that the surface
+  keeps the highest backing scale among the outputs it enters. Close native windows
   using the actual client-drawn close button. Snap configure sizes to an AppKit
   cell grid; skip Terminal's X11-only base-size access on native backends.
 - Validate owned placement, reject invalid surface roles, recover offscreen
@@ -1101,11 +1101,9 @@ All 47 scenarios pass in the modern GNUstep Lima runtime. Each native case owns
 its session pasteboard process. Full modifier/action policy, promises, broader
 failure stress, return animation and application file operations remain open.
 
-The runner builds wlroots 0.18.2 from its checksum-pinned source plus the manifest's
-XDND patches. These fix MIME advertisement and completion in its existing
-XWM and add incoming-source handling. Clipboard
-text aliases keep their previous behavior. Source-cache hashes
-are checked before reuse and retained with the validation results.
+The runner builds the manifest's unmodified wlroots and Pixman releases in a
+private SDK. Source-cache hashes are checked before reuse and retained with
+the validation results.
 
 The full NEXTSPACE runner also builds the default X11 backend and Workspace,
 checks that the latter has no Wayland link dependency, and exercises the shared
@@ -1669,3 +1667,45 @@ wait for the opened document's native focus event after a modal reply. Timed-out
 requests retain process diagnostics before termination. Integration cleanup
 records shutdown failures, reaps owned processes and preserves the original
 test exception; a shutdown failure still fails an otherwise successful run.
+
+`activation_fallback.py --build COMPOSITOR_BUILD --output OUTPUT` exercises the
+registry probe's legacy auxiliary focus, existing xdg activation and v9 opt-in
+fallback modes on a private compositor. It checks missing/bad serials, an
+unfocused source, valid tokens without opt-in, single-use tokens, preference for
+an ordinary document, hint refresh, revocation and absence of implicit activation.
+
+`native_ui_desktop.py --menus --menu-only-activation` additionally identifies an
+owned native menu-only application by its windows and PID, then uses its actual
+icon and physical keys. Single-click retains browser focus; double-click selects
+the application's sole native menu; title interaction retains that activation;
+native Quit removes the application's windows. No application name selects the
+test subject. The held browser submenu check inspects actual keyboard focus
+before any explicit refocus. `native_ui_desktop_chromium.py --activation-fallback`
+checks that proxy menus opt out, title clicks retain browser focus and replacement
+does not steal it. These flags require the new compositor/backend/provider.
+The [qualification](../../Libraries/NativeUI/menu-activation-qualification.json)
+records all 136 passing checks, 153 whole-control desktop comparisons, four
+complete menu comparisons and owned-process cleanup. Broader builds/scales,
+custom Workspace placeholder icons and cross-desktop menu-only activation remain
+unqualified.
+
+`legacy_decorations.py --build COMPOSITOR_BUILD --output OUTPUT` compares the
+older GTK3/KDE decoration protocol with the existing xdg frame. Twenty-five
+checks cover creation before/after xdg-toplevel setup, client/none/server modes,
+release/recreation, xdg precedence and two complete titlebar RGB comparisons.
+Both protocols use the same compositor rendering and input code.
+
+The actual Workspace Firefox and Chromium desktop fixtures accept `--native-frame`.
+They use the shared browser-profile helper and `browser_frame_actions.py` to
+exercise real title drags, Escape rollback, double-click shade/unshade, corner
+resize, browser fullscreen requests, minimize and close. Normal frame metrics
+remain in inventory during fullscreen; checks use effective content bounds and
+frame visibility, then wait for restored client geometry. Firefox ends its
+automation session before the real close-button trial. The
+[frame qualification](../../Libraries/NativeUI/browser-frame-qualification.json)
+records 82 Firefox, 55 Chromium and 25 protocol checks, all 153 whole-control
+desktop comparisons and the separate existing five-density frame regression.
+The regression's title readiness accepts native four-color bitmap text; the
+preceding compositor has identical title RGB and also failed its old requirement
+for more than four colors. Browser mixed-DPI and broader control/build/deployment
+coverage remain open.

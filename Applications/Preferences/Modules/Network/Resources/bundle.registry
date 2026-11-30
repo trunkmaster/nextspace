@@ -1,0 +1,6 @@
+{
+  type = Preferences;
+  mode = Network;
+  class = NetworkPrefs;
+  priority = 8;
+}

@@ -31,7 +31,7 @@ struct globals {
   struct zwp_primary_selection_device_manager_v1 *primary_manager;
   bool focus_mode;
   bool policy_mode;
-  bool activation_mode;
+  bool activation_mode, activation_fallback_mode, activation_order_mode, activation_closed_popup_mode;
   struct xdg_activation_v1 *activation;
   uint32_t activation_serial;
   struct wl_surface *activation_source;
@@ -48,6 +48,12 @@ static void shm_format(void *data, struct wl_shm *shm, uint32_t format) {}
 static const struct wl_shm_listener shm_listener = {.format = shm_format};
 static void ping(void *data, struct xdg_wm_base *shell, uint32_t serial) { xdg_wm_base_pong(shell, serial); }
 static const struct xdg_wm_base_listener shell_listener = {.ping = ping};
+static void areas_reset(void *data, struct nextspace_application_v1 *object) {}
+static void area(void *data, struct nextspace_application_v1 *object, const char *name,
+    int32_t x, int32_t y, int32_t width, int32_t height) {}
+static const struct nextspace_application_v1_listener application_listener = {
+  .work_areas_reset = areas_reset, .work_area = area, .work_areas_done = areas_reset
+};
 
 static void global(void *data, struct wl_registry *registry, uint32_t name,
     const char *interface, uint32_t version)
@@ -76,9 +82,12 @@ static void global(void *data, struct wl_registry *registry, uint32_t name,
     globals->data_manager = wl_registry_bind(registry, name, &wl_data_device_manager_interface, 1);
   if (strcmp(interface, "wl_compositor") == 0)
     globals->compositor = wl_registry_bind(registry, name, &wl_compositor_interface, 1);
-  if (strcmp(interface, "nextspace_application_v1") == 0)
+  if (strcmp(interface, "nextspace_application_v1") == 0) {
     globals->application = wl_registry_bind(registry, name, &nextspace_application_v1_interface,
-      globals->color_pick_mode && version >= 8 ? 8 : globals->policy_mode && version >= 3 ? 3 : globals->focus_mode && version >= 2 ? 2 : 1);
+      globals->activation_fallback_mode && version >= 9 ? 9 : globals->color_pick_mode && version >= 8 ? 8 : globals->policy_mode && version >= 3 ? 3 : globals->focus_mode && version >= 2 ? 2 : 1);
+    if (nextspace_application_v1_get_version(globals->application) >= 6)
+      nextspace_application_v1_add_listener(globals->application, &application_listener, globals);
+  }
   if (strcmp(interface, "wl_shm") == 0) {
     globals->shm = wl_registry_bind(registry, name, &wl_shm_interface, 1);
     wl_shm_add_listener(globals->shm, &shm_listener, NULL);
@@ -257,7 +266,8 @@ static void activation_enter(void *data, struct wl_keyboard *keyboard, uint32_t 
 static void activation_leave(void *data, struct wl_keyboard *keyboard, uint32_t serial, struct wl_surface *surface)
 { ((struct globals *)data)->activation_source = NULL; }
 static void activation_key(void *data, struct wl_keyboard *keyboard, uint32_t serial,
-    uint32_t time, uint32_t key, uint32_t state) {}
+    uint32_t time, uint32_t key, uint32_t state)
+{ if (state == WL_KEYBOARD_KEY_STATE_PRESSED) ((struct globals *)data)->activation_serial = serial; }
 static void activation_modifiers(void *data, struct wl_keyboard *keyboard, uint32_t serial,
     uint32_t depressed, uint32_t latched, uint32_t locked, uint32_t group) {}
 static const struct wl_keyboard_listener activation_keyboard = {
@@ -303,6 +313,215 @@ static int test_activation(struct wl_display *display, struct globals *globals)
   destroy_window(&first); destroy_window(&second); wl_keyboard_destroy(keyboard);
   wl_display_roundtrip(display); alarm(0);
   puts("Activation validates seat, serial, source focus and single-use tokens: PASS");
+  return 0;
+}
+
+static int activation_roundtrips(struct wl_display *display)
+{
+  for (int i = 0; i < 3; i++) if (wl_display_roundtrip(display) < 0) return 0;
+  return 1;
+}
+static struct nextspace_window_v1 *activation_owned(struct globals *globals, struct test_window *window)
+{
+  struct nextspace_window_v1 *object = nextspace_application_v1_get_window(globals->application, window->surface);
+  nextspace_window_v1_add_listener(object, &window_listener, window);
+  return object;
+}
+static struct xdg_activation_token_v1 *activation_token(struct wl_display *display,
+    struct globals *globals, struct wl_surface *source, int trial)
+{
+  struct xdg_activation_token_v1 *token = xdg_activation_v1_get_activation_token(globals->activation);
+  xdg_activation_token_v1_add_listener(token, &activation_listener, globals);
+  if (trial) {
+    xdg_activation_token_v1_set_serial(token, trial == 1 ? UINT32_MAX : globals->activation_serial, globals->seat);
+    xdg_activation_token_v1_set_surface(token, source);
+  }
+  xdg_activation_token_v1_commit(token);
+  while (!globals->activation_token) if (wl_display_dispatch(display) < 0) return NULL;
+  return token;
+}
+static void activation_release_token(struct globals *globals, struct xdg_activation_token_v1 *token)
+{
+  xdg_activation_token_v1_destroy(token);
+  free(globals->activation_token); globals->activation_token = NULL;
+}
+static void activation_popup_configure(void *data, struct xdg_popup *popup,
+    int32_t x, int32_t y, int32_t width, int32_t height) {}
+static void activation_popup_done(void *data, struct xdg_popup *popup) {}
+static const struct xdg_popup_listener activation_popup_listener = {
+  .configure = activation_popup_configure, .popup_done = activation_popup_done
+};
+static int test_activation_closed_popup(struct wl_display *display, struct globals *globals)
+{
+  alarm(20);
+  struct wl_keyboard *keyboard = wl_seat_get_keyboard(globals->seat);
+  wl_keyboard_add_listener(keyboard, &activation_keyboard, globals);
+  struct test_window parent = {0}, popup = {0};
+  if (!create_window(globals, &parent, "ActivationPopupParent")) return 1;
+  wl_surface_commit(parent.surface);
+  while (!parent.activated || globals->activation_source != parent.surface)
+    if (wl_display_dispatch(display) < 0) return 1;
+  if (!create_surface(globals, &popup)) return 1;
+  popup.xdg = xdg_wm_base_get_xdg_surface(globals->shell, popup.surface);
+  xdg_surface_add_listener(popup.xdg, &surface_listener, &popup);
+  struct xdg_positioner *positioner = xdg_wm_base_create_positioner(globals->shell);
+  xdg_positioner_set_size(positioner, 64, 64);
+  xdg_positioner_set_anchor_rect(positioner, 0, 0, 1, 1);
+  xdg_positioner_set_anchor(positioner, XDG_POSITIONER_ANCHOR_TOP_LEFT);
+  xdg_positioner_set_gravity(positioner, XDG_POSITIONER_GRAVITY_BOTTOM_RIGHT);
+  struct xdg_popup *role = xdg_surface_get_popup(popup.xdg, parent.xdg, positioner);
+  xdg_popup_add_listener(role, &activation_popup_listener, NULL);
+  xdg_positioner_destroy(positioner);
+  wl_surface_commit(popup.surface);
+  if (!activation_roundtrips(display)) return 1;
+  puts("activation-popup-input-ready"); fflush(stdout);
+  if (getchar() == EOF || !activation_roundtrips(display)) return 1;
+  struct xdg_activation_token_v1 *token = activation_token(display, globals, popup.surface, 3);
+  if (!token) return 1;
+  /* Keep wl_surface and xdg_surface alive, exactly as a closing native menu
+     does while another process still holds its activation token. */
+  xdg_popup_destroy(role);
+  xdg_activation_v1_activate(globals->activation, globals->activation_token, parent.surface);
+  if (!activation_roundtrips(display) || !parent.activated) return 1;
+  activation_release_token(globals, token);
+  xdg_surface_destroy(popup.xdg); wl_surface_destroy(popup.surface);
+  wl_buffer_destroy(popup.buffer); munmap(popup.pixels, 64 * 64 * 4);
+  destroy_window(&parent); wl_keyboard_destroy(keyboard);
+  if (!activation_roundtrips(display)) return 1;
+  alarm(0);
+  puts("Activation from a closed popup preserves the desktop: PASS"); return 0;
+}
+static int test_activation_order(struct wl_display *display, struct globals *globals)
+{
+  if (!globals->activation || !globals->seat) return 1;
+  alarm(30);
+  struct wl_keyboard *keyboard = wl_seat_get_keyboard(globals->seat);
+  wl_keyboard_add_listener(keyboard, &activation_keyboard, globals);
+  struct test_window parent = {0}, child = {0}, other = {0};
+  if (!create_window(globals, &parent, "ActivationParent")) return 1;
+  wl_surface_commit(parent.surface);
+  while (!parent.activated || globals->activation_source != parent.surface)
+    if (wl_display_dispatch(display) < 0) return 1;
+  puts("activation-order-map-input-ready"); fflush(stdout);
+  if (getchar() == EOF || !activation_roundtrips(display)) return 1;
+  char *names[4];
+  for (int i = 0; i < 4; i++) {
+    struct xdg_activation_token_v1 *token = activation_token(display, globals, parent.surface, 3);
+    if (!token) return 1;
+    names[i] = strdup(globals->activation_token); activation_release_token(globals, token);
+  }
+  if (!create_window(globals, &child, "ActivationChild")) return 1;
+  wl_surface_commit(child.surface);
+  while (!child.activated) if (wl_display_dispatch(display) < 0) return 1;
+  /* Mapping already selected the native child. Its own activation token may
+   * still be in another process's queue when the opener repeats activation. */
+  xdg_activation_v1_activate(globals->activation, names[3], parent.surface);
+  if (!activation_roundtrips(display) || !child.activated) {
+    fprintf(stderr, "A delayed source activation stole focus before the foreign parent arrived.\n"); return 1;
+  }
+  /* A foreign parent can arrive from another process after map focus. */
+  xdg_toplevel_set_parent(child.top, parent.top);
+  if (!activation_roundtrips(display)) return 1;
+  xdg_activation_v1_activate(globals->activation, names[0], child.surface);
+  if (!activation_roundtrips(display) || !child.activated) return 1;
+  xdg_activation_v1_activate(globals->activation, names[1], parent.surface);
+  if (!activation_roundtrips(display) || !child.activated) {
+    fprintf(stderr, "A delayed parent activation stole its child's focus.\n"); return 1;
+  }
+  struct xdg_activation_token_v1 *entered = activation_token(display, globals, child.surface, 3);
+  if (!entered) return 1;
+  xdg_activation_v1_activate(globals->activation, globals->activation_token, parent.surface);
+  if (!activation_roundtrips(display) || !child.activated) {
+    fprintf(stderr, "A focus-enter serial was mistaken for a new user gesture.\n"); return 1;
+  }
+  activation_release_token(globals, entered);
+  if (!create_window(globals, &other, "ActivationOther")) return 1;
+  wl_surface_commit(other.surface);
+  while (!other.activated || globals->activation_source != other.surface)
+    if (wl_display_dispatch(display) < 0) return 1;
+  puts("activation-order-input-ready"); fflush(stdout);
+  if (getchar() == EOF || !activation_roundtrips(display)) return 1;
+  xdg_activation_v1_activate(globals->activation, names[2], parent.surface);
+  if (!activation_roundtrips(display) || !other.activated) {
+    fprintf(stderr, "An old activation overrode newer user input.\n"); return 1;
+  }
+  struct xdg_activation_token_v1 *fresh = activation_token(display, globals, other.surface, 3);
+  if (!fresh) return 1;
+  xdg_activation_v1_activate(globals->activation, globals->activation_token, parent.surface);
+  if (!activation_roundtrips(display) || !parent.activated) return 1;
+  activation_release_token(globals, fresh);
+  for (int i = 0; i < 4; i++) free(names[i]);
+  destroy_window(&other); destroy_window(&child); destroy_window(&parent);
+  wl_keyboard_destroy(keyboard); wl_display_roundtrip(display); alarm(0);
+  puts("Activation preserves child focus, newer input and fresh activation: PASS"); return 0;
+}
+static int test_activation_fallback(struct wl_display *display, struct globals *globals)
+{
+  if (!globals->activation || !globals->seat || !globals->application ||
+      nextspace_application_v1_get_version(globals->application) < 9) return 1;
+  alarm(15);
+  struct wl_keyboard *keyboard = wl_seat_get_keyboard(globals->seat);
+  wl_keyboard_add_listener(keyboard, &activation_keyboard, globals);
+  struct test_window menu = {0};
+  if (!create_window(globals, &menu, "ActivationFallback")) return 1;
+  struct nextspace_window_v1 *fallback = activation_owned(globals, &menu);
+  nextspace_window_v1_set_accepts_focus(fallback, 0);
+  nextspace_window_v1_set_activation_fallback(fallback, 1);
+  wl_surface_commit(menu.surface);
+  while (!menu.positioned) if (wl_display_dispatch(display) < 0) return 1;
+  if (!activation_roundtrips(display) || menu.activated) return 1;
+  for (int trial = 0; trial < 5; trial++) {
+    /* A valid token alone must not bypass the opt-in. */
+    nextspace_window_v1_set_activation_fallback(fallback, trial != 3);
+    struct test_window document = {0};
+    if (!create_window(globals, &document, "ActivationSource")) return 1;
+    struct nextspace_window_v1 *source = activation_owned(globals, &document);
+    wl_surface_commit(document.surface);
+    while (!document.activated || globals->activation_source != document.surface)
+      if (wl_display_dispatch(display) < 0) return 1;
+    struct xdg_activation_token_v1 *token = activation_token(display, globals,
+      trial == 2 ? menu.surface : document.surface, trial);
+    if (!token) return 1;
+    /* Remove ordinary focus eligibility after token creation. The fallback
+       now has no document, so rejection cannot be masked by document routing. */
+    nextspace_window_v1_set_accepts_focus(source, 0);
+    if (!activation_roundtrips(display) || document.activated || globals->activation_source) return 1;
+    xdg_activation_v1_activate(globals->activation, globals->activation_token, menu.surface);
+    if (!activation_roundtrips(display) || menu.activated != (trial == 4) || document.activated) return 1;
+    nextspace_window_v1_set_accepts_focus(source, 1);
+    xdg_activation_v1_activate(globals->activation, globals->activation_token, document.surface);
+    if (!activation_roundtrips(display) || menu.activated != (trial == 4) || document.activated) return 1;
+    activation_release_token(globals, token);
+    nextspace_window_v1_destroy(source); destroy_window(&document);
+    if (!activation_roundtrips(display)) return 1;
+  }
+  /* Refreshing normal hints must retain an explicitly active fallback. */
+  nextspace_window_v1_set_accepts_focus(fallback, 0);
+  if (!activation_roundtrips(display) || !menu.activated) return 1;
+  nextspace_window_v1_set_activation_fallback(fallback, 0);
+  if (!activation_roundtrips(display) || menu.activated || globals->activation_source) return 1;
+  nextspace_window_v1_set_activation_fallback(fallback, 1);
+  if (!activation_roundtrips(display) || menu.activated) return 1;
+  struct test_window document = {0};
+  if (!create_window(globals, &document, "ActivationPreferredDocument")) return 1;
+  struct nextspace_window_v1 *source = activation_owned(globals, &document);
+  wl_surface_commit(document.surface);
+  while (!document.activated || globals->activation_source != document.surface)
+    if (wl_display_dispatch(display) < 0) return 1;
+  struct xdg_activation_token_v1 *token = activation_token(display, globals, document.surface, 3);
+  if (!token) return 1;
+  xdg_activation_v1_activate(globals->activation, globals->activation_token, menu.surface);
+  if (!activation_roundtrips(display) || menu.activated || !document.activated) return 1;
+  /* A routed activation still consumes its token. */
+  nextspace_window_v1_set_accepts_focus(source, 0);
+  xdg_activation_v1_activate(globals->activation, globals->activation_token, menu.surface);
+  if (!activation_roundtrips(display) || menu.activated || document.activated) return 1;
+  activation_release_token(globals, token);
+  nextspace_window_v1_destroy(source); destroy_window(&document);
+  nextspace_window_v1_destroy(fallback); destroy_window(&menu); wl_keyboard_destroy(keyboard);
+  if (!activation_roundtrips(display)) return 1;
+  alarm(0);
+  puts("Activation fallback: no implicit focus, authenticated single-use tokens, document preference and revocation: PASS");
   return 0;
 }
 
@@ -602,7 +821,10 @@ int main(int argc, char **argv)
     .clipboard_mode = invalid_drag || empty_drag || (argc >= 3 && strncmp(argv[1], "--clipboard-", 12) == 0),
     .primary_mode = argc >= 3 && strncmp(argv[1], "--primary-", 10) == 0,
     .invalid_primary = argc >= 3 && strcmp(argv[1], "--primary-invalid") == 0,
-    .activation_mode = argc == 2 && strcmp(argv[1], "--activation") == 0,
+    .activation_mode = argc == 2 && (strcmp(argv[1], "--activation") == 0 || strcmp(argv[1], "--activation-fallback") == 0 || strcmp(argv[1], "--activation-order") == 0 || strcmp(argv[1], "--activation-closed-popup") == 0),
+    .activation_closed_popup_mode = argc == 2 && strcmp(argv[1], "--activation-closed-popup") == 0,
+    .activation_order_mode = argc == 2 && strcmp(argv[1], "--activation-order") == 0,
+    .activation_fallback_mode = argc == 2 && strcmp(argv[1], "--activation-fallback") == 0,
     .focus_mode = argc == 2 && (strcmp(argv[1], "--no-focus") == 0 || strcmp(argv[1], "--color-source") == 0),
     .policy_mode = argc == 4 && strcmp(argv[1], "--window") == 0};
   struct wl_registry *registry = wl_display_get_registry(display);
@@ -623,7 +845,9 @@ int main(int argc, char **argv)
     wl_display_disconnect(display); return rejected ? 0 : 1;
   }
   if (globals.activation_mode) {
-    int status = test_activation(display, &globals);
+    int status = globals.activation_closed_popup_mode ? test_activation_closed_popup(display, &globals) :
+      globals.activation_order_mode ? test_activation_order(display, &globals) :
+      globals.activation_fallback_mode ? test_activation_fallback(display, &globals) : test_activation(display, &globals);
     wl_display_disconnect(display); return status;
   }
   if (empty_drag) {

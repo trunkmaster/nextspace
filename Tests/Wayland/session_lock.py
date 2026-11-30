@@ -16,12 +16,13 @@ from text_input import Client
 from shell import Shell
 
 
-def run(compositor, probe, artifacts, input_probe, shell_probe, gui_probe=None, greeter=False):
+def run(compositor, probe, artifacts, input_probe, shell_probe, gui_probe=None, greeter=False,
+        renderer='pixman'):
     artifacts.mkdir(parents=True, exist_ok=True)
     clients, processes = [], []
     with tempfile.TemporaryDirectory(prefix='nextspace-lock-') as runtime:
         env = dict(os.environ, XDG_RUNTIME_DIR=runtime, WLR_BACKENDS='headless', WLR_HEADLESS_OUTPUTS='2',
-                   WLR_RENDERER='pixman', NEXTSPACE_LOCK_PIXEL_CHECK='1',XDG_SESSION_CLASS='greeter' if greeter else 'user')
+                   WLR_RENDERER=renderer, NEXTSPACE_LOCK_PIXEL_CHECK='1',XDG_SESSION_CLASS='greeter' if greeter else 'user')
         for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'WAYLAND_SOCKET'): env.pop(name, None)
         control, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
         broker, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
@@ -337,4 +338,5 @@ if __name__=='__main__':
     parser.add_argument('--shell-probe',required=True)
     parser.add_argument('--gui-probe')
     parser.add_argument('--greeter',action='store_true')
-    args=parser.parse_args();run(args.compositor,args.probe,args.artifacts,args.input_probe,args.shell_probe,args.gui_probe,args.greeter)
+    parser.add_argument('--renderer', choices=('auto','gles2','pixman'), default='pixman')
+    run(**vars(parser.parse_args()))

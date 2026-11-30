@@ -1,0 +1,138 @@
+surface	label	role	qualification
+Applications	KBruch display name, icon and open	launcher	pass
+Applications	Running icon identity	launcher	pass
+Window chrome	Close	window control	pass
+Window chrome	Window menu	window control	untested
+Window chrome	Move	window control	untested
+Window chrome	Resize	window control	untested
+Mode selector	Exercise	image button	pass
+Mode selector	Learning	image button	pass
+Exercise toolbar	Back	action	pass
+Exercise toolbar	Arithmetic	action	pass
+Exercise toolbar	Comparison	action	pass
+Exercise toolbar	Conversion	action	pass
+Exercise toolbar	Mixed Numbers	action	pass
+Exercise toolbar	Factorization	action	pass
+Exercise toolbar	Percentage	action	pass
+Exercise toolbar	Toolbar overflow	action	pass
+Exercise toolbar	New	action	untested
+Arithmetic options	Question Mixed number	checkbox	untested
+Arithmetic options	Addition	checkbox	untested
+Arithmetic options	Subtraction	checkbox	untested
+Arithmetic options	Multiplication	checkbox	untested
+Arithmetic options	Division	checkbox	untested
+Arithmetic options	Answer Mixed number	radio	untested
+Arithmetic options	Reduced form	radio	untested
+Arithmetic options	Number of terms	dropdown	pass
+Arithmetic options	Maximum denominator	dropdown	untested
+Exercise workspace	Vertical wheel	scrollbar	pass
+Exercise workspace	Horizontal thumb drag	scrollbar	pass
+Exercise workspace	Vertical thumb drag	scrollbar	untested
+Exercise workspace	Horizontal wheel	scrollbar	untested
+Exercise workspace	Scroll arrows	scrollbar	untested
+Exercise common	Check	button	pass
+Exercise common	Next	button	pass
+Exercise common	Skip	button	pass
+Exercise common	Reset	button	pass
+Exercise common	Questions count	display	pass
+Exercise common	Correct counter	display	pass
+Exercise common	Incorrect counter	display	pass
+Exercise common	Skipped counter	display	pass
+Exercise common	Progress bars	display	pass
+Arithmetic	Numerator	answer field	pass
+Arithmetic	Denominator	answer field	pass
+Arithmetic	Whole number	answer field	untested
+Comparison	<	answer button	pass
+Comparison	>	answer button	untested
+Comparison	=	answer button	untested
+Conversion	Numerator	answer field	untested
+Conversion	Denominator	answer field	untested
+Mixed Numbers	Whole number	answer field	untested
+Mixed Numbers	Numerator	answer field	untested
+Mixed Numbers	Denominator	answer field	untested
+Factorization	3	factor button	pass
+Factorization	11	factor button	pass
+Factorization	Backspace	factor button	pass
+Factorization	2	factor button	untested
+Factorization	5	factor button	untested
+Factorization	7	factor button	untested
+Factorization	13	factor button	untested
+Factorization	17	factor button	untested
+Factorization	19	factor button	untested
+Factorization	Factor display	answer field	pass
+Factorization	Editing by keyboard	answer field	untested
+Percentage	Percentage answer	answer field	pass
+Answer context	Open by right-click	menu action	pass
+Answer context	Escape	menu action	pass
+Answer context	Undo	menu action	untested
+Answer context	Redo	menu action	untested
+Answer context	Cut	menu action	untested
+Answer context	Copy	menu action	untested
+Answer context	Paste	menu action	untested
+Answer context	Delete	menu action	untested
+Answer context	Select All	menu action	untested
+Learning	Left Expand	interactive diagram	pass
+Learning	Right Expand	interactive diagram	pass
+Learning	Fraction rings	interactive diagram	pass
+Learning	Center New	interactive diagram	untested
+Learning toolbar	Hint	action	pass
+Learning toolbar	Back	action	pass
+Learning toolbar	New	action	untested
+File	Quit	menu action	pass
+File	New	menu action	untested
+File	Back	menu action	untested
+Settings	Configure KBruch	menu action	pass
+Settings	Show Toolbar	menu action	untested
+Settings	Configure Language	menu action	untested
+Settings	Configure Keyboard Shortcuts	menu action	untested
+Settings	Configure Toolbars	menu action	untested
+Help	Help	menu action	untested
+Help	What’s This	menu action	untested
+Help	Report Bug	menu action	untested
+Help	Donate	menu action	untested
+Help	About KBruch	menu action	untested
+Help	About KDE	menu action	untested
+Configure KBruch	Cancel	button	pass
+Configure KBruch	Help	button	untested
+Configure KBruch	Defaults	button	untested
+Configure KBruch	OK	button	untested
+Configure KBruch	Apply	button	untested
+Configure KBruch	Colors	navigation	pass
+Configure KBruch	Fonts	navigation	pass
+Configure KBruch	Search	navigation	untested
+Colors	Operation sign	color well	pass
+Colors	Number	color well	untested
+Colors	Fraction bar	color well	untested
+Color dialog	Basic red swatch	original palette	pass
+Color dialog	Remaining basic swatches	original palette	untested
+Color dialog	Custom swatches	original palette	untested
+Color dialog	Add to Custom Colors	original palette	untested
+Color dialog	Hue/saturation canvas	original palette	untested
+Color dialog	Value bar	original palette	untested
+Color dialog	Color sample	original palette	untested
+Color dialog	Hue	edit field	untested
+Color dialog	Saturation	edit field	untested
+Color dialog	Value	edit field	untested
+Color dialog	Red	edit field	untested
+Color dialog	Green	edit field	untested
+Color dialog	Blue	edit field	untested
+Color dialog	HTML	edit field	untested
+Color dialog	Six arrow pairs were visibly Qt styled	stepper	fail
+Color dialog	Cancel	button	pass
+Color dialog	OK	button	untested
+Fonts	Font list	font chooser	pass
+Fonts	Vertical wheel	font chooser	pass
+Fonts	Vertical thumb	font chooser	pass
+Fonts	Family text	font chooser	untested
+Fonts	Style list	font chooser	untested
+Fonts	Size field	font chooser	untested
+Fonts	Size list	font chooser	untested
+Fonts	Font feature field	font chooser	untested
+Fonts	Sample field	font chooser	untested
+Fonts	Horizontal scrollbar	font chooser	untested
+Fonts	Viewport scrollbar	font chooser	untested
+Unopened nested dialogs	Configure Language	dialog	untested
+Unopened nested dialogs	Configure Keyboard Shortcuts	dialog	untested
+Unopened nested dialogs	Configure Toolbars	dialog	untested
+Unopened nested dialogs	About KBruch	dialog	untested
+Unopened nested dialogs	About KDE	dialog	untested

@@ -8,6 +8,8 @@
 
 #define NS_SCALE_DENOMINATOR 120
 
+enum { NS_FRAME_BORDER_WIDTH = 1, NS_FRAME_TITLE_HEIGHT = 22, NS_FRAME_RESIZE_HEIGHT = 9 };
+
 struct ns_frame_extents { int left, top, right, bottom; };
 
 static inline int ns_frame_extents_valid(struct ns_frame_extents frame)

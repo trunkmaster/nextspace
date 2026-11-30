@@ -52,6 +52,9 @@
 #import "WindowManager.h"
 #import "Session.h"
 #import "Controller+NSWorkspace.h"
+#if NEXTSPACE_BUILD_WAYLAND
+#import "WSDesktopApplications.h"
+#endif
 
 #undef _
 #define _(text) NSLocalizedString((text), nil)
@@ -206,6 +209,54 @@ static NSString *_rootPath = @"/";
 //-------------------------------------------------------------------------------------------------
 //--- Opening Files
 //-------------------------------------------------------------------------------------------------
+- (BOOL)isLocalApplicationsDirectory:(NSString *)path
+{
+#if NEXTSPACE_BUILD_WAYLAND
+  NSString *directory = [NSSearchPathForDirectoriesInDomains(
+    NSApplicationDirectory, NSLocalDomainMask, YES) firstObject];
+  return [[path stringByStandardizingPath] isEqualToString:[directory stringByStandardizingPath]];
+#else
+  return NO;
+#endif
+}
+
+- (NSDictionary *)desktopLauncherNamesInDirectory:(NSString *)path
+{
+#if NEXTSPACE_BUILD_WAYLAND
+  if ([self isLocalApplicationsDirectory:path]) {
+    NSArray *files = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL];
+    if (!files) return nil;
+    NSSet *realNames = [NSSet setWithArray:files];
+    NSMutableDictionary *names = [NSMutableDictionary dictionary];
+    for (WSDesktopApplication *app in WSVisibleDesktopApplications()) {
+      NSString *identifier = [app identifier];
+      if (![realNames containsObject:identifier]) [names setObject:[app name] forKey:identifier];
+    }
+    return names;
+  }
+#endif
+  return nil;
+}
+
+#if NEXTSPACE_BUILD_WAYLAND
+- (WSDesktopApplication *)_desktopLauncherAtPath:(NSString *)path
+{
+  if (![[path pathExtension] isEqualToString:@"desktop"] ||
+      ![self isLocalApplicationsDirectory:[path stringByDeletingLastPathComponent]] ||
+      [[NSFileManager defaultManager] fileAttributesAtPath:path traverseLink:NO]) return nil;
+  return WSVisibleDesktopApplicationForID([path lastPathComponent]);
+}
+#endif
+
+- (NSString *)desktopLauncherNameForPath:(NSString *)path
+{
+#if NEXTSPACE_BUILD_WAYLAND
+  return [[self _desktopLauncherAtPath:path] name];
+#else
+  return nil;
+#endif
+}
+
 - (BOOL)openFile:(NSString *)fullPath
 {
   return [self openFile:fullPath withApplication:nil andDeactivate:YES];
@@ -291,6 +342,16 @@ static NSLock *raceLock = nil;
   NSPoint destPoint = {0, 0};
   NSFileManager *fm = [NSFileManager defaultManager];
   NSDictionary *fattrs = nil;
+
+#if NEXTSPACE_BUILD_WAYLAND
+  WSDesktopApplication *launcher = [self _desktopLauncherAtPath:fullPath];
+  if (launcher) {
+    NSString *error = nil;
+    if ([launcher launchWithError:&error]) return YES;
+    NXTRunAlertPanel(_(@"Could Not Open Application"), @"%@", _(@"OK"), nil, nil, error);
+    return NO;
+  }
+#endif
 
   if (![fm fileExistsAtPath:fullPath]) {
     NXTRunAlertPanel(_(@"Workspace"), _(@"File '%@' does not exist!"), nil, nil, nil,
@@ -515,6 +576,14 @@ static NSLock *raceLock = nil;
 
 - (BOOL)getInfoForFile:(NSString *)fullPath application:(NSString **)appName type:(NSString **)type
 {
+#if NEXTSPACE_BUILD_WAYLAND
+  NSString *launcher = [self desktopLauncherNameForPath:fullPath];
+  if (launcher) {
+    if (appName) *appName = launcher;
+    if (type) *type = NSApplicationFileType;
+    return YES;
+  }
+#endif
   NSFileManager *fm = [NSFileManager defaultManager];
   NSDictionary *attributes;
   NSString *fileType;
@@ -574,6 +643,10 @@ static NSLock *raceLock = nil;
 // NEXTSPACE changes
 - (NSImage *)iconForFile:(NSString *)fullPath
 {
+#if NEXTSPACE_BUILD_WAYLAND
+  WSDesktopApplication *launcher = [self _desktopLauncherAtPath:fullPath];
+  if (launcher) return [launcher image] ?: [NSImage imageNamed:@"NXUnknownApplication"];
+#endif
   NSImage *image = nil;
   NSString *pathExtension = [[fullPath pathExtension] lowercaseString];
   NSFileManager *fileManager = [NSFileManager defaultManager];

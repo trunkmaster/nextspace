@@ -1,11 +1,21 @@
 # Native greeter candidate
 
-The build is native Wayland only. Startup requires greetd's
+The build is native Wayland only. Greeter startup requires greetd's
 `GREETD_SOCK`; Login rejects root execution and
 requires the native Wayland backend. The existing Gorm panel and NeXT alerts
 handle the asynchronous PAM conversation. The GUI verifies the IPC peer is root;
 greetd owns authentication, account checks, credentials, PAM sessions and the
 transition to the authenticated user.
+
+The Login panel lists regular accounts at sign-in and offers **Other…** for
+accounts outside the list. Sign-in and unlock disable the password field and
+account menu during authentication and return focus to the password on failure.
+
+Only the private connection issued by the supervisor can present the lock panel
+or unlock the compositor. Unlock authenticates the session owner. When a display
+manager advertises `CanSwitch` on `XDG_SEAT_PATH`, the lock panel also offers
+other accounts and delegates `SwitchToUser` to that manager while the original
+session stays locked. Stock greetd does not expose this operation.
 
 `nextspace-wayland-greeter` runs Login through the existing `nextspace-session`
 supervisor. Each greeter and user role owns its compositor, private bus and
@@ -78,9 +88,9 @@ remain open.
 The native build reconstructs all seven Login designs at 100%, 125%, 150%, 175%
 and 200%. The panel preserves the original OPENSTEP lettering, colored NeXT cube,
 shaded background, separators and frame using continuous geometry and gradients.
-Repeated letter outlines share one definition. The fields share one inset shape,
-with their original logical dimensions, transparent gap, white fill and gray
-bevels. Name/Password labels and Power/Restart captions use shared, manually
+Repeated letter outlines share one definition. The native account menu, password
+field and submit button each draw directly on the panel. The legacy model uses
+the original shared insets. Name/Password labels and Power/Restart captions use shared, manually
 drawn letter geometry. The buttons retain the original closed power ring,
 restart arrow, bevels, palette and pressed-caption displacement. Their curves
 render independently at each density; source TIFFs remain the design references.

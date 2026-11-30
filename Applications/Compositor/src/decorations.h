@@ -14,6 +14,10 @@ enum decoration_part { DECORATION_NONE, DECORATION_TITLE, DECORATION_MINIMIZE,
 struct decoration_buffer {
   struct wlr_buffer base;
   cairo_surface_t *image;
+  struct wl_list shadow_link;
+  struct wl_list shadow_masks;
+  size_t shadow_mask_bytes;
+  int shadow_scale;
 };
 
 struct nextspace_decoration {
@@ -21,8 +25,11 @@ struct nextspace_decoration {
   struct wlr_xdg_toplevel_decoration_v1 *protocol;
   struct wl_listener request, destroy, outputs_update, buffer_destroy;
   struct wlr_scene_buffer *content, *title;
+  struct wlr_scene_buffer *shadow[9];
+  int shadow_width, shadow_height, shadow_scale;
+  bool shadow_visible;
   struct wlr_scene_tree *tree;
-  struct wlr_scene_rect *left, *right, *bottom, *grooves[2], *selection[3];
+  struct wlr_scene_rect *left, *right, *bottom, *bottom_edge, *grooves[2], *selection[3];
   struct wl_event_source *idle;
   char *text;
   int width, height, scale;
@@ -31,9 +38,15 @@ struct nextspace_decoration {
   uint32_t title_revision;
 };
 
+static void window_shadow_drop_masks(struct decoration_buffer *buffer);
+
 static void decoration_buffer_destroy(struct wlr_buffer *buffer)
 {
   struct decoration_buffer *frame = wl_container_of(buffer, frame, base);
+  if (frame->shadow_scale) {
+    wl_list_remove(&frame->shadow_link);
+    window_shadow_drop_masks(frame);
+  }
   cairo_surface_destroy(frame->image);
   free(frame);
 }
@@ -55,6 +68,8 @@ static const struct wlr_buffer_impl decoration_buffer_impl = {
   .begin_data_ptr_access = decoration_buffer_access,
   .end_data_ptr_access = decoration_buffer_end,
 };
+
+#include "window-shadow.h"
 
 static void decoration_fill(cairo_t *cr, double gray, int x, int y, int width, int height)
 {
@@ -218,8 +233,15 @@ static void decoration_update(struct nextspace_toplevel *view)
   view_geometry(view, &geometry);
   int width = geometry.width, height = geometry.height;
   struct ns_frame_extents insets = view->frame;
-  int scale = frame->content && frame->content->primary_output ?
-    lroundf(frame->content->primary_output->output->scale * 120) : 120;
+  struct wlr_output *output = frame->content && frame->content->primary_output ?
+    frame->content->primary_output->output : NULL;
+  if (!output) {
+    /* A browser may paint through subsurfaces while its root has no primary
+       output. Its visible server frame still belongs to a physical output. */
+    struct nextspace_output *head = policy_size_output(view, 0, NULL);
+    if (head) output = head->wlr_output;
+  }
+  int scale = output ? lroundf(output->scale * 120) : 120;
   uint32_t state = decoration_title_state(view);
   unsigned pressed = view->server->decoration_pressed == view ? view->server->decoration_button : 0;
   unsigned style = decoration_style(view);
@@ -252,7 +274,11 @@ static void decoration_update(struct nextspace_toplevel *view)
   wlr_scene_node_set_position(&frame->right->node, width - insets.right, insets.top);
   wlr_scene_rect_set_size(frame->bottom, width - insets.left - insets.right, insets.bottom);
   wlr_scene_node_set_position(&frame->bottom->node, insets.left, height - insets.bottom);
+  wlr_scene_rect_set_size(frame->bottom_edge, width, 1);
+  wlr_scene_node_set_position(&frame->bottom_edge->node, 0, height - 1);
+  wlr_scene_node_set_enabled(&frame->bottom_edge->node, insets.bottom > 0 && !view->shaded);
   int visible_height = view->shaded ? insets.top : height;
+  window_shadow_update(frame, width, visible_height, scale);
   for (int n = 0; n < 3; n++) {
     wlr_scene_node_set_enabled(&frame->selection[n]->node, view->selected);
     wlr_scene_rect_set_size(frame->selection[n], n == 2 ? width : 1, n == 2 ? 1 : visible_height);
@@ -293,11 +319,51 @@ static void decoration_set_title_appearance(struct nextspace_server *server,
   decoration_update_all(server);
 }
 
+static struct nextspace_decoration *decoration_get(struct nextspace_toplevel *view)
+{
+  struct nextspace_decoration *frame = view->decoration;
+  if (frame) return frame;
+  frame = calloc(1, sizeof(*frame));
+  if (!frame) { wl_client_post_no_memory(wl_resource_get_client(view_surface(view)->resource)); return NULL; }
+  view->decoration = frame;
+  frame->view = view;
+  frame->tree = wlr_scene_tree_create(view->scene_tree);
+  wlr_scene_node_lower_to_bottom(&frame->tree->node);
+  for (int n = 0; n < 9; n++) {
+    frame->shadow[n] = wlr_scene_buffer_create(frame->tree, NULL);
+    frame->shadow[n]->point_accepts_input = window_shadow_accepts_input;
+  }
+  frame->title = wlr_scene_buffer_create(frame->tree, NULL);
+  const float black[] = {0, 0, 0, 1}, gray[] = {.67, .67, .67, 1};
+  frame->left = wlr_scene_rect_create(frame->tree, 1, 1, black);
+  frame->right = wlr_scene_rect_create(frame->tree, 1, 1, black);
+  frame->bottom = wlr_scene_rect_create(frame->tree, 1, 9, gray);
+  frame->bottom_edge = wlr_scene_rect_create(frame->tree, 1, 1, black);
+  for (int n = 0; n < 2; n++) frame->grooves[n] = wlr_scene_rect_create(frame->tree, 1, 9, black);
+  const float white[] = {1, 1, 1, 1};
+  for (int n = 0; n < 3; n++) frame->selection[n] = wlr_scene_rect_create(frame->tree, 1, 1, white);
+  wlr_scene_node_set_enabled(&frame->tree->node, false);
+  return frame;
+}
+
 static void decoration_commit(struct nextspace_toplevel *view)
 {
   struct nextspace_decoration *frame = view->decoration;
+  bool legacy_enabled = false;
+  if (!frame || !frame->protocol) {
+    /* GTK3 negotiates the older protocol, sometimes before xdg-toplevel
+       creation. Resolve the owned surface at commit and reuse the same frame. */
+    struct wlr_server_decoration *decoration;
+    wl_list_for_each(decoration, &view->server->legacy_decorations->decorations, link)
+      if (decoration->surface == view_surface(view)) {
+        legacy_enabled = decoration->mode == WLR_SERVER_DECORATION_MANAGER_MODE_SERVER;
+        break;
+      }
+    if (legacy_enabled && !frame) frame = decoration_get(view);
+  }
   if (!frame) return;
-  bool enabled = frame->protocol && frame->protocol->current.mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+  bool enabled = frame->protocol ?
+    frame->protocol->current.mode == WLR_XDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : legacy_enabled;
   if (enabled != view->server_decorated || view->frame_pending) {
     struct ns_frame_extents old = view->server_decorated ? view->frame : (struct ns_frame_extents){0};
     if (view->server->decoration_pressed == view) reset_cursor_mode(view->server);
@@ -314,6 +380,15 @@ static void decoration_commit(struct nextspace_toplevel *view)
     wlr_scene_node_set_enabled(&view->content_tree->node, !view->shaded);
     policy_update_clip(view);
     policy_size_geometry(view);
+  }
+  if (enabled) {
+    /* GTK can retain transparent resize margins around the window geometry
+     * after requesting a server frame. Keep those pixels and their input
+     * region out of the frame, including after a client geometry change. */
+    struct wlr_box content;
+    content = view->xdg_toplevel->base->geometry;
+    wlr_scene_subsurface_tree_set_clip(&view->content_tree->node,
+      decoration_visible(view) ? &content : NULL);
   }
   decoration_update(view);
 }
@@ -369,23 +444,8 @@ static void decoration_new(struct wl_listener *listener, void *data)
     view = tree->node.data;
   }
   if (!view) return;
-  struct nextspace_decoration *frame = view->decoration;
-  if (!frame) {
-    frame = calloc(1, sizeof(*frame));
-    if (!frame) { wl_client_post_no_memory(wl_resource_get_client(protocol->resource)); return; }
-    view->decoration = frame;
-    frame->view = view;
-    frame->tree = wlr_scene_tree_create(view->scene_tree);
-    frame->title = wlr_scene_buffer_create(frame->tree, NULL);
-    const float black[] = {0, 0, 0, 1}, gray[] = {.67, .67, .67, 1};
-    frame->left = wlr_scene_rect_create(frame->tree, 1, 1, black);
-    frame->right = wlr_scene_rect_create(frame->tree, 1, 1, black);
-    frame->bottom = wlr_scene_rect_create(frame->tree, 1, 9, gray);
-    for (int n = 0; n < 2; n++) frame->grooves[n] = wlr_scene_rect_create(frame->tree, 1, 9, black);
-    const float white[] = {1, 1, 1, 1};
-    for (int n = 0; n < 3; n++) frame->selection[n] = wlr_scene_rect_create(frame->tree, 1, 1, white);
-    wlr_scene_node_set_enabled(&frame->tree->node, false);
-  }
+  struct nextspace_decoration *frame = decoration_get(view);
+  if (!frame) return;
   frame->protocol = protocol;
   frame->request.notify = decoration_request;
   frame->destroy.notify = decoration_destroy;
@@ -434,10 +494,14 @@ static bool decoration_double_click(struct nextspace_toplevel *view, uint32_t bu
 {
   struct nextspace_server *server = view->server;
   bool paired = server->decoration_click_view == view->id && server->decoration_click_button == button &&
-    time - server->decoration_click_time <= server->double_click_time;
+    time - server->decoration_click_time <= server->double_click_time &&
+    fabs(server->cursor->x - server->decoration_click_x) < DECORATION_MOVE_THRESHOLD &&
+    fabs(server->cursor->y - server->decoration_click_y) < DECORATION_MOVE_THRESHOLD;
   server->decoration_click_view = paired ? 0 : view->id;
   server->decoration_click_button = button;
   server->decoration_click_time = time;
+  server->decoration_click_x = server->cursor->x;
+  server->decoration_click_y = server->cursor->y;
   return paired;
 }
 
@@ -472,6 +536,16 @@ static bool decoration_pointer_button(struct nextspace_server *server,
     server->decoration_pressed = NULL; server->decoration_button = 0;
     finish_cursor_mode(server, false);
     if (view == pressed && action == part && button == 0x110) {
+      if (action == DECORATION_TITLE && server->decoration_title_pair &&
+          fabs(server->cursor->x - server->decoration_click_x) < DECORATION_MOVE_THRESHOLD &&
+          fabs(server->cursor->y - server->decoration_click_y) < DECORATION_MOVE_THRESHOLD) {
+        uint32_t mods = server->decoration_title_mods;
+        unsigned axes = (mods & WLR_MODIFIER_CTRL ? MAXIMIZE_VERTICAL : 0) |
+          (mods & WLR_MODIFIER_SHIFT ? MAXIMIZE_HORIZONTAL : 0);
+        if (!mods) policy_set_shaded(view, !view->shaded);
+        else if (axes && (decoration_style(view) & 8))
+          policy_set_size_state(view, view->maximized ^ axes, false, NULL);
+      }
       if (action == DECORATION_CLOSE) wlr_xdg_toplevel_send_close(view->xdg_toplevel);
       if (action == DECORATION_MINIMIZE) policy_set_minimized(view, true);
     }
@@ -493,21 +567,16 @@ static bool decoration_pointer_button(struct nextspace_server *server,
   server->decoration_pressed = view; server->decoration_button = part;
   server->decoration_press_button = button;
   bool paired = part == DECORATION_TITLE && decoration_double_click(view, button, time);
+  server->decoration_title_pair = paired && button == 0x110;
+  server->decoration_title_mods = mods;
   if (part != DECORATION_TITLE) server->decoration_click_view = 0;
   if (part == DECORATION_TITLE) {
     if (button == 0x110 && (mods & WLR_MODIFIER_SHIFT) && !(mods & WLR_MODIFIER_CTRL))
       view->selected = !view->selected;
     if (button == 0x112 && paired) view->selected = !view->selected; /* BTN_MIDDLE */
-    if (paired && button == 0x110) {
-      unsigned axes = (mods & WLR_MODIFIER_CTRL ? MAXIMIZE_VERTICAL : 0) |
-        (mods & WLR_MODIFIER_SHIFT ? MAXIMIZE_HORIZONTAL : 0);
-      if (!mods) policy_set_shaded(view, !view->shaded);
-      else if (axes && (decoration_style(view) & 8))
-        policy_set_size_state(view, view->maximized ^ axes, false, NULL);
-    }
   }
   decoration_update(view);
-  if (part == DECORATION_TITLE && button == 0x110 && !paired &&
+  if (part == DECORATION_TITLE && button == 0x110 &&
       !((mods & WLR_MODIFIER_SHIFT) && !(mods & WLR_MODIFIER_CTRL)))
     begin_interactive(view, NEXTSPACE_CURSOR_MOVE, 0, true);
   uint32_t edges = part == DECORATION_TOP ? WLR_EDGE_TOP :

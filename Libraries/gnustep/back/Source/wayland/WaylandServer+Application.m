@@ -41,7 +41,7 @@ void WaylandSetupApplicationManager(WaylandConfig *config)
 void WaylandReportPosition(struct window *w)
 {
   NSWindow *window = GSWindowWithNumber(w->window_id);
-  if (!window || w->terminated || (!w->application_window && !w->popup)) return;
+  if (!window || w->terminated) return;
   NSRect frame = [w->instance windowbounds:w->window_id];
   if (NSEqualPoints([window frame].origin, frame.origin)) return;
   NSEvent *event = [NSEvent otherEventWithType:NSAppKitDefined
@@ -209,15 +209,28 @@ static void color_pick(void *data, struct nextspace_window_v1 *object,
     if (phase == NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_UNAVAILABLE) NSBeep();
   }
 }
+static void quit_requested(void *data, struct nextspace_window_v1 *object)
+{
+  // Run after Wayland dispatch so termination can close this connection safely.
+  [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0];
+}
+
 static const struct nextspace_window_v1_listener application_listener = {
   .position = position, .preferred_output = preferred_output, .closed = closed, .minimized = minimized,
-  .drag_context = drag_context, .color_pick = color_pick
+  .drag_context = drag_context, .color_pick = color_pick, .quit_requested = quit_requested
 };
 
 void WaylandUpdateTitleState(struct window *w)
 {
   if (w->application_window && nextspace_window_v1_get_version(w->application_window) >= 7)
     nextspace_window_v1_set_title_state(w->application_window, w->title_state);
+}
+
+BOOL WaylandMenuActivationFallback(struct window *w)
+{
+  return w->application_window && nextspace_window_v1_get_version(w->application_window) >= 9 &&
+    w->level == NSMainMenuWindowLevel &&
+    ![[NSUserDefaults standardUserDefaults] boolForKey:@"GSSuppressMenuActivation"];
 }
 
 void WaylandUpdateWindowHints(struct window *w)
@@ -239,6 +252,8 @@ void WaylandUpdateWindowHints(struct window *w)
     nextspace_window_v1_set_accepts_focus(w->application_window,
       w->level != NSMainMenuWindowLevel && w->level != NSSubmenuWindowLevel &&
       [GSWindowWithNumber(w->window_id) canBecomeKeyWindow]);
+  if (w->application_window && nextspace_window_v1_get_version(w->application_window) >= 9)
+    nextspace_window_v1_set_activation_fallback(w->application_window, WaylandMenuActivationFallback(w));
 }
 
 void WaylandSetupApplicationWindow(struct window *w)

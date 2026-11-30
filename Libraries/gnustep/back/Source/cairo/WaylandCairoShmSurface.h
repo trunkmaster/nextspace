@@ -40,6 +40,7 @@ struct pool_buffer
   size_t	        size;
   bool		        busy;
   id owner;
+  cairo_region_t       *stale;
 };
 
 void destroyShmBuffer(struct pool_buffer *buffer);
@@ -50,6 +51,10 @@ createShmBuffer(int width, int height, struct wl_shm *shm);
 @interface WaylandCairoShmSurface : CairoSurface
 {
   struct pool_buffer *buffers[3];
+  cairo_region_t *damage;
+  cairo_rectangle_int_t opacityBounds;
+  NSPoint transparentPixel;
+  NSSize opaqueSize;
   NSSize logicalSize;
   BOOL pending;
   BOOL fullscreen;

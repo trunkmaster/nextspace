@@ -135,8 +135,21 @@ static void shellWindowInfo(void *data, struct nextspace_shell_v1 *shell, uint32
     shellNumber(titleHeight), @"title_height", shellNumber(level), @"level", nil]
     identifier:shellNumber(identifier)];
 }
+static void shellWindowAppmenu(void *data, struct nextspace_shell_v1 *shell,
+    uint32_t identifier, const char *service, const char *path)
+{
+  [(WSShellConnection *)data recordWindowInfo:[NSDictionary dictionaryWithObjectsAndKeys:
+    shellString(service), @"appmenu_service", shellString(path), @"appmenu_path", nil]
+    identifier:shellNumber(identifier)];
+}
 static void shellPointerFocus(void *data, struct nextspace_shell_v1 *shell, uint32_t identifier)
 { [(WSShellConnection *)data recordPointerWindow:identifier]; }
+static void shellWindowParent(void *data, struct nextspace_shell_v1 *shell,
+    uint32_t identifier, uint32_t parent)
+{
+  [(WSShellConnection *)data recordWindowInfo:[NSDictionary dictionaryWithObject:shellNumber(parent)
+    forKey:@"parent_id"] identifier:shellNumber(identifier)];
+}
 static void shellOutputsReset(void *data, struct nextspace_shell_v1 *shell, uint32_t revision)
 { [(WSShellConnection *)data resetOutputs:revision]; }
 static void shellOutput(void *data, struct nextspace_shell_v1 *shell, uint32_t identifier,
@@ -247,7 +260,8 @@ static const struct nextspace_shell_v1_listener shellListener = {
   .input_settings = shellInputs, .input_result = shellInputResult, .background = shellBackground,
   .desktops = shellDesktops, .window_desktop = shellWindowDesktop, .interactive_move = shellInteractiveMove,
   .output_work_area = shellWorkArea, .output_gamma = shellOutputGamma,
-  .output_gamma_result = shellGammaResult
+  .output_gamma_result = shellGammaResult, .window_appmenu = shellWindowAppmenu,
+  .window_parent = shellWindowParent
 };
 static void registryGlobal(void *data, struct wl_registry *registry, uint32_t name,
     const char *interface, uint32_t version)
@@ -431,17 +445,57 @@ static BOOL shellRoundtrip(struct wl_display *display)
   return [self nextspaceDisplayLayoutStatus:token];
 }
 - (BOOL)isConnected { return _display && _ready; }
+- (BOOL)canLockScreen
+{
+  return _shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_LOCK_SINCE_VERSION;
+}
+- (void)lockScreen
+{
+  nextspace_shell_v1_lock(_shell);
+  [self flush];
+}
 - (NSArray *)windows { return orderedValues(_windows); }
 - (NSDictionary *)windowForID:(NSNumber *)identifier
 {
   /* Callers can dispatch nested loops while inspecting this immutable state. */
   return [[[_windows objectForKey:identifier] retain] autorelease];
 }
+- (NSDictionary *)activeApplicationMenu
+{
+  for (NSDictionary *window in [self windows]) {
+    uint32_t flags = [[window objectForKey:@"flags"] unsignedIntValue];
+    if (!(flags & 1) || (flags & (2 | 8 | 32))) continue;
+    /* Follow the compositor's actual transient relationship, including
+     * cross-client xdg-foreign parents. Never infer ownership from an app
+     * name, a shared helper PID, or whichever app happened to be active. */
+    NSMutableSet *seen = [NSMutableSet set];
+    for (unsigned depth = 0; window && depth < 64; depth++) {
+      NSNumber *identifier = [window objectForKey:@"id"];
+      if ([seen containsObject:identifier]) return nil;
+      [seen addObject:identifier];
+      if ([[window objectForKey:@"appmenu_service"] length] &&
+          [[window objectForKey:@"appmenu_path"] length]) break;
+      window = [self windowForID:[window objectForKey:@"parent_id"]];
+    }
+    if (!window) return nil;
+    NSString *service = [window objectForKey:@"appmenu_service"];
+    NSString *path = [window objectForKey:@"appmenu_path"];
+    if ([[window objectForKey:@"pid"] intValue] <= 1 || ![service length] || ![path length]) return nil;
+    NSString *title = [window objectForKey:@"app_id"];
+    if (![title length]) title = [window objectForKey:@"title"];
+    if ([title length] > 256) title = [title substringToIndex:256];
+    return [NSDictionary dictionaryWithObjectsAndKeys:@"bind", @"operation",
+      [window objectForKey:@"id"], @"window", [window objectForKey:@"pid"], @"pid",
+      service, @"service", path, @"path", title ?: @"", @"title", nil];
+  }
+  return nil;
+}
 - (void)bindRegistry:(struct wl_registry *)registry name:(uint32_t)name version:(uint32_t)version
 {
   if (_shell || version < 7) return;
   _global = name;
-  _shell = wl_registry_bind(registry, name, &nextspace_shell_v1_interface, MIN(version, 18));
+  _shell = wl_registry_bind(registry, name, &nextspace_shell_v1_interface,
+    MIN(version, (uint32_t)nextspace_shell_v1_interface.version));
   nextspace_shell_v1_add_listener(_shell, &shellListener, self);
 }
 - (void)removeGlobal:(uint32_t)name
@@ -450,6 +504,20 @@ static BOOL shellRoundtrip(struct wl_display *display)
 }
 - (NSNumber *)pointerWindow { return shellNumber(_pointerWindow); }
 - (NSNumber *)movingWindow { return _movingWindow; }
+- (void)setFocusReturnForWindow:(uint32_t)accessoryID owner:(uint32_t)ownerID
+{
+  if (_shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_SET_FOCUS_RETURN_SINCE_VERSION) {
+    nextspace_shell_v1_set_focus_return(_shell, accessoryID, ownerID);
+    [self flush];
+  }
+}
+- (void)setDetachedMenuHost:(uint32_t)hostPID owner:(uint32_t)ownerID
+{
+  if (_shell && nextspace_shell_v1_get_version(_shell) >= NEXTSPACE_SHELL_V1_SET_DETACHED_MENU_OWNER_SINCE_VERSION) {
+    nextspace_shell_v1_set_detached_menu_owner(_shell, hostPID, ownerID);
+    [self flush];
+  }
+}
 - (void)cancelMove:(NSNumber *)identifier
 {
   if (_shell && nextspace_shell_v1_get_version(_shell) >= 11) {

@@ -269,7 +269,13 @@ def run(artifacts, source=None, images=None):
     art = Artwork(source)
     enabled = [name for name,node in art.symbols.items()
         if node.tag==f'{{{SVG}}}symbol' and node.get('data-reconstructed')=='true']
-    assert enabled==['Panel','Fields','FieldNames','powerbuttonup','powerbuttondown','restartbuttonup','restartbuttondown'], ('Unqualified Login design enabled',enabled)
+    assert enabled==['Panel','Fields','FieldNames','UserFieldLabels','powerbuttonup','powerbuttondown',
+        'restartbuttonup','restartbuttondown','LoginButtonIcon'], ('Unqualified Login design enabled',enabled)
+    labels=art.render('UserFieldLabels',(115,63))
+    old_labels=art.render('FieldNames',(115,63))
+    password_box=(0,34,115,63)
+    assert labels.tobytes()!=old_labels.tobytes()
+    assert labels.crop(password_box).tobytes()==old_labels.crop(password_box).tobytes()
     original,fixture = artwork_original('login','Fields')
     if images: assert_svg_representations(art,'Fields',images/'Fields.tiff',(328,63))
     actual,higher = art.render('Fields',(328,63)),art.render('Fields',(2624,504))
@@ -279,6 +285,8 @@ def run(artifacts, source=None, images=None):
     panel_result,panel,panel_higher=panel_fidelity(art,panel_original)
     control_result=controls_fidelity(art)
     if images:
+        assert_svg_representations(art,'UserFieldLabels',images/'UserFieldLabels.tiff',(115,63))
+        assert_svg_representations(art,'LoginButtonIcon',images/'LoginButtonIcon.tiff',(28,28))
         for name in control_result['cases']:
             logical=(115,63) if name=='FieldNames' else (48,48)
             assert_svg_representations(art,name,images/(name+'.tiff'),logical)

@@ -27,6 +27,10 @@
 #import "LoginWindow.h"
 #import "GreetdSession.h"
 
+struct NativeLoginLock;
+
+BOOL LoginIsScreenLock(void);
+
 @interface Controller : NSObject <GreetdSessionDelegate>
 {
   IBOutlet LoginWindow *window;
@@ -41,6 +45,13 @@
   BOOL didLoadPanel, isWindowActive;
   OSEDefaults *prefs;
   GreetdSession *nativeLogin;
+  struct NativeLoginLock *nativeLock;
+  NSString *lockedUser;
+  NSPopUpButton *accountMenu;
+  id<NSMenuItem> selectedAccount;
+  NSButton *submitButton;
+  BOOL canSwitchUsers;
+  BOOL unlockPending;
   BOOL nativePowerPending;
 }
 - (void)displayHostname;

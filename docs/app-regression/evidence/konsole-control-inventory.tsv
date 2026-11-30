@@ -1,0 +1,183 @@
+surface	id	role	label	shortcut	observed_state	interaction_qualification
+Konsole	1	detached menu item	File		enabled	untested
+File	2	detached menu item	New _Window	Alt+Shift+N	enabled	untested
+File	3	detached menu item	_New Tab	Alt+Shift+T	enabled	untested
+File › _New Tab	67	detached menu item	Built-in		enabled	untested
+File › _New Tab	68	detached menu item	Default profile		disabled,hidden	untested
+File	4	detached menu item	_Clone Tab		enabled	untested
+File	71	detached menu item	Save Output _As...	Alt+Shift+S	enabled	untested
+File	72	detached menu item	Auto Save Output As...		enabled	untested
+File	73	detached menu item	Stop Auto Save		disabled,hidden	untested
+File	75	detached menu item	_Print Screen...	Alt+Shift+P	enabled	untested
+File	77	detached menu item	Open File Manager		enabled	untested
+File	78	detached menu item	_Close Session	Alt+Shift+W	enabled	untested
+File	7	detached menu item	Close Window	Alt+Shift+Q	enabled	untested
+Konsole	8	detached menu item	Edit		enabled	untested
+Edit	79	detached menu item	_Copy	Alt+Shift+C	disabled	untested
+Edit	80	detached menu item	_Paste	Alt+Shift+V	enabled	untested
+Edit	82	detached menu item	_Select All		enabled	untested
+Edit	83	detached menu item	Select _Mode	Alt+Shift+D	enabled	untested
+Edit	85	detached menu item	Copy Input To		enabled	untested
+Edit › Copy Input To	88	detached menu item	_All Tabs in Current Window		enabled	untested
+Edit › Copy Input To	87	detached menu item	_Select Tabs...	Alt+Shift+.	enabled	untested
+Edit › Copy Input To	86	detached menu item	_None	Alt+Shift+/	enabled	untested
+Edit	89	detached menu item	Send Signal		enabled	untested
+Edit › Send Signal	97	detached menu item	_Suspend Task (STOP)		enabled	untested
+Edit › Send Signal	96	detached menu item	_Continue Task (CONT)		enabled	untested
+Edit › Send Signal	95	detached menu item	_Hangup (HUP)		enabled	untested
+Edit › Send Signal	94	detached menu item	_Interrupt Task (INT)		enabled	untested
+Edit › Send Signal	93	detached menu item	_Terminate Task (TERM)		enabled	untested
+Edit › Send Signal	92	detached menu item	_Kill Task (KILL)		enabled	untested
+Edit › Send Signal	91	detached menu item	User Signal _1 (USR1)		enabled	untested
+Edit › Send Signal	90	detached menu item	User Signal _2 (USR2)		enabled	untested
+Edit	98	detached menu item	_Configure or Rename Tab...	Control+Alt+S	enabled	untested
+Edit	99	detached menu item	_ZModem Upload...	Control+Alt+U	enabled	untested
+Edit	101	detached menu item	_Find…	Alt+Shift+F	enabled	untested
+Edit	102	detached menu item	Find _Next	F3	disabled	untested
+Edit	103	detached menu item	Find Pre_vious	Shift+F3	disabled	untested
+Konsole	9	detached menu item	View		enabled	untested
+View	10	detached menu item	Split View		enabled	untested
+View › Split View	11	detached menu item	Split View Left/Right	Alt+(	enabled	untested
+View › Split View	12	detached menu item	Split View Top/Bottom	Alt+)	enabled	untested
+View › Split View	13	detached menu item	Split View Left/Right from next tab		disabled	untested
+View › Split View	14	detached menu item	Split View Top/Bottom from next tab		disabled	untested
+View › Split View	15	detached menu item	Expand View	Alt+Shift+]	disabled	untested
+View › Split View	16	detached menu item	Shrink View	Alt+Shift+[	disabled	untested
+View › Split View	17	detached menu item	Toggle maximize current view	Alt+Shift+E	disabled	untested
+View › Split View	18	detached menu item	Equal size to all views	Alt+Shift+\	disabled	untested
+View	20	detached menu item	Detach Current _Tab		disabled	untested
+View	21	detached menu item	Detach Current _View	Alt+Shift+H	disabled	untested
+View	22	detached menu item	Save Tab Layout...		enabled	untested
+View	23	detached menu item	Load Tab Layout...		enabled	untested
+View	104	detached menu item	One-Shot Monitors		enabled	untested
+View	105	detached menu item	Monitor for _Prompt	Alt+Shift+R	disabled,hidden	untested
+View	106	detached menu item	Monitor for _Silence	Alt+Shift+I	enabled	untested
+View	107	detached menu item	Monitor for _Activity	Alt+Shift+A	enabled	untested
+View	108	detached menu item	Monitor for Process Finishing		enabled	untested
+View	110	detached menu item	Read-Only		enabled	untested
+View	111	detached menu item	Allow Mouse Tracking		enabled	untested
+View	113	detached menu item	Enlarge Font	Alt+plus	enabled	untested
+View	114	detached menu item	Reset Font Size	Control+Alt+0	enabled	untested
+View	115	detached menu item	Shrink Font	Alt+minus	enabled	untested
+View	116	detached menu item	Set _Encoding		enabled	untested
+View › Set _Encoding	179	detached menu item	Default		enabled	untested
+View › Set _Encoding	173	detached menu item	Western European		enabled	untested
+View › Set _Encoding › Western European	178	detached menu item	ISO 8859-1		enabled	untested
+View › Set _Encoding › Western European	177	detached menu item	ISO 8859-15		enabled	untested
+View › Set _Encoding › Western European	176	detached menu item	ISO 8859-14		enabled	untested
+View › Set _Encoding › Western European	175	detached menu item	cp 1252		enabled	untested
+View › Set _Encoding › Western European	174	detached menu item	IBM850		enabled	untested
+View › Set _Encoding	169	detached menu item	Central European		enabled	untested
+View › Set _Encoding › Central European	172	detached menu item	ISO 8859-2		enabled	untested
+View › Set _Encoding › Central European	171	detached menu item	ISO 8859-3		enabled	untested
+View › Set _Encoding › Central European	170	detached menu item	cp 1250		enabled	untested
+View › Set _Encoding	165	detached menu item	Baltic		enabled	untested
+View › Set _Encoding › Baltic	168	detached menu item	ISO 8859-4		enabled	untested
+View › Set _Encoding › Baltic	167	detached menu item	ISO 8859-13		enabled	untested
+View › Set _Encoding › Baltic	166	detached menu item	cp 1257		enabled	untested
+View › Set _Encoding	163	detached menu item	South-Eastern Europe		enabled	untested
+View › Set _Encoding › South-Eastern Europe	164	detached menu item	ISO 8859-16		enabled	untested
+View › Set _Encoding	160	detached menu item	Turkish		enabled	untested
+View › Set _Encoding › Turkish	162	detached menu item	cp 1254		enabled	untested
+View › Set _Encoding › Turkish	161	detached menu item	ISO 8859-9		enabled	untested
+View › Set _Encoding	154	detached menu item	Cyrillic		enabled	untested
+View › Set _Encoding › Cyrillic	159	detached menu item	KOI8-R		enabled	untested
+View › Set _Encoding › Cyrillic	158	detached menu item	ISO 8859-5		enabled	untested
+View › Set _Encoding › Cyrillic	157	detached menu item	cp 1251		enabled	untested
+View › Set _Encoding › Cyrillic	156	detached menu item	KOI8-U		enabled	untested
+View › Set _Encoding › Cyrillic	155	detached menu item	IBM866		enabled	untested
+View › Set _Encoding	151	detached menu item	Chinese Traditional		enabled	untested
+View › Set _Encoding › Chinese Traditional	153	detached menu item	Big5		enabled	untested
+View › Set _Encoding › Chinese Traditional	152	detached menu item	Big5-HKSCS		enabled	untested
+View › Set _Encoding	147	detached menu item	Chinese Simplified		enabled	untested
+View › Set _Encoding › Chinese Simplified	150	detached menu item	GB18030		enabled	untested
+View › Set _Encoding › Chinese Simplified	149	detached menu item	GBK		enabled	untested
+View › Set _Encoding › Chinese Simplified	148	detached menu item	GB2312		enabled	untested
+View › Set _Encoding	144	detached menu item	Korean		enabled	untested
+View › Set _Encoding › Korean	146	detached menu item	EUC-KR		enabled	untested
+View › Set _Encoding › Korean	145	detached menu item	windows-949		enabled	untested
+View › Set _Encoding	140	detached menu item	Japanese		enabled	untested
+View › Set _Encoding › Japanese	143	detached menu item	sjis		enabled	untested
+View › Set _Encoding › Japanese	142	detached menu item	ISO-2022-JP		enabled	untested
+View › Set _Encoding › Japanese	141	detached menu item	EUC-JP		enabled	untested
+View › Set _Encoding	137	detached menu item	Greek		enabled	untested
+View › Set _Encoding › Greek	139	detached menu item	ISO 8859-7		enabled	untested
+View › Set _Encoding › Greek	138	detached menu item	cp 1253		enabled	untested
+View › Set _Encoding	134	detached menu item	Arabic		enabled	untested
+View › Set _Encoding › Arabic	136	detached menu item	ISO 8859-6		enabled	untested
+View › Set _Encoding › Arabic	135	detached menu item	cp 1256		enabled	untested
+View › Set _Encoding	130	detached menu item	Hebrew		enabled	untested
+View › Set _Encoding › Hebrew	133	detached menu item	ISO 8859-8		enabled	untested
+View › Set _Encoding › Hebrew	132	detached menu item	ISO 8859-8-I		enabled	untested
+View › Set _Encoding › Hebrew	131	detached menu item	cp 1255		enabled	untested
+View › Set _Encoding	127	detached menu item	Thai		enabled	untested
+View › Set _Encoding › Thai	129	detached menu item	TIS620		enabled	untested
+View › Set _Encoding › Thai	128	detached menu item	ISO 8859-11		enabled	untested
+View › Set _Encoding	121	detached menu item	Unicode		enabled	untested
+View › Set _Encoding › Unicode	126	detached menu item	UTF-8		enabled	untested
+View › Set _Encoding › Unicode	125	detached menu item	UTF-16		enabled	untested
+View › Set _Encoding › Unicode	124	detached menu item	utf7		enabled	untested
+View › Set _Encoding › Unicode	123	detached menu item	ucs2		enabled	untested
+View › Set _Encoding › Unicode	122	detached menu item	ISO 10646-UCS-2		enabled	untested
+View › Set _Encoding	117	detached menu item	Other		enabled	untested
+View › Set _Encoding › Other	120	detached menu item	windows-1258		enabled	untested
+View › Set _Encoding › Other	119	detached menu item	IBM874		enabled	untested
+View › Set _Encoding › Other	118	detached menu item	TSCII		enabled	untested
+View	181	detached menu item	Clear Scrollback		enabled	untested
+View	182	detached menu item	Clear Scrollback and Reset	Alt+Shift+K	enabled	untested
+View	26	detached menu item	F_ull Screen Mode	F11	enabled	untested
+Konsole	30	detached menu item	Bookmarks		enabled	untested
+Bookmarks	29	detached menu item	_Add Bookmark	Alt+Shift+B	enabled	untested
+Bookmarks	28	detached menu item	Bookmark Tabs as Folder…		enabled	untested
+Bookmarks	27	detached menu item	New Bookmark Folder…		enabled	untested
+Konsole	31	detached menu item	Plugins		enabled	untested
+Plugins	69	detached menu item	Show Quick Commands	Alt+Shift+F1	enabled	untested
+Plugins	70	detached menu item	Show SSH Manager	Alt+Shift+F2	enabled	untested
+Konsole	32	detached menu item	Settings		enabled	untested
+Settings	183	detached menu item	Create New Profile...		enabled	untested
+Settings	184	detached menu item	Switch Profile		enabled	untested
+Settings	33	detached menu item	Manage Profiles...		enabled	untested
+Settings	34	detached menu item	_Window Color Scheme		enabled	untested
+Settings › _Window Color Scheme	44	detached menu item	Default		enabled	untested
+Settings › _Window Color Scheme	43	detached menu item	Breeze Classic		enabled	untested
+Settings › _Window Color Scheme	42	detached menu item	Breeze Dark		enabled	untested
+Settings › _Window Color Scheme	41	detached menu item	Breeze Light		enabled	untested
+Settings › _Window Color Scheme	40	detached menu item	Krita blender		enabled	untested
+Settings › _Window Color Scheme	39	detached menu item	Krita bright		enabled	untested
+Settings › _Window Color Scheme	38	detached menu item	Krita dark		enabled	untested
+Settings › _Window Color Scheme	37	detached menu item	Krita dark orange		enabled	untested
+Settings › _Window Color Scheme	36	detached menu item	Krita darker		enabled	untested
+Settings › _Window Color Scheme	35	detached menu item	Krita neutral		enabled	untested
+Settings	48	detached menu item	Show _Menubar	Alt+Shift+M	disabled,hidden	untested
+Settings	185	detached menu item	Toolbars Shown		enabled	untested
+Settings › Toolbars Shown	187	detached menu item	Main Toolbar		enabled	untested
+Settings › Toolbars Shown	186	detached menu item	Session Toolbar		enabled	untested
+Settings	50	detached menu item	Configure _Language…		enabled	untested
+Settings	51	detached menu item	Configure Keyboard S_hortcuts…	Control+Alt+,	enabled	untested
+Settings	52	detached menu item	Configure Tool_bars…		enabled	untested
+Settings	53	detached menu item	Configure _Notifications…		enabled	untested
+Settings	54	detached menu item	_Configure Konsole…	Alt+Shift+,	enabled	untested
+Konsole	55	detached menu item	Help		enabled	untested
+Help	56	detached menu item	Konsole _Handbook		enabled	untested
+Help	57	detached menu item	What's _This?	Shift+F1	enabled	untested
+Help	58	detached menu item	Find Action…	Control+Alt+I	enabled	untested
+Help	60	detached menu item	_Report Bug…		enabled	untested
+Help	62	detached menu item	_Donate		enabled	untested
+Help	64	detached menu item	_About Konsole		enabled	untested
+Help	65	detached menu item	About _KDE		enabled	untested
+Toolbar	1	window control	New Tab		visible	pass
+Toolbar	2	window control	New Tab options		visible	untested
+Toolbar	3	window control	Split View		visible	untested
+Toolbar	4	window control	Split View options		visible	untested
+Toolbar	5	window control	Copy		visible	untested
+Toolbar	6	window control	Paste		visible	untested
+Toolbar	7	window control	Find		visible	pass
+Toolbar	8	window control	Hamburger menu		visible	untested
+Terminal	9	window control	Vertical scrollbar		visible	pass
+Find	10	window control	Search text field		visible	pass
+Find	11	window control	Clear		visible	untested
+Find	12	window control	Previous match		visible	untested
+Find	13	window control	Next match		visible	untested
+Find	14	window control	Search options		visible	untested
+Find	15	window control	Close		visible	pass
+Tab bar	16	window control	Close tab		visible	pass

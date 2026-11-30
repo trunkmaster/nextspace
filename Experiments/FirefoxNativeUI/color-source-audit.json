@@ -1,0 +1,262 @@
+{
+  "status": "Gecko model, original IPC correlation and callback ownership only; no widget implementation",
+  "sources": {
+    "Libraries/NativeUI/Bridge/color_owners.py": "735e843702b411d74e4277f83bb216b15f25a028a8a1bf10cadd1f95f7142e8f",
+    "Libraries/NativeUI/Bridge/ColorOwners.inc": "f4c634433df1036d1a2585e050c2914e606ea5ba7469e1cfd1f9e0b93f14c6ac",
+    "Libraries/NativeUI/Bridge/ColorBinding.inc": "8390ad2c677ce33cc0cdd6d633985658fbb15208f1de23d2c5cedf72c28f4751",
+    "Libraries/NativeUI/Bridge/Protocol.h": "df167ea70e8e8d0328520f9c802d5cf7e900941c678329920ea2cc9d27195412",
+    "Libraries/ForeignScrollers/CMakeLists.txt": "d91c051c0f626dd2a88349732c184713ac30043273c507684c9524721293acb0",
+    "Experiments/ChromiumScrollers/native_controls.py": "153e4c01ae994f2192ef9f4cd3433b36cee0ac1d7722366e35c6b3f4a6b78cce",
+    "Experiments/ChromiumScrollers/helper.py": "5c060043ee31b8f9f271076f1f8e3787eb37d0951a2bd6af59531b5aacb58443",
+    "Experiments/ChromiumScrollers/hook.c": "d625fbc7cd2db0252ee41872e7799b229b402d91412e0c4069fba7594724ea78",
+    "Experiments/FirefoxNativeUI/colors.inc": "725358c13ccee24d0fd18b43604ab25cef650ddfc65e3d1af8410efeb6f18c31",
+    "Experiments/FirefoxNativeUI/pinned-colors.h": "0e76e802bb5067cd8617fd6571671e87c5a3f0fad3e5d4099fd5707e7848bf47",
+    "Experiments/FirefoxNativeUI/controls.inc": "97dbceabbb30b4700b208e05f51286475e292b8128fe51d2db7a6075f6c4712f",
+    "Experiments/FirefoxNativeUI/buttons.inc": "3d50cd0e941b006014cffb88925c7bb7a23f38af633196c33b2809cbace552b4",
+    "Experiments/FirefoxNativeUI/frontend.inc": "6348ac36aead31ea11dab9ab394e7da53bf831c98a678ed545a0832aa24e1a2b",
+    "Experiments/FirefoxNativeUI/text.inc": "1edb5afa43d38c9fc8152bff9b07fcc7adb2a63108cd36d6af1b00ca33779b9f",
+    "Experiments/FirefoxNativeUI/hook.c": "8090191b0b9b3f2a95ba02720d100b25fbe789662664dfcf842d33b293af3997",
+    "Experiments/FirefoxNativeUI/check-button-sizing.py": "b3c3171bb73c21539446fc6f64692894803c25d17d739dfd48320fc44a2ef5a3",
+    "Tests/NativeUI/color-owner-transport.py": "a62277448c79a05e16d66a36275f9179598676c9dd3a922927aafdab7e43a35a",
+    "Tests/Wayland/native_color_fields.py": "bef0fcd0c4af6e54e870880998680254c30d31ce680d8a76dce9600802174ced",
+    "Experiments/FirefoxNativeUI/color-callback.inc": "051efac5954e5699d598fd50abbc7b574a8399b8e9d581d021bc9728a48db927",
+    "Tests/NativeUI/gecko-color-callback-probe.c": "d5b79659ddc38b2266153ceb78e002a1a0cbe6fcde776e6642a01a0d55348eee",
+    "Libraries/NativeUI/Bridge/Gtk3Geometry.c": "68bcbd8922c58484c226b66d95dba926ddd178f03038f1e4d9d23d88ddf3bfcc",
+    "Libraries/NativeUI/Bridge/Gtk3Geometry.h": "b9ef312fb025ebf8ebe9d962deada325be94ee34d9901df4d2fbd5e87aebc4c5",
+    "Libraries/NativeUI/Bridge/auxiliary_activation.py": "9da73d19b5681f20add91507c60f11d2616fd328d7083b6565cbaf451c5f3bd6",
+    "Experiments/FirefoxNativeUI/geometry.inc": "ae7ed70a0c921db0b8a56696e78b72a3843870555a045531e4911ac4a5ab6cc9",
+    "Experiments/FirefoxNativeUI/focus-order.inc": "131d2599cbaf9d2f26f5c0f8b9cee191a041d866c968949e97910401037784f1",
+    "Tests/NativeUI/presentation-reentrancy.py": "926928ac4a87ace2cb0d733592c08f2f046ba7bc58100d6b4e97b23a493b7985",
+    "Tests/Wayland/native_picker_keyboard.py": "79d115d4f912da5dd344c076788c92f3290d721acc2116c4f0a33eca48f5d1f8"
+  },
+  "pinned_calls": [
+    {
+      "name": "OPEN_NATIVE",
+      "offset": 112330512,
+      "bytes": "3f2303d5ffc303d1e923096dfe5300f9fa670ba9"
+    },
+    {
+      "name": "BASE_OPEN",
+      "offset": 111605152,
+      "bytes": "3f2303d5fe0f1ef8f44f01a9f40301aaf30300aa"
+    },
+    {
+      "name": "SET_COLOR",
+      "offset": 112331448,
+      "bytes": "3f2303d5ff4301d1fe1300f9f65703a9f44f04a9"
+    },
+    {
+      "name": "ADDREF",
+      "offset": 55484516,
+      "bytes": "5f2403d5091c40f9e80300aa20050091001d00f9"
+    },
+    {
+      "name": "RELEASE",
+      "offset": 112330064,
+      "bytes": "3f2303d5fe4fbfa9091c40f9f30300aa200500f1"
+    },
+    {
+      "name": "CHANGED",
+      "offset": 112331336,
+      "bytes": "3f2303d5fe4fbfa9e00302aaf30302aa18000094"
+    },
+    {
+      "name": "PARSE",
+      "offset": 92865032,
+      "bytes": "3f2303d5ff4301d1fe1300f9f65703a9f44f04a9"
+    },
+    {
+      "name": "FRAME_UPDATE",
+      "offset": 116322288,
+      "bytes": "3f2303d5ff0304d1fe7300f9f44f0fa9a89f0190"
+    },
+    {
+      "name": "CHILDREN",
+      "offset": 115512940,
+      "bytes": "3f2303d5ffc301d1fe5f04a9f65705a9f44f06a9"
+    },
+    {
+      "name": "INPUT_OPEN",
+      "offset": 92799628,
+      "bytes": "3f2303d5ff4306d1fd7b14a9fa6715a9f85f16a9"
+    },
+    {
+      "name": "PROXY_OPEN",
+      "offset": 111650916,
+      "bytes": "5f2403d5082440f9480300b53f2303d5fe0f1ef8"
+    },
+    {
+      "name": "PARENT_OPEN",
+      "offset": 106433584,
+      "bytes": "3f2303d5ff4301d1fe1b00f9f44f04a908eb01f0"
+    }
+  ],
+  "original_sources": [
+    {
+      "name": "color_chooser_ui_controller.cc",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/core/html/forms/color_chooser_ui_controller.cc",
+      "bytes": 4222,
+      "sha256": "51b150d5edc7317041cd5aaf942815840439a87d9f192bb6551b48282b286e59"
+    },
+    {
+      "name": "color_chooser_ui_controller.h",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/core/html/forms/color_chooser_ui_controller.h",
+      "bytes": 3375,
+      "sha256": "d005dc038b9e06e59a319455fe481424926dd21fc9a6716190178545f826b921"
+    },
+    {
+      "name": "color_input_type.cc",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/core/html/forms/color_input_type.cc",
+      "bytes": 17305,
+      "sha256": "65ff5cdec53ac8291d9d0fac0a730710b299b41b7c3489ee0b1cfbeed7062526"
+    },
+    {
+      "name": "color.h",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/platform/graphics/color.h",
+      "bytes": 21091,
+      "sha256": "39c767472f22df483f80d8348e7910be283fb9a3b041984cded2dde4d1ebdda4"
+    },
+    {
+      "name": "nsColorPicker.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/nsColorPicker.cpp",
+      "bytes": 8078,
+      "sha256": "ab234d7c847ea8292185709b12a0ec3d8211fa1a87115fbfe0f1aa7b97db8288"
+    },
+    {
+      "name": "nsColorPicker.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/nsColorPicker.h",
+      "bytes": 2084,
+      "sha256": "ca6826a4bf6fe24396230af06270bf35712ffb8e2051118fb11941d21c857a33"
+    },
+    {
+      "name": "color_chooser_popup_ui_controller.cc",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/core/html/forms/color_chooser_popup_ui_controller.cc",
+      "bytes": 13290,
+      "sha256": "1f53312ff8f44052a0065321ebed374f93446e3388a63e28e18aba716ed864ab"
+    },
+    {
+      "name": "color_chooser_popup_ui_controller.h",
+      "url": "https://raw.githubusercontent.com/chromium/chromium/a21ce95c24ce3964416f09ae1862f53f319eb4d0/third_party/blink/renderer/core/html/forms/color_chooser_popup_ui_controller.h",
+      "bytes": 3779,
+      "sha256": "9b4956c129e191cb83495a58675d3269ad9d5da42eb15c35e0875c7998a69f06"
+    },
+    {
+      "name": "nsBaseColorPicker.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/nsBaseColorPicker.cpp",
+      "bytes": 1802,
+      "sha256": "fc6647834053647bc6beeb8b8952c6070a6993e1515e1552d8b73e96b101bae0"
+    },
+    {
+      "name": "nsBaseColorPicker.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/nsBaseColorPicker.h",
+      "bytes": 1246,
+      "sha256": "ca54cc6eb72d8757d2b7c745c483419ec896e69fe697e2410161f684a3bf717c"
+    },
+    {
+      "name": "nsColorControlFrame.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/forms/nsColorControlFrame.cpp",
+      "sha256": "b3612df6dad650956ab7fdb42ea9294ab28c5a23047049e204b4368d563ddf66"
+    },
+    {
+      "name": "nsColorControlFrame.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/forms/nsColorControlFrame.h",
+      "sha256": "4734a1ebad4189cbdd24d16d5d31b11add2184e1dd51491d872c0cca2ef83a0f"
+    },
+    {
+      "name": "nsIColorPicker.idl",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/nsIColorPicker.idl",
+      "sha256": "bd76fb3eab7eea83f0abb6fd6841647fe46426cdc4e06124f39ac29145b89a05"
+    },
+    {
+      "name": "ButtonControlFrame.cpp",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/forms/ButtonControlFrame.cpp",
+      "sha256": "f183426911121396ac60adff3b5856e882f7cec9d5f6b70b00228a6ac0abcc53"
+    },
+    {
+      "name": "ButtonControlFrame.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/forms/ButtonControlFrame.h",
+      "sha256": "e743a71a06e4e0678b7b2787a3ad63788438c1a2a82dd0cc7b979ff129ba234b"
+    },
+    {
+      "name": "ProtocolUtils.h",
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/ipc/glue/ProtocolUtils.h",
+      "sha256": "9d245f4f58fc098992e6933e2c66d7d18fdd181b3ca52cea742a2760c5f6980c"
+    }
+  ],
+  "layout_evidence": {
+    "files": [
+      ".build/native-ui/firefox-color-abi.txt",
+      ".build/native-ui/firefox-color-owner-abi-correct.txt"
+    ],
+    "picker_callback_offset": 48,
+    "picker_color_offset": 72,
+    "parent_callback_vtable": "base+0xa0a6488",
+    "parent_callback_actor_offset": 16,
+    "proxy_actor_subobject_offset": 8,
+    "actor_id_offset": 8,
+    "callback_virtual_slots": {
+      "update": 3,
+      "done": 4,
+      "release": 2
+    }
+  },
+  "original_methods": [
+    "HTMLInputElement::InitColorPicker and nsBaseColorPicker original permission/initialization path",
+    "nsColorPickerProxy::Open original IPC send",
+    "nsColorPicker::SetColor and OnColorChanged",
+    "original callback Update/Done and XPCOM release methods",
+    "HTMLInputElement::ParseSimpleColor/GetValue",
+    "nsColorControlFrame::UpdateColor",
+    "original block/display-list/draw-target methods"
+  ],
+  "native_ui": "existing shared NSColorWell/NSColorPanel only",
+  "browser_rebuilt": false,
+  "picker_activation_boundary": "Original InitColorPicker validates and consumes user activation before the proxy refreshes the native model and obtains the original color-owner token. Native drawing must not precede that permission check.",
+  "callback_completion": "The original XPCOM Update/Done callback is retained and forwarded. The shared native panel stays visible after its close request until original Done returns and its source process acknowledges the exact original session token. Reentrant new sessions reject stale completion. No queued input, shortcut override or duplicated picker is introduced.",
+  "native_notification_priority": {
+    "lifecycle_and_actions": 0,
+    "repaint": 200,
+    "finding": "Lifecycle completion and native action receipts are serviced at ordinary GTK/Gecko event priority. Dirty-control repaint requests are merged separately and dispatched at idle priority; progress painting cannot gate a picker callback."
+  },
+  "bootstrap_negotiation": "A missing constructor capability reply is retried at the existing libxul bootstrap boundary before feature bindings are committed. A real lost-first-reply regression verifies colour, text, address and menu-key bindings in the actual parent; no browser rebuild or duplicate native control.",
+  "presentation_reply": "Both adapters use the completed native presentation reply as their state/action baseline. An unavailable follow-up status read no longer rejects an already opened panel. The real-provider transaction regression reproduces the old failure and verifies retention plus explicit close with the current shared header.",
+  "running_picker_reveal": "Shared operation59/state2 reveals an already-active original NSColorWell panel. It preserves its browser callback, close ticket and borrowed references; inactive controls cannot create a session through reveal.",
+  "native_stack_reentrancy": "The shared host defers another connection's presentation and key input through its existing bounded queue until the current native stack returns. The callback owner keeps original immediate refusal; the UI-library action/key guards remain unchanged.18 real-provider cases verify one button action and retained original picker ownership.",
+  "atomic_color_snapshot": {
+    "implementation": "Libraries/NativeUI/Bridge/ColorBinding.inc and Specialized.inc",
+    "finding": "Separate status/model reads could consume a newer native colour with an older action cursor and permanently drop the application update. One existing typed-model reply already carries both values atomically.",
+    "regression": "Tests/NativeUI/color-snapshot-probe.c: old binding fails the deterministic response-boundary action; new binding passes nine cases",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "native_color_key_lifetime": {
+    "implementation": "Libraries/NativeUI/GNUstep/Specialized.inc",
+    "finding": "The component host does not run NSApplication; NSWindow close skips key resignation in that state. Resign the existing original NSColorPanel before acknowledged close, as the immediate-close path already does.",
+    "regression": "Tests/NativeUI/color-lifetime-probe.m fails on the previous provider and passes with the original resignKeyWindow call.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "gtk_activation_focus_snapshot": {
+    "qualified": true,
+    "source": "Libraries/NativeUI/Bridge/Gtk3Geometry.c",
+    "change": "Synchronize original GDK display protocol state before its launch context selects the input serial and focused source. Recheck the existing generation after synchronization.",
+    "regression": "Tests/NativeUI/check-gtk-activation-focus.py",
+    "negative_control": "The active original GNUstep well remains active while its panel becomes hidden after a token with no focused source.",
+    "controls_duplicated": false,
+    "browser_rebuilt": false,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/gtk-focus-sync-130/results.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  }
+}

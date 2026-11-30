@@ -4,11 +4,14 @@
 #import <GNUstepGUI/GSDisplayServer.h>
 #import "WindowManager.h"
 #import "WSShellConnection.h"
+#import "WSNativeMenuConnection.h"
+#import "nextspace-shell-v1-client-protocol.h"
 #import "Session.h"
 #import "Recycler.h"
 #import "RecyclerIconView.h"
 #import "WSIconTileView.h"
 #import "WSDockSettings.h"
+#import "WSDesktopApplications.h"
 #import <SystemKit/OSESessionSettings.h>
 #import <SystemKit/OSEScreen.h>
 #import <SystemKit/OSEKeyboard.h>
@@ -42,6 +45,7 @@ static NSArray *windowManagerRunLoopModes(void)
 @interface WSWaylandWindowManager : NSObject <WSWindowManager, OSESessionSettings>
 {
   WSShellConnection *_connection;
+  WSNativeMenuConnection *_nativeMenus;
   NSNotificationCenter *_center;
   ProcessManager *_processManager;
   NSWindow *_recyclerIcon;
@@ -64,9 +68,11 @@ static NSArray *windowManagerRunLoopModes(void)
 - (void)mouseOptionsChanged:(NSNotification *)notification;
 - (void)appearanceChanged:(NSNotification *)notification;
 - (void)layoutIcons;
+- (void)layoutMenus;
 - (NSRect)primaryScreenFrame;
 - (NSInteger)dockScreenHeight;
 - (void)activateDockApplication:(NSString *)name;
+- (void)launchDockEntry:(NSDictionary *)entry;
 - (NSDictionary *)desktopSettings:(NSDictionary *)changes;
 @end
 
@@ -162,6 +168,34 @@ static NSString *windowApplicationName(NSDictionary *window)
   return [identifier length] ? identifier : [window objectForKey:@"title"];
 }
 
+static NSString *nativeWindowExecutable(NSDictionary *window)
+{
+  pid_t pid = [[window objectForKey:@"pid"] intValue];
+  if (pid <= 1 || ([[window objectForKey:@"flags"] unsignedIntValue] & 2)) return nil;
+  return [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:
+    [NSString stringWithFormat:@"/proc/%d/exe", pid]];
+}
+
+static WSDesktopApplication *desktopApplicationForWindow(NSDictionary *window)
+{
+  NSString *identifier = [window objectForKey:@"app_id"];
+  WSDesktopApplication *app = WSDesktopApplicationForWindowID(identifier);
+  if (app) return app;
+  if ([identifier hasPrefix:@"org.nextspace."]) {
+    /* A foreign executable can create a GNUstep panel, even after the panel
+     * orders out and releases its transient parent. Resolve the same desktop
+     * entry as the process's main window. Keep native app bundles distinct. */
+    NSString *name = windowApplicationName(window);
+    app = WSDesktopApplicationForWindowID(name);
+    if (!app) return nil;
+    NSString *executable = nativeWindowExecutable(window);
+    if (![name isEqual:[executable lastPathComponent]] ||
+        [executable rangeOfString:@".app/"].location != NSNotFound) return nil;
+    return app;
+  }
+  return WSDesktopApplicationForWindowID([nativeWindowExecutable(window) lastPathComponent]);
+}
+
 static NSString *shellQuote(NSString *argument)
 {
   return [NSString stringWithFormat:@"'%@'",
@@ -210,6 +244,10 @@ static NSString *commandForPID(pid_t pid)
     [NSException raise:NSInternalInconsistencyException format:@"Cannot connect to the session compositor shell interface"];
     return nil;
   }
+  int menuDescriptor = ws_native_menu_descriptor;
+  ws_native_menu_descriptor = -1;
+  if (menuDescriptor >= 0)
+    _nativeMenus = [[WSNativeMenuConnection alloc] initWithShell:_connection fileDescriptor:menuDescriptor];
   OSERegisterSessionSettings(self);
   _center = [[[NSWorkspace sharedWorkspace] notificationCenter] retain];
   _foreignApplications = [NSMutableDictionary new];
@@ -224,6 +262,8 @@ static NSString *commandForPID(pid_t pid)
   _yardIcons = [NSMutableDictionary new]; _yardApplications = [NSMutableDictionary new];
   _dockCollapsed = [[[_dockSettings dock] objectForKey:@"Collapsed"] boolValue];
   NSNotificationCenter *local = [NSNotificationCenter defaultCenter];
+  [local addObserver:self selector:@selector(windowsChanged:)
+    name:WSNativeMenuSelectionDidChangeNotification object:_nativeMenus];
   [local addObserver:self selector:@selector(commandDidExit:)
     name:NSTaskDidTerminateNotification object:nil];
   [local addObserver:self selector:@selector(windowsChanged:)
@@ -240,6 +280,8 @@ static NSString *commandForPID(pid_t pid)
     name:WSShellConnectionDidCloseNotification object:_connection];
   [local addObserver:self selector:@selector(keyboardChanged:)
     name:@"GSKeyboardLayoutDidChangeNotification" object:nil];
+  [local addObserver:self selector:@selector(desktopApplicationsChanged:)
+    name:WSDesktopApplicationsDidChange object:nil];
   [[NSDistributedNotificationCenter defaultCenter] addObserver:self selector:@selector(mouseOptionsChanged:)
     name:@"GSMouseOptionsDidChangeNotification" object:nil];
   [[NSDistributedNotificationCenter defaultCenter] addObserver:self selector:@selector(appearanceChanged:)
@@ -257,9 +299,11 @@ static NSString *commandForPID(pid_t pid)
 { [_connection setTitleAppearance:[_dockSettings titleAppearance]]; }
 - (void)dealloc
 {
+  _stopping = YES;
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
+  [_nativeMenus release];
   [_connection release]; [_center release]; [_recyclerIcon release]; [_dockSettings release];
   [_dockEntries release]; [_dockIcons release]; [_dockWindowIDs release];
   [_yardIcons release]; [_yardApplications release];
@@ -271,6 +315,7 @@ static NSString *commandForPID(pid_t pid)
 - (void)prepareForTermination
 {
   _stopping = YES;
+  [_nativeMenus invalidate];
   [NSObject cancelPreviousPerformRequestsWithTarget:self];
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [[NSDistributedNotificationCenter defaultCenter] removeObserver:self];
@@ -316,6 +361,15 @@ static NSString *commandForPID(pid_t pid)
     modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:0 data1:0 data2:0] atStart:YES];
 }
 - (NSString *)serverVersion { return @"NEXTSPACE Wayland compositor (shell v11)"; }
+- (BOOL)canLockScreen
+{
+  return [_connection canLockScreen] &&
+    [[[NSProcessInfo processInfo] arguments] containsObject:@"--nextspace-lock-available"];
+}
+- (void)lockScreen
+{
+  if ([self canLockScreen]) [_connection lockScreen];
+}
 - (NSDictionary *)metadataForWindow:(NSWindow *)window
 {
   for (NSDictionary *entry in [_connection windows]) {
@@ -524,6 +578,12 @@ static NSString *commandForPID(pid_t pid)
   _recyclerIcon = [window retain];
   return window;
 }
+- (void)desktopApplicationsChanged:(NSNotification *)notification
+{
+  _dockHeight = 0;
+  [self layoutIcons];
+}
+
 - (void)finishStartup
 {
   NSUserDefaults *preferences = [NSUserDefaults standardUserDefaults];
@@ -562,7 +622,7 @@ static NSString *commandForPID(pid_t pid)
     if ([entry isKindOfClass:[NSDictionary class]] && [[entry objectForKey:@"AutoLaunch"] boolValue] &&
         ![[entry objectForKey:@"Name"] isEqualToString:@"Workspace.GNUstep"] &&
         ![[entry objectForKey:@"Name"] isEqualToString:@"Recycler.GNUstep"])
-      [self executeCommand:[entry objectForKey:@"Command"]];
+      [self launchDockEntry:entry];
   [self layoutIcons];
 }
 - (void)setFocusEventsEnabled:(BOOL)enabled { _focusEventsEnabled = enabled; }
@@ -609,6 +669,10 @@ static NSString *commandForPID(pid_t pid)
   NSImage *image = path ? [[[NSImage alloc] initWithContentsOfFile:path] autorelease] : nil;
   if (!image && path) image = [NSImage imageNamed:path];
   if (!image) {
+    WSDesktopApplication *desktop = WSDesktopApplicationForWindowID([name stringByDeletingPathExtension]);
+    image = [desktop image];
+  }
+  if (!image) {
     NSString *application = [[NSApp delegate] fullPathForApplication:[name stringByDeletingPathExtension]];
     if (!application) {
       NSArray *arguments = commandArguments([entry objectForKey:@"Command"]);
@@ -650,6 +714,8 @@ static NSString *commandForPID(pid_t pid)
   NSString *identifier = windowApplicationName(window);
   NSString *instance = [name stringByDeletingPathExtension];
   if ([identifier isEqualToString:instance] || [identifier isEqualToString:[name pathExtension]]) return YES;
+  WSDesktopApplication *desktop = desktopApplicationForWindow(window);
+  if (desktop && [desktop isEqual:WSDesktopApplicationForWindowID(instance)]) return YES;
   /* A GTK application without a session bus can advertise its executable name
      instead of its application ID. Match the actual native peer executable. */
   if ([[window objectForKey:@"flags"] unsignedIntValue] & 2) return NO;
@@ -658,36 +724,68 @@ static NSString *commandForPID(pid_t pid)
     NSArray *arguments = commandArguments([entry objectForKey:@"Command"]);
     NSString *path = [arguments count] ? [arguments objectAtIndex:0] : nil;
     if (![path isAbsolutePath]) return NO;
-    NSString *executable = [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:
-      [NSString stringWithFormat:@"/proc/%d/exe", [[window objectForKey:@"pid"] intValue]]];
+    NSString *executable = nativeWindowExecutable(window);
     return [[path stringByResolvingSymlinksInPath] isEqualToString:executable];
   }
   return NO;
 }
-- (void)activateDockApplication:(NSString *)name
+- (void)launchDockEntry:(NSDictionary *)entry
+{
+  NSString *command = [entry objectForKey:@"Command"];
+  if ([command length]) {
+    [self executeCommand:command];
+    return;
+  }
+  WSDesktopApplication *desktop = WSDesktopApplicationForID([entry objectForKey:@"Name"]);
+  NSString *error = nil;
+  if (desktop && ![desktop launchWithError:&error])
+    NSLog(@"Cannot open %@: %@", [desktop name], error);
+}
+- (BOOL)activateApplicationMatching:(BOOL (^)(NSDictionary *))matches
 {
   BOOL found = NO;
   NSDictionary *candidate = nil;
+  NSDictionary *minimizedCandidate = nil;
   for (NSDictionary *window in [_connection windows]) {
     if (!([[window objectForKey:@"style"] unsignedIntValue] & (NSIconWindowMask | NSMiniWindowMask)) &&
-        [self window:window belongsToDockApplication:name]) {
+        matches(window)) {
       found = YES;
       [_connection setWindow:[window objectForKey:@"id"] presented:YES];
-      if (!candidate && ([[window objectForKey:@"flags"] unsignedIntValue] & 4) &&
-          !([[window objectForKey:@"flags"] unsignedIntValue] & 8)) candidate = window;
+      unsigned int flags = [[window objectForKey:@"flags"] unsignedIntValue];
+      if (flags & 4) {
+        if (!(flags & 8) && !candidate) candidate = window;
+        else if ((flags & 8) && !minimizedCandidate) minimizedCandidate = window;
+      }
     }
   }
   if (found) {
+    /* Activation already restores through the compositor. Prefer an open
+       window, but retain a target when every application window is minimized. */
+    if (!candidate) candidate = minimizedCandidate;
     if (candidate) {
       [_connection activateWindow:[candidate objectForKey:@"id"]];
       if ([[candidate objectForKey:@"flags"] unsignedIntValue] & 16)
         [_connection setWindow:[candidate objectForKey:@"id"] shaded:YES];
     }
-    return;
   }
+  return found;
+}
+- (BOOL)activateRunningApplicationAtPath:(NSString *)executablePath
+{
+  if (![executablePath isAbsolutePath]) return NO;
+  NSString *path = [executablePath stringByResolvingSymlinksInPath];
+  return [self activateApplicationMatching:^BOOL(NSDictionary *window) {
+    return [path isEqualToString:nativeWindowExecutable(window)];
+  }];
+}
+- (void)activateDockApplication:(NSString *)name
+{
+  if ([self activateApplicationMatching:^BOOL(NSDictionary *window) {
+    return [self window:window belongsToDockApplication:name];
+  }]) return;
   for (NSDictionary *entry in _dockEntries)
     if ([[entry objectForKey:@"Name"] isEqualToString:name]) {
-      [self executeCommand:[entry objectForKey:@"Command"]]; break;
+      [self launchDockEntry:entry]; break;
     }
 }
 - (NSWindow *)iconForApplication:(NSString *)name inDictionary:(NSMutableDictionary *)icons
@@ -703,6 +801,16 @@ static NSString *commandForPID(pid_t pid)
     [icons setObject:window forKey:name];
   }
   return window;
+}
+- (void)setUpApplicationIcon:(NSWindow *)window entry:(NSDictionary *)entry
+{
+  NSString *name = [[entry objectForKey:@"Name"] stringByDeletingPathExtension];
+  NSString *title = [WSDesktopApplicationForWindowID(name) name] ?: name;
+  if (![[[window contentView] toolTip] isEqualToString:title]) {
+    [window setTitle:title];
+    [[window contentView] setToolTip:title];
+  }
+  [(WSIconTileView *)[window contentView] setImage:[self imageForDockApplication:entry]];
 }
 - (void)refreshDockForHeight:(NSInteger)height
 {
@@ -720,7 +828,7 @@ static NSString *commandForPID(pid_t pid)
         [names containsObject:name] || [slots containsObject:@(slot)]) continue;
     [names addObject:name]; [slots addObject:@(slot)]; [entries addObject:entry];
     NSWindow *window = [self iconForApplication:name inDictionary:_dockIcons];
-    [(WSIconTileView *)[window contentView] setImage:[self imageForDockApplication:entry]];
+    [self setUpApplicationIcon:window entry:entry];
     [window orderFrontRegardless];
   }
   _dockEntries = [entries copy];
@@ -734,11 +842,21 @@ static NSString *commandForPID(pid_t pid)
   if (!_startupFinished) return;
   NSArray *windows = [_connection windows];
   NSMutableDictionary *applications = [NSMutableDictionary dictionary];
+  pid_t menuHost = [_nativeMenus hostPID];
   for (NSDictionary *window in windows) {
-    if ([[window objectForKey:@"pid"] intValue] == getpid() ||
+    pid_t pid = [[window objectForKey:@"pid"] intValue];
+    // The session host presents other applications' menus and controls.
+    if (pid == getpid() || (menuHost > 0 && pid == menuHost) ||
+        ([[window objectForKey:@"flags"] unsignedIntValue] & NEXTSPACE_SHELL_V1_FLAGS_CLIENT_HIDDEN) ||
         ([[window objectForKey:@"style"] unsignedIntValue] & (NSIconWindowMask | NSMiniWindowMask))) continue;
-    NSString *name = [windowApplicationName(window) stringByAppendingString:@".GNUstep"];
-    if (![name length] || [applications objectForKey:name]) continue;
+    /* A parented panel belongs to its existing application. Mixed-toolkit
+     * processes can export different app IDs for its main and panel windows. */
+    NSNumber *parent = [window objectForKey:@"parent_id"];
+    if ([parent unsignedIntValue] && [_connection windowForID:parent]) continue;
+    WSDesktopApplication *desktop = desktopApplicationForWindow(window);
+    NSString *identifier = [[desktop identifier] stringByDeletingPathExtension] ?: windowApplicationName(window);
+    NSString *name = [identifier stringByAppendingString:@".GNUstep"];
+    if (![identifier length] || [applications objectForKey:name]) continue;
     BOOL represented = NO;
     for (NSDictionary *entry in _dockEntries)
       if ([self window:window belongsToDockApplication:[entry objectForKey:@"Name"]]) { represented = YES; break; }
@@ -749,7 +867,7 @@ static NSString *commandForPID(pid_t pid)
     if (represented) continue;
     [applications setObject:window forKey:name];
     NSWindow *icon = [self iconForApplication:name inDictionary:_yardIcons];
-    [(WSIconTileView *)[icon contentView] setImage:[self imageForDockApplication:@{@"Name": name}]];
+    [self setUpApplicationIcon:icon entry:@{@"Name": name}];
     [icon orderFrontRegardless];
   }
   [_yardApplications setDictionary:applications];
@@ -809,7 +927,8 @@ static NSString *commandForPID(pid_t pid)
           if (!application) for (NSDictionary *candidate in [_connection windows])
             if ([[candidate objectForKey:@"pid"] intValue] != getpid() &&
                 [self window:candidate belongsToDockApplication:name]) { application = candidate; break; }
-          return application ? windowApplicationName(application) : [name stringByDeletingPathExtension];
+          return [[desktopApplicationForWindow(application) identifier] stringByDeletingPathExtension] ?:
+            (application ? windowApplicationName(application) : [name stringByDeletingPathExtension]);
         }
   NSString *name = windowApplicationName(window);
   if ([[window objectForKey:@"style"] unsignedIntValue] & NSMiniWindowMask)
@@ -848,10 +967,11 @@ static NSString *commandForPID(pid_t pid)
           NSDictionary *application = window;
           if ([[window objectForKey:@"pid"] intValue] == getpid())
             application = [_yardApplications objectForKey:[[self yardKeyForIcon:window] stringByAppendingString:@".GNUstep"]];
-          NSString *command = ([[application objectForKey:@"flags"] unsignedIntValue] & 2) ? nil :
-            commandForPID([[application objectForKey:@"pid"] intValue]);
-          if (command) [_dockSettings addApplication:@{@"Name": [windowApplicationName(application)
-            stringByAppendingString:@".GNUstep"], @"Command": command, @"Lock": @"No", @"AutoLaunch": @"No"}
+          WSDesktopApplication *desktop = desktopApplicationForWindow(application);
+          NSString *name = [desktop identifier] ?: [windowApplicationName(application) stringByAppendingString:@".GNUstep"];
+          NSString *command = desktop ? @"" : commandForPID([[application objectForKey:@"pid"] intValue]);
+          if (name && command && (desktop || !([[application objectForKey:@"flags"] unsignedIntValue] & 2)))
+            [_dockSettings addApplication:@{@"Name": name, @"Command": command, @"Lock": @"No", @"AutoLaunch": @"No"}
             atSlot:slot height:height];
         }
       }
@@ -927,7 +1047,11 @@ static NSString *commandForPID(pid_t pid)
     if (recycler) point.y = NSMinY(screen);
     point.y = bottom - point.y - 64;
     if (!docked && !replaced) {
-      NSDictionary *saved = [_dockSettings iconYardPositionForApplication:[self yardKeyForIcon:window]];
+      NSString *key = [self yardKeyForIcon:window];
+      NSDictionary *saved = [_dockSettings iconYardPositionForApplication:key];
+      NSDictionary *app = [_yardApplications objectForKey:[key stringByAppendingPathExtension:@"GNUstep"]];
+      if (!saved && app && ![key isEqualToString:windowApplicationName(app)])
+        saved = [_dockSettings iconYardPositionForApplication:windowApplicationName(app)];
       if (saved) {
         point.x = NSMinX(screen) + MAX(0, MIN(screen.size.width - 128, [[saved objectForKey:@"X"] doubleValue]));
         point.y = bottom - NSMaxY(screen) + MAX(0, MIN(screen.size.height - 64, [[saved objectForKey:@"Y"] doubleValue]));
@@ -942,6 +1066,28 @@ static NSString *commandForPID(pid_t pid)
     [self applyDockOrder];
   }
   [self updateDockHover];
+}
+- (void)layoutMenus
+{
+  NSArray *windows = [_connection windows];
+  pid_t active = 0, host = [_nativeMenus selectedHostPID];
+  for (NSDictionary *window in windows)
+    if ([[window objectForKey:@"flags"] unsignedIntValue] & 1) {
+      active = [[window objectForKey:@"pid"] intValue]; break;
+    }
+  for (NSDictionary *window in windows) {
+    NSInteger level = [[window objectForKey:@"level"] integerValue];
+    unsigned flags = [[window objectForKey:@"flags"] unsignedIntValue];
+    pid_t pid = [[window objectForKey:@"pid"] intValue];
+    if ((flags & 2) || pid <= 1 ||
+        (level != NSMainMenuWindowLevel && level != NSSubmenuWindowLevel)) continue;
+    /* Native apps own their NSMenu objects. The acknowledged session host
+       supplies the selected foreign app's NSMenu; it never becomes that app's
+       keyboard-focus owner. Preserve client visibility while hiding peers. */
+    BOOL visible = pid == active || pid == host;
+    if ((!(flags & 32)) != visible)
+      [_connection setWindow:[window objectForKey:@"id"] presented:visible];
+  }
 }
 - (void)windowsChanged:(NSNotification *)notification
 {
@@ -959,13 +1105,16 @@ static NSString *commandForPID(pid_t pid)
     }
   }
   [self layoutIcons];
+  [self layoutMenus];
   if (_processManager && ![_processManager workspaceIsQuitting]) {
     NSMutableDictionary *present = [NSMutableDictionary dictionary];
     NSDictionary *active = nil;
+    pid_t menuHost = [_nativeMenus hostPID];
     for (NSDictionary *window in [_connection windows]) {
       NSNumber *pid = [window objectForKey:@"pid"];
       /* Xwayland's client-supplied PID is not a native peer credential. */
-      if ([pid intValue] <= 1 || ([[window objectForKey:@"flags"] unsignedIntValue] & 2)) continue;
+      if ([pid intValue] <= 1 || [pid intValue] == menuHost ||
+          ([[window objectForKey:@"flags"] unsignedIntValue] & 2)) continue;
       if ([pid intValue] != getpid() && [_launchIcons count]) {
         NSString *executable = [[NSFileManager defaultManager] pathContentOfSymbolicLinkAtPath:
           [NSString stringWithFormat:@"/proc/%d/exe", [pid intValue]]];

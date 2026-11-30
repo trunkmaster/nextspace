@@ -105,7 +105,7 @@ def assemble(repo, stage, wayland_stage, work, output, version, maintainer):
     results = []
     for name, tree in trees.items():
         depends = dependencies(tree, trees, name, version, maintainer)
-        extra = ('fonts-dejavu-core, fonts-noto-cjk, xcursor-themes, unzip, arj, lhasa, macutils' if name == CORE else
+        extra = ('fonts-dejavu-core, fonts-noto-cjk, xcursor-themes, unzip, arj, lhasa, macutils, iproute2, python3-dbus' if name == CORE else
             f'{CORE} (= {version}), nextspace-wayland-compositor (= {version}), adwaita-icon-theme, '
             'xdg-desktop-portal (>= 1.20), pipewire (>= 1.4), wireplumber (>= 0.5)')
         depends = ', '.join(dict.fromkeys(part.strip() for value in (depends, extra) for part in value.split(',') if part.strip()))
@@ -113,7 +113,8 @@ def assemble(repo, stage, wayland_stage, work, output, version, maintainer):
             WAYLAND: 'NEXTSPACE native Wayland desktop backend and session'}[name]
         output_file = output / f'{name}_{version}_{architecture}.deb'
         result = write_binary(tree, output_file, dict(Package=name, Version=version, Architecture=architecture,
-            Section='x11', Priority='optional', Maintainer=maintainer, Depends=depends), description,
+            Section='x11', Priority='optional', Maintainer=maintainer, Depends=depends,
+            **({'Recommends': 'network-manager, wpasupplicant'} if name == CORE else {})), description,
             ['/Library/Preferences/GNUstep.conf', '/Library/Preferences/GlobalDefaults.plist',
              '/etc/fonts/conf.d/25-nextspace-fonts.conf'] if name == CORE else ())
         results.append(dict(result, package=name, version=version, architecture=architecture, dependencies=depends))

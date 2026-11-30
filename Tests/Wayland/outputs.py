@@ -241,13 +241,17 @@ def run(compositor, shell_probe, registry_probe, artifacts, workspace_shell_prob
                     state_clients[title] = process, flag
                 check_states(initial)
             heads = sorted(copy.deepcopy(list(initial.values())), key=lambda h: h["x"])
+            # Keep the rotated heads from overlapping so a maximized window
+            # enters only the output whose backing density we compare.
+            right_x = -300
+            left_x = right_x - max(heads[0]["width"], heads[0]["height"])
             for turn in range(8):
                 scales = ((120, 240), (150, 180), (180, 240), (210, 150), (240, 120))[turn % 5]
                 snapshot()
                 proposal = copy.deepcopy(heads)
                 for i, h in enumerate(proposal):
                     h.update(scale=scales[i], transform=turn if i else 7 - turn, primary=i == 1,
-                             x=-1600 if not i else -300, y=-200)
+                             x=left_x if not i else right_x, y=-200)
                     h["primary"] = int(h["primary"])
                 configure(proposal)
                 result("test", 0)

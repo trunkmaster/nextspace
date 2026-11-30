@@ -447,8 +447,10 @@ NSMutableDictionary	*pasteboards = nil;
 
 - (NSString*) description
 {
+  /* These objects can be remote proxies. Logging must not contact a
+     previous owner while serving another client's pasteboard request. */
   return [NSString stringWithFormat:
-    @"%@ ref %d on %@ owned by %@",
+    @"%@ ref %d on %p owned by %p",
     [super description], refNum, pboard, owner];
 }
 
@@ -810,7 +812,7 @@ NSMutableDictionary	*pasteboards = nil;
     [x pasteboardChangedOwner: pb];
   if (verbose)
     {
-      NSLog(@"%@ declare types '%@' version %d on %@ for %@",
+      NSLog(@"%@ declare types '%@' version %d on %p for %p",
 	self, types, [current refNum], pb, owner);
     }
   return [current refNum];

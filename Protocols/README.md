@@ -6,7 +6,7 @@ toplevel extents round to nearest with ties up. Shared edges round their absolut
 position once. Damage bounds round outward. Screen drawing uses Cairo's device
 scale; printing and PDF surfaces keep their existing transforms.
 
-Toolkit protocol XML has one source under
+GNUstep backend protocol XML has one source under
 `Libraries/gnustep/back/Source/wayland/protocols/`; the privileged shell contract
 lives in `Protocols/nextspace-shell-v1.xml`. Consumers
 generate headers from those sources; generated code is not committed. The upstream
@@ -17,6 +17,7 @@ XML retains its license notices. `manifest.json` records provenance and hashes.
 | wl_compositor v4 client / v5 server | Version-clamped surfaces, buffer damage, subsurfaces |
 | xdg-shell v1 client / v3 server | Ordinary windows and parent-relative popups |
 | xdg-decoration-unstable-v1 | Negotiated compositor frames for supporting clients; explicit client-side preferences are honored |
+| org_kde_kwin_server_decoration_manager v1 | GTK3 compatibility through wlroots' legacy negotiation; reuses the existing compositor frame |
 | fractional-scale-v1 v1 + viewporter v1 | Per-window density, buffer scale 1, logical viewport |
 | xdg-output v2 | Logical output layout, separate from physical mode pixels |
 | xdg-activation-v1 | Input-authorized activation of existing toplevels |
@@ -24,7 +25,7 @@ XML retains its license notices. `manifest.json` records provenance and hashes.
 | primary-selection-unstable-v1 | Focused primary offers, separate from the persistent clipboard |
 | text-input-unstable-v3 | Native text-client focus, UTF-8 surrounding text, preedit, commit and deletion |
 | input-method-unstable-v2 + virtual-keyboard-unstable-v1 | Session-authorized IME, candidate surfaces and forwarding of unconsumed keys |
-| nextspace_application_v1 v1–8 | Owned placement, preferred output, focus hints, levels, ordering, minimization, frame metadata/extents, validated drag context, retained presentation, read-only work areas and gesture-authorized color selection |
+| nextspace_application_v1 v1–11 | Owned placement, preferred output, focus hints, levels, ordering, minimization, frame metadata/extents, validated drag context, retained presentation, read-only work areas, gesture-authorized color selection, explicit auxiliary activation fallback, read-only owned surface geometry and normal application Quit from the switcher |
 | nextspace_shell_v1 v1–18 | Authorized window enumeration, placement, activation, window state, desktop assignment/shortcuts, icon tracking, output transactions, input settings, desktop color, work areas, maximized dragging, frame click timing/appearance, session locking and hardware gamma |
 | wlr-layer-shell v1 client | Upstream client support; not advertised by the prototype compositor |
 
@@ -56,6 +57,25 @@ session locking and output-layout changes end the interaction. Ordinary clients
 receive neither a screenshot capability nor clicks intended to select a color.
 The GNUstep bridge restores the original panel color after cancellation; an
 unavailable extension beeps and returns without starting a tracking loop.
+
+Application v9 adds `set_activation_fallback` for an owned auxiliary window.
+It defaults off and does not activate on map, ordering or pointer clicks.
+Explicit activation still requires the existing xdg-activation input provenance
+or the privileged shell. A visible ordinary-focus window of the same client is
+preferred; without one the opted-in auxiliary receives keyboard events. Disabling
+the hint revokes that fallback focus. The GNUstep backend opts main menus in so
+the existing AppKit icon activation works when an application has no document.
+NativeUI proxy menus opt out because their represented browser retains keyboard
+focus. No application name participates in this policy.
+
+GTK3 clients can also negotiate the existing frame through wlroots' older
+`org_kde_kwin_server_decoration_manager`. Its default is server decoration;
+client/none requests remove the frame at the next surface commit. Creation
+before the xdg-toplevel is resolved at commit, and release does not retain a
+legacy-object pointer. If both decoration protocols exist for the surface,
+xdg-decoration takes precedence. Both paths use the same frame renderer,
+geometry and input implementation. This compatibility path is needed by the
+recorded Firefox GTK3 runtime; it adds no screenshot or window-control authority.
 
 Other clients can negotiate server frames through xdg-decoration; an unspecified preference selects
 the compositor frame, while an explicit client-side preference keeps the client
@@ -304,6 +324,16 @@ the hint cannot activate another window or application. Version 1 placement
 clients remain supported. The extension grants no access to other clients or
 output settings.
 
+Version 10 adds `get_surface_geometry`, a read-only observer of an owned xdg
+toplevel. It can coexist with the placement object and other observers. It
+reports the actual `wl_surface` origin in logical desktop coordinates, committed
+logical size, mapped state and eventual toplevel closure. The compositor reuses
+its scene position and wlroots' xdg geometry offset, including the current server
+frame. Observing does not register application metadata or change window policy.
+A mapped surface may still be hidden on another desktop or minimized; the event
+is not a focus or visibility grant. Unsupported roles are rejected, and older
+clients retain their existing protocol versions.
+
 The backend converts returned positions into AppKit's bottom-left space and
 updates `NSWindow.frame`/`screen`. Xdg popup offsets remain parent-relative; edge
 constraints and movement of the parent also update the popup's AppKit coordinates.
@@ -423,3 +453,18 @@ field editors. UTF-8 byte boundaries are validated before deleting UTF-16 text.
 Missing text-input support retains ordinary keyboard and local compose behavior.
 Terminal exposes composition at its cursor without treating scrollback as editable
 surrounding text. The protocol fixtures do not qualify a particular IME engine.
+
+### Application menu addresses
+
+The public KDE `org_kde_kwin_appmenu_manager` version-2 protocol associates an
+application-owned surface with its session-bus menu address, including before
+mapping. It grants no shell or cross-client surface authority. Address update and
+release invalidate the existing window snapshot; shell version 19 adds
+`window_appmenu` before `done`. Empty strings clear the address. Older shell
+clients receive no new event.
+
+The compositor does not authenticate a D-Bus name. A consumer must resolve its
+unique session-bus owner and compare `GetConnectionUnixProcessID` with the
+window's compositor-provided PID, then pin calls to that unique owner. The
+experimental importer and real Firefox fixture are in `Experiments/DBusMenus`.
+The vendored KDE XML is unchanged and recorded in the protocol manifest.

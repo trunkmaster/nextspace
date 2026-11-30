@@ -1,4 +1,7 @@
 /* Capability-scoped session locking. SPDX-License-Identifier: MIT */
+static const float default_background_color[4] = {83.0f / 255, 83.0f / 255, 116.0f / 255, 1};
+static const float lock_blank_color[4] = {0, 0, 0, 1};
+
 struct nextspace_lock_surface {
   struct nextspace_server *server;
   struct wlr_session_lock_surface_v1 *surface;
@@ -23,7 +26,7 @@ static void session_lock_state_json(FILE *stream, struct nextspace_server *serve
     if (output->wlr_output->enabled && output->lock_pending_frame) pending++;
   fprintf(stream, "{\"locked\":%s,\"active\":%s,\"acknowledged\":%s,\"pending_outputs\":%u,\"surfaces\":%d,\"epoch\":%u,\"sleep_guard\":%s,\"sleep_protected_ms\":%llu,\"desktop_visible\":%s}",
     server->locked ? "true" : "false", server->session_lock ? "true" : "false",
-    server->session_lock && server->session_lock->locked_sent ? "true" : "false", pending,
+    server->lock_acknowledged ? "true" : "false", pending,
     wl_list_length(&server->lock_surfaces), server->lock_epoch, server->sleep_guard ? "true" : "false",
     (unsigned long long)server->sleep_protected_ms,
     server->desktop_tree->node.enabled ? "true" : "false");
@@ -47,12 +50,35 @@ static void session_lock_surfaces_json(FILE *stream, struct nextspace_server *se
 static bool session_lock_surface(struct nextspace_server *server, struct wlr_surface *surface)
 {
   if (!server->locked || !surface || wl_resource_get_client(surface->resource) != server->lock_client) return false;
-  return wlr_session_lock_surface_v1_try_from_wlr_surface(wlr_surface_get_root_surface(surface)) != NULL;
+  if (wlr_session_lock_surface_v1_try_from_wlr_surface(wlr_surface_get_root_surface(surface))) return true;
+  struct nextspace_toplevel *view = view_for_surface(server, surface);
+  return view && view->lock_panel && view->mapped && policy_visible(view);
+}
+
+static struct nextspace_toplevel *session_lock_panel(struct nextspace_server *server)
+{
+  struct nextspace_toplevel *view;
+  wl_list_for_each(view, &server->toplevels, link)
+    if (view->lock_panel && view->mapped && policy_visible(view)) return view;
+  return NULL;
+}
+
+static void session_lock_panel_changed(struct nextspace_server *server)
+{
+  const float *color = session_lock_panel(server) ? default_background_color : lock_blank_color;
+  struct nextspace_output *output;
+  wl_list_for_each(output, &server->outputs, link)
+    if (output->lock_background) wlr_scene_rect_set_color(output->lock_background, color);
 }
 
 static void session_lock_focus(struct nextspace_server *server, struct wlr_surface *surface)
 {
   if (!server->locked) return;
+  if (!session_lock_surface(server, surface)) surface = NULL;
+  if (!surface) {
+    struct nextspace_toplevel *panel = session_lock_panel(server);
+    if (panel) surface = view_surface(panel);
+  }
   if (!surface) {
     struct nextspace_lock_surface *item;
     wl_list_for_each(item, &server->lock_surfaces, link)
@@ -61,6 +87,16 @@ static void session_lock_focus(struct nextspace_server *server, struct wlr_surfa
       }
   }
   if (!session_lock_surface(server, surface)) { wlr_seat_keyboard_notify_clear_focus(server->seat); return; }
+  struct nextspace_toplevel *panel = view_for_surface(server, surface);
+  if (panel && panel->lock_panel) {
+    struct nextspace_toplevel *modal = policy_modal_child(panel);
+    if (modal) panel = modal;
+    surface = view_surface(panel);
+    struct nextspace_toplevel *previous = view_for_surface(server, server->seat->keyboard_state.focused_surface);
+    if (previous && previous->lock_panel && previous != panel) view_activate(previous, false);
+    view_activate(panel, true);
+    wlr_scene_node_raise_to_top(&panel->scene_tree->node);
+  }
   struct nextspace_keyboard *keyboard;
   wl_list_for_each(keyboard, &server->keyboards, link) {
     if (wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base)) continue;
@@ -84,7 +120,8 @@ static void session_lock_check_presented(struct nextspace_server *server)
     server->sleep_acknowledged = true;
     session_lock_notify(server, 'S');
   }
-  if (server->session_lock && !server->session_lock->locked_sent) {
+  if (server->session_lock && !server->lock_acknowledged) {
+    server->lock_acknowledged = true;
     wlr_session_lock_v1_send_locked(server->session_lock);
     session_lock_notify(server, 'K');
   }
@@ -111,13 +148,13 @@ static void session_lock_output_present(struct wl_listener *listener, void *data
 static void session_lock_layout_changed(struct nextspace_server *server)
 {
   if (!server->lock_tree) return;
+  const float *color = session_lock_panel(server) ? default_background_color : lock_blank_color;
   struct nextspace_output *output;
   wl_list_for_each(output, &server->outputs, link) {
     struct wlr_box box;
     wlr_output_layout_get_box(server->output_layout, output->wlr_output, &box);
     if (!output->lock_background) {
-      const float black[4] = {0, 0, 0, 1};
-      output->lock_background = wlr_scene_rect_create(server->lock_tree, 1, 1, black);
+      output->lock_background = wlr_scene_rect_create(server->lock_tree, 1, 1, color);
       if (!output->lock_background) { wl_display_terminate(server->wl_display); return; }
       wlr_scene_node_lower_to_bottom(&output->lock_background->node);
     }
@@ -216,6 +253,9 @@ static void session_lock_destroyed(struct wl_listener *listener, void *data)
   struct nextspace_server *server = wl_container_of(listener, server, lock_destroy);
   wl_list_remove(&server->lock_new_surface.link); wl_list_remove(&server->lock_unlock.link);
   wl_list_remove(&server->lock_destroy.link); server->session_lock = NULL;
+  server->lock_acknowledged = false;
+  wlr_scene_node_set_enabled(&server->lock_panel_tree->node, false);
+  session_lock_panel_changed(server);
   if (server->locked) {
     wlr_seat_keyboard_notify_clear_focus(server->seat);
     wlr_seat_pointer_notify_clear_focus(server->seat);
@@ -245,6 +285,7 @@ static void session_lock_unlock(struct wl_listener *listener, void *data)
 
 static void session_lock_begin(struct nextspace_server *server)
 {
+  switcher_cancel(server);
   color_pick_finish(server, NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_CANCELLED, 0);
   struct nextspace_toplevel *previous = view_for_surface(server, server->seat->keyboard_state.focused_surface);
   if (!server->locked) server->lock_previous_focus = previous ? previous->id : 0;
@@ -262,7 +303,7 @@ static void session_lock_begin(struct nextspace_server *server)
   if (previous) view_activate(previous, false);
   wlr_seat_keyboard_notify_clear_focus(server->seat); wlr_seat_pointer_notify_clear_focus(server->seat);
   while (server->seat->pointer_state.button_count) {
-    uint32_t button = server->seat->pointer_state.buttons[server->seat->pointer_state.button_count - 1];
+    uint32_t button = server->seat->pointer_state.buttons[server->seat->pointer_state.button_count - 1].button;
     wlr_seat_pointer_notify_button(server->seat, 0, button, WL_POINTER_BUTTON_STATE_RELEASED);
   }
   wlr_cursor_set_surface(server->cursor, NULL, 0, 0);
@@ -299,6 +340,11 @@ static void session_lock_new(struct wl_listener *listener, void *data)
   server->lock_unlock.notify = session_lock_unlock; wl_signal_add(&lock->events.unlock, &server->lock_unlock);
   server->lock_destroy.notify = session_lock_destroyed; wl_signal_add(&lock->events.destroy, &server->lock_destroy);
   session_lock_begin(server);
+  wlr_scene_node_set_enabled(&server->lock_panel_tree->node, true);
+  struct nextspace_toplevel *view;
+  wl_list_for_each(view, &server->toplevels, link)
+    if (view->lock_panel && view->mapped) wlr_scene_node_set_enabled(&view->scene_tree->node, policy_visible(view));
+  session_lock_panel_changed(server);
 }
 
 static void session_lock_pointer_motion(struct nextspace_server *server, uint32_t time)
@@ -311,7 +357,9 @@ static void session_lock_pointer_motion(struct nextspace_server *server, uint32_
   struct wlr_surface *surface = scene ? scene->surface : NULL;
   if (!session_lock_surface(server, surface)) {
     wlr_seat_pointer_notify_clear_focus(server->seat);
-    wlr_cursor_set_surface(server->cursor, NULL, 0, 0); return;
+    if (session_lock_panel(server)) wlr_cursor_set_xcursor(server->cursor, server->cursor_mgr, "default");
+    else wlr_cursor_set_surface(server->cursor, NULL, 0, 0);
+    return;
   }
   wlr_seat_pointer_notify_enter(server->seat, surface, sx, sy);
   wlr_seat_pointer_notify_motion(server->seat, time, sx, sy);
@@ -321,9 +369,16 @@ static void session_lock_pointer_button(struct nextspace_server *server, struct 
 {
   session_lock_pointer_motion(server, event->time_msec);
   if (!session_lock_surface(server, server->seat->pointer_state.focused_surface)) return;
+  struct nextspace_toplevel *panel = view_for_surface(server, server->seat->pointer_state.focused_surface);
+  if (panel && panel->lock_panel && policy_modal_child(panel)) return;
   wlr_seat_pointer_notify_button(server->seat, event->time_msec, event->button, event->state);
-  if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
-    session_lock_focus(server, server->seat->pointer_state.focused_surface);
+  if (event->state == WL_POINTER_BUTTON_STATE_PRESSED) {
+    struct wlr_surface *target = server->seat->pointer_state.focused_surface;
+    struct wlr_surface *focused = server->seat->keyboard_state.focused_surface;
+    /* Re-raising an already focused panel can cover its popup before release. */
+    if (panel ? panel != view_for_surface(server, focused) : target != focused)
+      session_lock_focus(server, target);
+  }
 }
 
 static void session_lock_client_destroy(struct wl_listener *listener, void *data)
@@ -352,4 +407,5 @@ static void session_lock_finish(struct nextspace_server *server)
     output->lock_background = NULL;
   }
   wlr_scene_node_destroy(&server->lock_tree->node); server->lock_tree = NULL;
+  server->lock_panel_tree = NULL;
 }

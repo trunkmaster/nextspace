@@ -115,6 +115,61 @@ static void shell_set_pointer(struct wl_client *client, struct wl_resource *reso
 }
 
 static bool input_rule(const char *value) { return strlen(value) <= 1024; }
+
+static bool input_right_alt_is_reserved(struct xkb_keymap *map)
+{
+  xkb_keycode_t key = xkb_keymap_key_by_name(map, "RALT");
+  if (key == XKB_KEYCODE_INVALID) return true;
+  for (xkb_layout_index_t group = 0; group < xkb_keymap_num_layouts_for_key(map, key); group++) {
+    const xkb_keysym_t *syms;
+    int count = xkb_keymap_key_get_syms_by_level(map, key, group, 0, &syms);
+    if (count != 1 || (syms[0] != XKB_KEY_Alt_R && syms[0] != XKB_KEY_Meta_R)) return true;
+  }
+  return false;
+}
+
+static struct xkb_keymap *input_desktop_keymap(struct xkb_context *context,
+    struct xkb_rule_names names)
+{
+  const char *left_control = "ctrl:swap_lalt_lctl";
+  const char *left_super = "altwin:swap_lalt_lwin";
+  const char *both_super = "altwin:swap_alt_win";
+  char original[1025], adjusted[1200] = "";
+  snprintf(original, sizeof(original), "%s", names.options);
+  bool control = false, super = false;
+  char *rest = original, *token;
+  while ((token = strsep(&rest, ","))) {
+    control |= !strcmp(token, left_control);
+    super |= !strcmp(token, left_super) || !strcmp(token, both_super);
+  }
+  if (control == super)
+    return xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+
+  /* Inspect the layout before applying the right-hand half of a swap.
+     A layout can assign Right Alt to AltGr, Compose or another group. */
+  snprintf(original, sizeof(original), "%s", names.options);
+  rest = original;
+  size_t length = 0;
+  while ((token = strsep(&rest, ","))) {
+    const char *option = token;
+    if (!*option || (control && (!strcmp(option, "ctrl:rctrl_ralt") ||
+                                !strcmp(option, "ctrl:swap_ralt_rctl"))) ||
+                  (super && !strcmp(option, "altwin:alt_win"))) continue;
+    if (super && !strcmp(option, both_super)) option = left_super;
+    length += snprintf(adjusted + length, sizeof(adjusted) - length, "%s%s", length ? "," : "", option);
+  }
+  names.options = adjusted;
+  struct xkb_keymap *base = xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+  if (!base) return NULL;
+  bool reserved = input_right_alt_is_reserved(base);
+  xkb_keymap_unref(base);
+
+  const char *right = control ? (reserved ? "ctrl:rctrl_ralt" : "ctrl:swap_ralt_rctl") :
+                                (reserved ? "altwin:alt_win" : both_super);
+  snprintf(adjusted + length, sizeof(adjusted) - length, ",%s", right);
+  return xkb_keymap_new_from_names(context, &names, XKB_KEYMAP_COMPILE_NO_FLAGS);
+}
+
 static void shell_set_keyboard(struct wl_client *client, struct wl_resource *resource,
     uint32_t serial, const char *model, const char *layout, const char *variant, const char *options,
     uint32_t delay, uint32_t rate, uint32_t numlock)
@@ -126,8 +181,8 @@ static void shell_set_keyboard(struct wl_client *client, struct wl_resource *res
     .variant = variant, .options = options};
   bool changed = strcmp(model, server->input_model) || strcmp(layout, server->input_layout) ||
     strcmp(variant, server->input_variant) || strcmp(options, server->input_options);
-  struct xkb_keymap *map = changed ? xkb_keymap_new_from_names(server->input_context, &names,
-    XKB_KEYMAP_COMPILE_NO_FLAGS) : xkb_keymap_ref(server->input_keymap);
+  struct xkb_keymap *map = changed ? input_desktop_keymap(server->input_context, names) :
+    xkb_keymap_ref(server->input_keymap);
   if (!map) { input_result(server, serial, false); return; }
   char *m = strdup(model), *l = strdup(layout), *v = strdup(variant), *o = strdup(options);
   bool ok = m && l && v && o;

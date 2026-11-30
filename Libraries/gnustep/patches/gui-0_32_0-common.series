@@ -4,3 +4,15 @@ libs-gui_GSThemeDrawing.patch
 patches/gui-0_32_0-print-export.patch
 patches/gui-0_32_0-popup-release.patch
 patches/gui-0_32_0-scroll-copy.patch
+patches/gui-0_32_0-date-picker.patch
+patches/gui-0_32_0-standard-edit-menu.patch
+patches/gui-0_32_0-color-palette.patch
+patches/gui-0_32_0-color-slider-values.patch
+patches/gui-0_32_0-field-editor-resize.patch
+patches/gui-0_32_0-menu-placement.patch
+patches/gui-0_32_0-menu-keyboard.patch
+patches/gui-0_32_0-shortcut-feedback.patch
+patches/gui-0_32_0-color-panel-responder.patch
+patches/gui-0_32_0-context-submenu-click.patch
+patches/gui-0_32_0-open-panel-directory.patch
+patches/gui-0_32_0-text-editing-shortcuts.patch

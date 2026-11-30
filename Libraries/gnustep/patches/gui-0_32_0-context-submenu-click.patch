@@ -1,0 +1,62 @@
+--- a/Source/NSMenuView.m
++++ b/Source/NSMenuView.m
+@@ -1997,8 +1997,38 @@
+ 	  type = [event type];
+     if (type == NSLeftMouseUp || type == NSRightMouseUp || type == NSOtherMouseUp)
+       {
+-          shouldFinish = YES;
+-          break;  // Exit the loop to proceed to StopPeriodicEvents
++        shouldFinish = YES;
++        /* A fast release can arrive before the next tracking tick. Use its
++         * own location to select an action or attach its submenu. */
++        if ((![self isHorizontal] || [_attachedMenu _ownedByPopUp])
++            && [event window] != nil)
++          {
++            NSPoint released = [[event window] convertBaseToScreen: [event locationInWindow]];
++            released = [_window convertScreenToBase: released];
++            int index = [self indexOfItemAtPoint: [self convertPoint: released fromView: nil]];
++            NSMenuItem *item = index >= 0 ? [_items_link objectAtIndex: index] : nil;
++            NSMenu *submenu = [item submenu];
++
++            /* A branch is a navigation target. Keep temporary menus
++             * tracking until the user picks an action or dismisses them. */
++            if (type == NSLeftMouseUp && submenu && [item isEnabled]
++                && ([_attachedMenu isTransient] || [_attachedMenu _ownedByPopUp]))
++              {
++                if ([_attachedMenu attachedMenu] != submenu)
++                  {
++                    [self detachSubmenu];
++                    [self setHighlightedItemIndex: index];
++                    [self attachSubmenuForItemAtIndex: index];
++                  }
++                if ([_attachedMenu attachedMenu] == submenu)
++                  {
++                    shouldFinish = NO;
++                    break;
++                  }
++              }
++            [self setHighlightedItemIndex: index];
++          }
++        break;
+       }
+ 	  if (type == NSAppKitDefined)
+ 	    {
+@@ -2044,18 +2074,6 @@
+    * We need to store this, because _highlightedItemIndex
+    * will not be valid after we removed this menu from the screen.
+    */
+-  /* A fast menu release can arrive before the next periodic tracking tick.
+-   * Use the release position rather than dispatching the previously highlighted
+-   * item. The event keeps its position even if newer motion is already queued. */
+-  if ((![self isHorizontal] || [_attachedMenu _ownedByPopUp])
+-      && [event window] != nil
+-      && (type == NSLeftMouseUp || type == NSRightMouseUp || type == NSOtherMouseUp))
+-    {
+-      NSPoint released = [[event window] convertBaseToScreen: [event locationInWindow]];
+-      released = [_window convertScreenToBase: released];
+-      [self setHighlightedItemIndex:
+-        [self indexOfItemAtPoint: [self convertPoint: released fromView: nil]]];
+-    }
+   indexOfActionToExecute = _highlightedItemIndex;
+ 
+   // remove transient menus. --------------------------------------------

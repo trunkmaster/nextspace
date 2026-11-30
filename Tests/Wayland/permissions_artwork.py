@@ -93,6 +93,7 @@ def run(command, env, probe, density_probe, owner, artifacts):
         state = query('init')
         window = next(w for w in command('windows') if w['pid'] == owner and w['client_id'] == state['window'])
         assert command(f"move {window['id']} {target['x']+10} {target['y']+10}")['ok']
+        assert command(f"focus {window['id']}")['ok']
         capture = Path(env['NEXTSPACE_WAYLAND_CAPTURE_DIR']) / f"window-{state['window']}-{density}.png"
         capture.unlink(missing_ok=True)
         state = query()
@@ -117,6 +118,7 @@ def run(command, env, probe, density_probe, owner, artifacts):
         x, y, width, height = state['view']
         px = window['x'] + x + int(width / 3) * 1.5
         py = window['y'] + window['height'] - y - height + int(height / 3) * 1.5
+        assert command(f'hit {round(px)} {round(py)}')['id'] == window['id'], window
         assert command(f'pointer {round(px)} {round(py)}')['ok']
         assert command('button 272')['ok']
         changed = until(lambda: (row := query()) and row['mode'] == (state['mode'] ^ 0o20) and row,

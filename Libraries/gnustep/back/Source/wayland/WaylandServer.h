@@ -45,6 +45,7 @@
 #include "wayland/generated/nextspace-application-v1-client-protocol.h"
 #include "wayland/generated/xdg-output-unstable-v1-client-protocol.h"
 #include "wayland/generated/xdg-activation-v1-client-protocol.h"
+#include "wayland/generated/xdg-foreign-unstable-v2-client-protocol.h"
 #include "wayland/generated/primary-selection-unstable-v1-client-protocol.h"
 #include "wayland/generated/text-input-unstable-v3-client-protocol.h"
 
@@ -68,6 +69,10 @@ struct pointer
   enum wl_pointer_button_state button_state;
 
   uint32_t axis_source;
+  double axis_distance[2];
+  int32_t axis_steps[2],axis_value120[2];
+  unsigned axis_pending,axis_has_steps,axis_has_value120;
+  uint32_t axis_time;
 
   uint32_t	 serial;
   struct window *focus;
@@ -99,6 +104,7 @@ typedef struct _WaylandConfig
   struct wl_shm		*shm;
   struct wl_seat		 *seat;
   struct wl_keyboard	     *keyboard;
+  struct wl_callback *deactivation_sync;
   struct xkb_compose_table *compose_table;
   struct xkb_compose_state *compose_state;
   NSString *composed_text;
@@ -125,6 +131,7 @@ typedef struct _WaylandConfig
   NSMutableDictionary *pending_work_areas;
   struct zxdg_output_manager_v1 *output_manager;
   struct xdg_activation_v1 *activation;
+  struct zxdg_importer_v2 *foreign_importer;
   struct wl_list output_list;
   int		 output_count;
   struct wl_list window_list;
@@ -168,6 +175,7 @@ typedef struct _WaylandConfig
   } xkb;
   int modifiers;
   struct window *keyboard_focus;
+  uint32_t keyboard_press_serial;
   NSTimer *repeat_timer;
   int repeat_rate, repeat_delay;
   uint32_t repeat_key;
@@ -255,6 +263,10 @@ struct window
   struct wp_viewport *viewport;
   struct nextspace_window_v1 *application_window;
   struct xdg_activation_token_v1 *activation_token;
+  char *pending_activation_name;
+  BOOL first_buffer_committed;
+  struct zxdg_imported_v2 *foreign_parent;
+  char *foreign_parent_name;
   char *preferred_output_name;
   struct wl_callback *frame_callback;
 };
@@ -281,10 +293,11 @@ void WaylandUpdateFrameMetrics(struct window *window);
 void WaylandSetupDecoration(struct window *window);
 struct ns_frame_extents WaylandFrameInsets(struct window *window);
 void WaylandUpdateTitleState(struct window *window);
+BOOL WaylandMenuActivationFallback(struct window *window);
 NSSize WaylandSurfaceSize(struct window *window);
 NSPoint WaylandSurfacePoint(struct window *window, NSPoint point);
 NSPoint WaylandSurfaceOrigin(struct window *window);
-void WaylandConfigureViewport(struct window *window, int width, int height);
+struct ns_pixel_rect WaylandConfigureViewport(struct window *window, int width, int height);
 void WaylandOutputsChanged(WaylandConfig *config);
 void WaylandSetupApplicationManager(WaylandConfig *config);
 void WaylandAbandonColorPick(WaylandConfig *config, int window_id);
@@ -293,7 +306,11 @@ void WaylandReportScreen(struct window *window);
 void WaylandSetPosition(struct window *window, float x, float y);
 void WaylandApplySizeHints(struct window *window);
 void WaylandCancelRepeat(WaylandConfig *config);
+void WaylandResetKeyboardState(WaylandConfig *config);
 void WaylandApplicationFocusChanged(WaylandConfig *config);
+void WaylandCancelDeactivation(WaylandConfig *config);
+BOOL WaylandHasPendingActivation(WaylandConfig *config);
+void WaylandBufferCommitted(struct window *window);
 NSArray *WaylandMimesForType(NSString *type);
 NSString *WaylandTypeForMime(const char *mime);
 void WaylandSetupPasteboard(WaylandConfig *config);

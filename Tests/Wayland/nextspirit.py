@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 import sys
 import tempfile
-from PIL import ImageChops
+from PIL import Image, ImageChops, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Packaging/Sources'))
 from nextspirit_art import NextSpiritArtwork, NextSpiritFolders
 
@@ -33,6 +33,14 @@ def run(pack, artifacts):
                 target = tuple(round(axis * size / maximum) for axis in master.size)
                 actual = artwork.render(name, target)
                 assert actual.size == target
+                if name == 'Network':
+                    alpha = actual.getchannel('A')
+                    for reflection in (ImageOps.mirror(alpha), ImageOps.flip(alpha),
+                                       alpha.transpose(Image.Transpose.TRANSPOSE)):
+                        assert ImageChops.difference(alpha, reflection).getbbox() is None
+                    # The same matte globe and lighting as the original WWW icon.
+                    expected = artwork.source_layers[name].resize(target, Image.Resampling.LANCZOS)
+                    assert actual.convert('RGB').tobytes() == expected.convert('RGB').tobytes()
                 if size == maximum:
                     assert actual.tobytes() == master.tobytes()
                 records.append(dict(state=name, size=size,

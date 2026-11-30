@@ -41,6 +41,42 @@ static void json_string(FILE *f, const char *s)
   fputc('"', f);
 }
 
+static uint32_t read_pixel(const char *address, bool opaque, bool swap_red_blue)
+{
+  uint32_t pixel;
+  memcpy(&pixel, address, sizeof(pixel));
+  if (swap_red_blue)
+    pixel = (pixel & 0xff00ff00) | ((pixel & 0x00ff0000) >> 16) | ((pixel & 0x000000ff) << 16);
+  return opaque ? pixel | 0xff000000 : pixel;
+}
+
+static void collect_pixels(const char *pixels, size_t stride, int width, int height,
+    uint32_t format, uint32_t samples[5], uint64_t counts[3], uint64_t *hash)
+{
+  bool opaque = format == DRM_FORMAT_XRGB8888 || format == DRM_FORMAT_XBGR8888;
+  bool swap_red_blue = format == DRM_FORMAT_ABGR8888 || format == DRM_FORMAT_XBGR8888;
+  for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+    samples[y*2+x] = read_pixel(pixels + stride * ((2*y+1) * height / 4) +
+      sizeof(uint32_t) * ((2*x+1) * width / 4), opaque, swap_red_blue);
+  }
+  samples[4] = read_pixel(pixels + stride * (height / 2) + sizeof(uint32_t) * (width / 2),
+    opaque, swap_red_blue);
+  if (!counts && !hash) return;
+
+  if (counts) counts[0] = counts[1] = counts[2] = 0;
+  if (hash) *hash = UINT64_C(14695981039346656037);
+  for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+    uint32_t pixel = read_pixel(pixels + stride * y + sizeof(uint32_t) * x, opaque, swap_red_blue);
+    if (counts) counts[pixel == 0xff000000 ? 0 : pixel == 0xff204080 ? 1 : 2]++;
+    if (hash) {
+      for (unsigned shift = 0; shift < 32; shift += 8) {
+        *hash ^= (pixel >> shift) & 255;
+        *hash *= UINT64_C(1099511628211);
+      }
+    }
+  }
+}
+
 static bool read_buffer_pixels(struct wlr_buffer *buffer, uint32_t samples[5], uint64_t counts[3], uint64_t *hash)
 {
   struct wlr_client_buffer *client = buffer ? wlr_client_buffer_get(buffer) : NULL;
@@ -49,34 +85,35 @@ static bool read_buffer_pixels(struct wlr_buffer *buffer, uint32_t samples[5], u
   bool valid = false;
   if (buffer && wlr_buffer_begin_data_ptr_access(buffer, WLR_BUFFER_DATA_PTR_ACCESS_READ, &pixels, &format, &stride)) {
     if (format == DRM_FORMAT_ARGB8888 || format == DRM_FORMAT_XRGB8888) {
-      for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
-        memcpy(&samples[y*2+x], (char *)pixels + stride * ((2*y+1) * buffer->height / 4) +
-          sizeof(uint32_t) * ((2*x+1) * buffer->width / 4), sizeof(uint32_t));
-      }
-      memcpy(&samples[4], (char *)pixels + stride * (buffer->height / 2) +
-        sizeof(uint32_t) * (buffer->width / 2), sizeof(uint32_t));
-      if (format == DRM_FORMAT_XRGB8888) for (int i = 0; i < 5; i++) samples[i] |= 0xff000000;
-      if (counts || hash) {
-        if (counts) counts[0] = counts[1] = counts[2] = 0;
-        if (hash) *hash = UINT64_C(14695981039346656037);
-        for (int y = 0; y < buffer->height; y++) for (int x = 0; x < buffer->width; x++) {
-          uint32_t pixel;
-          memcpy(&pixel, (char *)pixels + stride * y + sizeof(uint32_t) * x, sizeof(pixel));
-          if (format == DRM_FORMAT_XRGB8888) pixel |= 0xff000000;
-          if (counts) counts[pixel == 0xff000000 ? 0 : pixel == 0xff204080 ? 1 : 2]++;
-          if (hash) {
-            for (unsigned shift = 0; shift < 32; shift += 8) {
-              *hash ^= (pixel >> shift) & 255;
-              *hash *= UINT64_C(1099511628211);
-            }
-          }
-        }
-      }
+      collect_pixels(pixels, stride, buffer->width, buffer->height, format, samples, counts, hash);
       valid = true;
     }
     wlr_buffer_end_data_ptr_access(buffer);
   }
   return valid;
+}
+
+static bool read_gpu_output_pixels(struct nextspace_output *output, struct wlr_buffer *buffer)
+{
+  if (!buffer || buffer->width <= 0 || buffer->height <= 0 ||
+      (size_t)buffer->width > UINT32_MAX / sizeof(uint32_t)) return false;
+  uint32_t stride = (uint32_t)buffer->width * sizeof(uint32_t);
+  if ((size_t)buffer->height > SIZE_MAX / stride) return false;
+  void *pixels = malloc((size_t)stride * buffer->height);
+  if (!pixels) return false;
+
+  struct wlr_texture *texture = wlr_texture_from_buffer(output->server->renderer, buffer);
+  uint32_t format = texture ? wlr_texture_preferred_read_format(texture) : DRM_FORMAT_INVALID;
+  if (format != DRM_FORMAT_XRGB8888 && format != DRM_FORMAT_ARGB8888 &&
+      format != DRM_FORMAT_XBGR8888 && format != DRM_FORMAT_ABGR8888) format = DRM_FORMAT_XRGB8888;
+  bool ok = texture && wlr_texture_read_pixels(texture, &(struct wlr_texture_read_pixels_options){
+    .data = pixels, .format = format, .stride = stride,
+  });
+  wlr_texture_destroy(texture);
+  if (ok) collect_pixels(pixels, stride, buffer->width, buffer->height, format,
+    output->samples, output->pixel_counts, NULL);
+  free(pixels);
+  return ok;
 }
 
 static bool read_buffer_samples(struct wlr_buffer *buffer, uint32_t samples[5])
@@ -325,6 +362,9 @@ static int control_ready(int fd, uint32_t mask, void *data)
       fprintf(f, "%s{\"id\":%u,\"title\":", first ? "" : ",", t->id); first = false;
       json_string(f, view_title(t));
       fputs(",\"app_id\":", f); json_string(f, view_app_id(t));
+      struct nextspace_toplevel *parent = t->xdg_toplevel && t->xdg_toplevel->parent ?
+        view_for_surface(server, t->xdg_toplevel->parent->base->surface) : NULL;
+      fprintf(f, ",\"parent_id\":%u", parent ? parent->id : 0);
       fprintf(f, ",\"pid\":%d", view_pid(t));
       fprintf(f, ",\"legacy\":false,\"level\":%d", t->level);
       fprintf(f, ",\"minimized\":%s", t->minimized ? "true" : "false");
@@ -343,6 +383,11 @@ static int control_ready(int fd, uint32_t mask, void *data)
       fprintf(f, ",\"accepts_focus\":%s,\"focused\":%s",
         !t->application_window || t->application_window->accepts_focus ? "true" : "false",
         server->seat->keyboard_state.focused_surface == view_surface(t) ? "true" : "false");
+      fprintf(f, ",\"activation_fallback\":%s",
+        t->application_window && t->application_window->activation_fallback ? "true" : "false");
+      struct nextspace_appmenu *appmenu = appmenu_for_surface(server, view_surface(t));
+      fprintf(f, ",\"appmenu_service\":"); json_string(f, appmenu && appmenu->service ? appmenu->service : "");
+      fprintf(f, ",\"appmenu_path\":"); json_string(f, appmenu && appmenu->path ? appmenu->path : "");
       struct wlr_box geometry;
       view_geometry(t, &geometry);
       fprintf(f, ",\"frame_width\":%d,\"frame_height\":%d,\"server_decorated\":%s",
@@ -401,22 +446,28 @@ static int control_ready(int fd, uint32_t mask, void *data)
     process_cursor_motion(server, now.tv_sec * 1000 + now.tv_nsec / 1000000);
     wlr_seat_pointer_notify_frame(server->seat);
     fputs("{\"ok\":true}", f);
-  } else if (strncmp(command, "button ", 7) == 0) {
-    unsigned state;
-    bool click = sscanf(command, "button %u %c", &id, &extra) == 1;
+  } else if (strncmp(command, "button ", 7) == 0 || strncmp(command, "clicks ", 7) == 0) {
+    unsigned state = 0, count = 1;
+    bool sequence = sscanf(command, "clicks %u %u %c", &id, &count, &extra) == 2 && count >= 1 && count <= 3;
+    bool click = sequence || sscanf(command, "button %u %c", &id, &extra) == 1;
     bool ok = (click || (sscanf(command, "button %u %u %c", &id, &state, &extra) == 2 && state <= 1)) && id <= 767;
+    uint32_t timestamp = 0;
     if (ok) {
       struct timespec now;
       clock_gettime(CLOCK_MONOTONIC, &now);
-      for (unsigned i = 0; i < (click ? 2u : 1u); i++) {
+      timestamp = now.tv_sec * 1000 + now.tv_nsec / 1000000;
+      /* One requested gesture keeps its input timestamps together even if a
+         rendered frame delays the next control request. AppKit still derives
+         click counts using its original timing and movement policy. */
+      for (unsigned i = 0; i < (click ? 2u * count : 1u); i++) {
         struct wlr_pointer_button_event event = {
-          .button = id, .state = click ? (i ? WL_POINTER_BUTTON_STATE_RELEASED : WL_POINTER_BUTTON_STATE_PRESSED) : state,
-          .time_msec = now.tv_sec * 1000 + now.tv_nsec / 1000000 + i};
+          .button = id, .state = click ? ((i & 1) ? WL_POINTER_BUTTON_STATE_RELEASED : WL_POINTER_BUTTON_STATE_PRESSED) : state,
+          .time_msec = timestamp + i};
         server_cursor_button(&server->cursor_button, &event);
       }
       wlr_seat_pointer_notify_frame(server->seat);
     }
-    fprintf(f, "{\"ok\":%s}", ok ? "true" : "false");
+    fprintf(f, "{\"ok\":%s,\"event_time_msec\":%u}", ok ? "true" : "false", timestamp);
   } else if (sscanf(command, "scroll %d %c", &y, &extra) == 1 ||
       sscanf(command, "scroll-v120 %d %c", &y, &extra) == 1) {
     bool high_resolution = strncmp(command, "scroll-v120 ", 12) == 0;

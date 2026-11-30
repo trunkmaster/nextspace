@@ -1,0 +1,35 @@
+surface	control	qualification
+Applications	GHex name, icon, launch and running icon	pass
+Window	Native close and Command+Q	pass
+Window	Window menu, resize and other frame gestures	untested
+Main toolbar	Open, Save icon and Find shortcut button	untested
+Detached menu	New, Revert, Print and Print Preview	untested
+Detached menu	Save As, Find and Replace, Jump to Byte and Preferences	pass
+Detached menu	Marks, Tools, Help, Keyboard Shortcuts and About	untested
+Edit	Undo, Redo, Cut, Copy, Paste, Delete and selection actions	untested
+Hex document	Custom ASCII, hex and offset display and cursor navigation	pass
+Hex document	Byte editing, selection ranges and clipboard contents	untested
+Hex document	Native scrollbar wheel and thumb at 100%	pass
+Hex document	Conversions pane and insert/overwrite control	untested
+Find and Replace	Text/hex input, Find Next and Previous	pass
+Find and Replace	Replace and Replace All	untested
+Find and Replace	Clear field and repeat menu dismissal	pass
+Find and Replace	Options popup, Ignore case and Escape	pass
+Find and Replace	Regex and Show dropdown options	untested
+Jump to Byte	Offset field and actual jump	pass
+Jump to Byte	Out-of-range and invalid input errors	untested
+Jump to Byte	Entry context menu and Escape	pass
+Native Open and Save As	Path and filename controls, Cancel and Escape	pass
+Native Open and Save As	Select All, Copy, Cut and Paste	pass
+Native Open and Save As	Home/bookmarks and secondary browser controls	untested
+Native Save As	Write owned file and compare exact bytes	pass
+Native Save As	Overflowing browser scrollbar wheel and thumb	pass
+Preferences	Native frame and close; Display and Printing tabs	pass
+Preferences	Show offsets and Group data as	pass
+Preferences	Preferences search, dark mode and system default changes	untested
+Preferences	Data font, Header font and alternating shaded rows	untested
+Font chooser	Open, Cancel, enabled and disabled Select	pass
+Font chooser	Search, font choices, preview and scroll	pass
+Font chooser	Size controls, filter choices and applying selected font	untested
+Font chooser	Repeated title text	fail
+About, Tools and Marks	Nested pages and application-specific controls	untested

@@ -37,6 +37,9 @@
 #include "CoreFoundationBridge.h"
 #import "Session.h"
 #import "WindowManager.h"
+#if NEXTSPACE_BUILD_WAYLAND
+#import "WSApplicationsPanel.h"
+#endif
 
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
@@ -220,6 +223,8 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
     [launcher deactivate];
     [launcher release];
   }
+  [applicationsPanel release];
+  applicationsPanel = nil;
 
   // Viewers
   for (FileViewer *fv in _fvs) {
@@ -589,6 +594,25 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   // Fill menu 'View' with file viewers
   [self _loadViewMenu:[viewMenuItem submenu]];
 
+#if NEXTSPACE_BUILD_WAYLAND
+  NSMenu *menu = [NSApp mainMenu];
+  NSMenuItem *applications = [[NSMenuItem alloc] initWithTitle:NSLocalizedString(@"Applications", @"")
+    action:@selector(showApplications:) keyEquivalent:@""];
+  [applications setTarget:self];
+  [menu insertItem:applications atIndex:MIN(1, [menu numberOfItems])];
+  [applications release];
+
+  NSInteger logoutIndex = [menu indexOfItemWithTarget:nil andAction:@selector(terminate:)];
+  if (logoutIndex >= 0) {
+    id<NSMenuItem> lock = [menu insertItemWithTitle:NSLocalizedString(@"Lock Screen", @"")
+                                            action:@selector(lockScreen:)
+                                     keyEquivalent:@"q"
+                                           atIndex:logoutIndex];
+    [lock setKeyEquivalentModifierMask:NSControlKeyMask | NSCommandKeyMask];
+    [lock setTarget:self];
+  }
+#endif
+
   // File Viewers and Console
   fileViewers = [[NSMutableArray alloc] init];
 
@@ -651,6 +675,13 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   [self _restoreWindows];
   [[NSApp mainMenu] display];
 }
+
+#if NEXTSPACE_BUILD_WAYLAND
+- (void)lockScreen:(id)sender
+{
+  [WSCurrentWindowManager() lockScreen];
+}
+#endif
 
 // Log Out -
 // close all running applications, close all windows and panels, unmount all
@@ -1166,6 +1197,14 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   [launcher activate];
 }
 
+#if NEXTSPACE_BUILD_WAYLAND
+- (void)showApplications:(id)sender
+{
+  if (!applicationsPanel) applicationsPanel = [[WSApplicationsPanel alloc] init];
+  [applicationsPanel show];
+}
+#endif
+
 // Dock
 - (void)setDockVisibility:(id)sender
 {
@@ -1228,6 +1267,10 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 
   if (_isQuitting != NO)
     return NO;
+
+#if NEXTSPACE_BUILD_WAYLAND
+  if ([menuItem action] == @selector(lockScreen:)) return [WSCurrentWindowManager() canLockScreen];
+#endif
 
   fileViewer = [self fileViewerForWindow:[NSApp keyWindow]];
 

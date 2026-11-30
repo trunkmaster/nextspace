@@ -23,11 +23,13 @@
 #import "Application.h"
 #import "Session.h"
 #import "WSShellConnection.h"
+#import "WSNativeMenuConnection.h"
 #include <unistd.h>
 #include <stdlib.h>
 
 WorkspaceExitCode ws_quit_code = WSLogoutOnQuit;
 int ws_shell_descriptor = -1;
+int ws_native_menu_descriptor = -1;
 
 void WSUncaughtExceptionHandler(NSException *e)
 {
@@ -75,6 +77,7 @@ int main(int argc, const char **argv)
     fprintf(stderr, "[Workspace] A private session shell connection is required.\n");
     [pool drain]; return 1;
   }
+  ws_native_menu_descriptor = WSConsumeNativeMenuDescriptor();
   fprintf(stderr, "=== Workspace initialized! ===\n");
   dispatch_sync(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
     NSSetUncaughtExceptionHandler(WSUncaughtExceptionHandler);
@@ -86,6 +89,7 @@ int main(int argc, const char **argv)
   });
   fprintf(stderr, "=== Workspace finished with exit code: %i ===\n", ws_quit_code);
   if (ws_shell_descriptor >= 0) close(ws_shell_descriptor);
+  if (ws_native_menu_descriptor >= 0) close(ws_native_menu_descriptor);
   [pool drain];
   return ws_quit_code;
 }

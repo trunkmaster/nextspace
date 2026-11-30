@@ -70,10 +70,19 @@ def run(compositor, application, systemkit, workspace_probe, density_probe, arti
                 assert query.returncode==0,query.stderr
                 state=json.loads(query.stdout)
                 assert len(state['inputs'])==2,state
+                assert not state['field_artwork_visible'],state
+                restart_x,restart_y,restart_width,restart_height=state['buttons']['restart']['base']
+                power_x,power_y,power_width,power_height=state['buttons']['power']['base']
+                submit_x,submit_y,submit_width,submit_height=state['submit']
+                assert restart_x+restart_width < power_x and power_x+power_width < window['width']/2,state
+                assert submit_x > window['width']/2 and submit_x+submit_width < window['width'],state
+                password_x,password_y,password_width,_=min(state['inputs'],key=lambda field:field[1])
+                assert submit_y+submit_height < password_y,state
+                pixel=120/scale
+                assert abs(submit_x+submit_width-password_x-password_width)<=pixel,state
+                for y,height in ((restart_y,restart_height),(power_y,power_height)):
+                    assert abs(submit_y-y)<=pixel and abs(submit_height-height)<=pixel,state
                 (directory/'state.json').write_text(json.dumps(state,indent=2)+'\n')
-                assert state['representations']==[[328,63],[410,79],[492,95],[574,110],[656,126]],state
-                assert all(math.isclose(a,b,abs_tol=.00001) for a,b in zip(state['logical'],(328,63)))
-                assert state['frame_style']==0,state
                 buttons=[]
                 for name in ('power','restart'):
                     for key,suffix in (('image','up'),('alternateImage','down')):
@@ -91,8 +100,6 @@ def run(compositor, application, systemkit, workspace_probe, density_probe, arti
                 for name,data in zip(('application','compositor'),runtime):
                     (directory/(name+'-runtime.json')).write_text(json.dumps(data,indent=2)+'\n')
                 with Image.open(capture) as image:background=image.convert('RGBA')
-                with Image.open(images/'Fields.tiff') as image:
-                    image.seek((120,150,180,210,240).index(scale));reference=image.convert('RGBA')
                 x,y,width,height=state['base'];factor=scale/120
                 px,py,pw,ph=state['panel_base']
                 with Image.open(images/'Panel.tiff') as image:
@@ -104,14 +111,11 @@ def run(compositor, application, systemkit, workspace_probe, density_probe, arti
                     clip=(px*factor,(window['height']-py-ph)*factor,pw*factor,ph*factor))
                 panel_result=check_panel_pixels(background,backdrop,state,window,directory,scale)
                 origin=(x*factor,(window['height']-y-height)*factor)
-                expected=placed_reference(reference,origin,backdrop,directory,scale,
-                    size=(width*factor,height*factor),pad=True,opacity=1 if state['enabled'] else .5)
                 left,top=math.floor(origin[0]),math.floor(origin[1])
                 box=(left,top,math.ceil(origin[0]+width*factor),math.ceil(origin[1]+height*factor))
-                actual=background.crop(box);expected=expected.crop(box)
+                actual=background.crop(box);expected=backdrop.crop(box)
                 mask=Image.new('1',actual.size,1);draw=ImageDraw.Draw(mask)
-                # Text fields and their caret overlay the background image.
-                # Their separate rendering checks remain outside this asset test.
+                # Bare panel pixels separate the two native fields.
                 for ix,iy,iw,ih in state['inputs']:
                     bounds=(math.floor(ix*factor)-left-1,math.floor((window['height']-iy-ih)*factor)-top-1,
                         math.ceil((ix+iw)*factor)-left+1,math.ceil((window['height']-iy)*factor)-top+1)
@@ -125,7 +129,7 @@ def run(compositor, application, systemkit, workspace_probe, density_probe, arti
                 label_info=state['labels']
                 assert label_info['representations']==[[115,63],[144,79],[173,95],[201,110],[230,126]],label_info
                 assert label_info['logical']==[115,63] and label_info['frame_style']==0,label_info
-                with Image.open(images/'FieldNames.tiff') as image:
+                with Image.open(images/'UserFieldLabels.tiff') as image:
                     image.seek((120,150,180,210,240).index(scale));label_image=image.convert('RGBA')
                 label_expected,label_box=placed_artwork(label_image,label_info,window,backdrop,directory,scale)
                 label_result=exact_artwork_region(background,label_expected,label_box,directory,'labels')
@@ -176,6 +180,7 @@ def run(compositor, application, systemkit, workspace_probe, density_probe, arti
                 records.append(dict(scale=scale,window=window,state=state,maximum_channel_difference=maximum,
                     display_unset=True,panel=panel_result,labels=label_result,button_cases=button_cases,
                     tested_pixels=sum(byte.bit_count() for byte in mask.tobytes()),button_assignments=buttons))
+                return (submit_x+submit_width/2,window['height']-submit_y-submit_height/2)
             greeter(compositor,application,systemkit,directory,density,False,False,False,
                 account=account,artwork_check=check)
     assert len(records)==5

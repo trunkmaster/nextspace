@@ -4,9 +4,21 @@ set -eu
 bindir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 export PATH="$bindir:${PATH:-/usr/local/bin:/usr/bin:/bin}" XDG_SESSION_CLASS=user
 unset GREETD_SOCK
+if [ -r "$bindir/../lib/nextspace-scrollbars/session.sh" ]; then
+  . "$bindir/../lib/nextspace-scrollbars/session.sh"
+fi
 
 if [ "$#" -eq 0 ]; then
   set -- --locker "$bindir/nextspace-wayland-locker" --capture-backend "$bindir/nextspace-wayland-capture" \
     -- /usr/NextSpace/Apps/Workspace.app/Workspace
+fi
+if [ "${NEXTSPACE_NATIVE_UI:-on}" != off ] && [ -x "$bindir/nextspace-native-ui-host" ]; then
+  set -- --native-ui-host "$bindir/nextspace-native-ui-host" "$@"
+fi
+if [ "${NEXTSPACE_TOSHY:-off}" = on ] && [ -x "$bindir/nextspace-toshy" ]; then
+  set -- --shortcut-mapper "$bindir/nextspace-toshy" "$@"
+fi
+if [ -x /usr/libexec/polkit-mate-authentication-agent-1 ]; then
+  set -- --authentication-agent /usr/libexec/polkit-mate-authentication-agent-1 "$@"
 fi
 exec "$bindir/nextspace-session" --private-bus --session-hook "$bindir/nextspace-session-hook" "$@"

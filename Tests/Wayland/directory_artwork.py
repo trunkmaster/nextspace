@@ -16,7 +16,7 @@ from vector_art import Artwork
 
 
 def run(command, env, application, probe, density_probe, art, owner, artifacts,
-        neighbors, source_window, drag_log, drag_source, desktopkit_resources):
+        neighbors, source_window, drag_log, drag_source, desktopkit_resources, *, root_writable):
     artifacts.mkdir(parents=True)
     repository = Path(__file__).resolve().parents[2]
     fidelity = verify(art, repository)
@@ -74,6 +74,7 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts,
                 w = window(state)
                 assert command(f"move {w['id']} {target['x']+240} {target['y']+100}")['ok']
                 until(lambda: window(state)['preferred_scale'] == density, 'directory icon density')
+                accepts_drop = role != 'root' or root_writable
                 for phase in ('closed', 'hover', 'restored'):
                     directory = sample/phase
                     directory.mkdir()
@@ -94,6 +95,8 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts,
                         (directory/'target-hit.json').write_text(json.dumps(hit, indent=2)+'\n')
                         assert hit['id'] == w['id']
                         assert command(f'pointer {x} {y}')['ok']
+                        until(lambda: command('drag-state')['target'] == w['id'],
+                            f'{role} directory receives the drag')
                     elif phase == 'restored':
                         assert command('key 1 1')['ok'] and command('key 1 0')['ok']
                         until(lambda: not command('drag-state')['active'], 'directory drag cancels')
@@ -102,8 +105,12 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts,
                         event = [r for r in read_json_lines(drag_log) if r['event'] == 'drag-end'][-1]
                         assert not event['action']
                         drags.append(dict(role=role, density=density, begin_index=began, end_index=ended, event=event))
-                    renderer, symbol, filename = (open_art, open_symbol, open_name) if phase == 'hover' else (closed_art, closed_symbol, closed_name)
-                    state = until(lambda: (lambda s: s if Path(s['images'][0]['resource']).name == filename else None)(query(arguments)), 'production directory icon transition')
+                    if phase == 'hover' and accepts_drop:
+                        renderer, symbol, filename = open_art, open_symbol, open_name
+                    else:
+                        renderer, symbol, filename = closed_art, closed_symbol, closed_name
+                    state = until(lambda: (lambda s: s if Path(s['images'][0]['resource']).name == filename else None)(query(arguments)),
+                        f'{role} directory icon at {density} during {phase}: {filename}')
                     capture = Path(env['NEXTSPACE_WAYLAND_CAPTURE_DIR'])/f"window-{state['window']}-{density}.png"
                     capture.unlink(missing_ok=True)
                     state = query(arguments)
@@ -125,7 +132,8 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts,
                     drag = command('drag-state')
                     assert drag['active'] == (phase == 'hover')
                     if phase == 'hover':
-                        assert drag['target'] == w['id'] and drag['action'] == 1
+                        assert drag['target'] == w['id']
+                        assert drag['accepted'] == accepts_drop and drag['action'] == int(accepts_drop), drag
                     cases.append(dict(role=role, density=density, phase=phase, symbol=symbol, state=state,
                                       window=w, comparison=comparison, drag=drag))
                     (artifacts/'cases.json').write_text(json.dumps(cases, indent=2)+'\n')
@@ -136,7 +144,8 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts,
         command('button 272 0')
         assert command(f"test-scale {target['name']} {target['scale']} 15000")['ok'] and command('confirm')['ok']
     result = dict(passed=True, source_fidelity=fidelity, native_image_comparisons=len(cases),
-                  actual_file_drag_cancellations=len(drags), source_file_preserved=True, drags=drags,
+                  actual_file_drag_cancellations=len(drags), root_writable=root_writable,
+                  source_file_preserved=True, drags=drags,
                   cases=cases, resources=resources, full_plan_complete=False)
     (artifacts/'result.json').write_text(json.dumps(result, indent=2)+'\n')
     print('Directory states: 45 native canvases and 15 real drag cancellations PASS', flush=True)

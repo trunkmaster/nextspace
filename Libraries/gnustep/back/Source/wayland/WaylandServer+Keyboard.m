@@ -45,15 +45,50 @@ void WaylandCancelRepeat(WaylandConfig *config)
   [config->composed_text release]; config->composed_text = nil;
 }
 
-void WaylandApplicationFocusChanged(WaylandConfig *config)
+void WaylandResetKeyboardState(WaylandConfig *config)
+{
+  WaylandCancelRepeat(config);
+  memset(config->xkb.keys_down, 0, sizeof(config->xkb.keys_down));
+  memset(config->composed_keys, 0, sizeof(config->composed_keys));
+  if (config->xkb.state) xkb_state_update_mask(config->xkb.state, 0, 0, 0, 0, 0, 0);
+  if (config->compose_state) xkb_compose_state_reset(config->compose_state);
+  config->modifiers = 0;
+}
+
+void WaylandCancelDeactivation(WaylandConfig *config)
 {
   WaylandServer *server = (WaylandServer *)GSCurrentServer();
   [NSObject cancelPreviousPerformRequestsWithTarget:server selector:@selector(deactivateIfUnfocused:) object:nil];
-  if (!config->keyboard_focus)
+  [NSObject cancelPreviousPerformRequestsWithTarget:server selector:@selector(finishDeactivationIfUnfocused:) object:nil];
+  if (config->deactivation_sync) {
+    wl_callback_destroy(config->deactivation_sync);
+    config->deactivation_sync = NULL;
+  }
+}
+
+void WaylandApplicationFocusChanged(WaylandConfig *config)
+{
+  WaylandServer *server = (WaylandServer *)GSCurrentServer();
+  WaylandCancelDeactivation(config);
+  if (config->keyboard_focus) return;
+  WaylandPasteboardFocusLost(config);
+  if (!WaylandHasPendingActivation(config))
     [server performSelector:@selector(deactivateIfUnfocused:) withObject:nil afterDelay:0
       inModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode, NSConnectionReplyMode,
         NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil]];
 }
+
+static void deactivation_sync_done(void *data, struct wl_callback *callback, uint32_t serial)
+{
+  WaylandConfig *config = data;
+  wl_callback_destroy(callback);
+  config->deactivation_sync = NULL;
+  if (!config->keyboard_focus&&!WaylandHasPendingActivation(config))
+    [(WaylandServer *)GSCurrentServer() performSelector:@selector(finishDeactivationIfUnfocused:)
+      withObject:nil afterDelay:0 inModes:[NSArray arrayWithObjects:NSDefaultRunLoopMode,
+        NSConnectionReplyMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode, nil]];
+}
+static const struct wl_callback_listener deactivation_sync_listener = {.done = deactivation_sync_done};
 
 static void load_modifier_keys(WaylandConfig *config)
 {
@@ -207,6 +242,7 @@ keyboard_handle_enter(void *data, struct wl_keyboard *keyboard, uint32_t serial,
   update_modifiers(wlconfig);
   wlconfig->event_serial = serial;
   wlconfig->keyboard_focus = surface ? wl_surface_get_user_data(surface) : NULL;
+  wlconfig->keyboard_press_serial = 0;
   WaylandApplicationFocusChanged(wlconfig);
   if (wlconfig->keyboard_focus) {
     NSEvent *event = [NSEvent otherEventWithType:NSAppKitDefined location:NSZeroPoint
@@ -222,11 +258,11 @@ keyboard_handle_leave(void *data, struct wl_keyboard *keyboard, uint32_t serial,
 {
   WaylandConfig	*wlconfig = data;
   wlconfig->event_serial = serial;
-  WaylandCancelRepeat(wlconfig);
-  memset(wlconfig->xkb.keys_down, 0, sizeof(wlconfig->xkb.keys_down));
+  /* Pointer events can outlive keyboard focus. End the keyboard's logical
+     state before any of those events can read its modifier flags. */
+  WaylandResetKeyboardState(wlconfig);
   wlconfig->keyboard_focus = NULL;
-  if (wlconfig->compose_state) xkb_compose_state_reset(wlconfig->compose_state);
-  memset(wlconfig->composed_keys, 0, sizeof(wlconfig->composed_keys));
+  wlconfig->keyboard_press_serial = 0;
   WaylandApplicationFocusChanged(wlconfig);
   wlconfig->selection_serial = 0;
 }
@@ -328,7 +364,10 @@ static void keyboard_handle_key(void *data, struct wl_keyboard *keyboard, uint32
   WaylandConfig *config = data;
   config->event_serial = serial;
   BOOL pressed = state == WL_KEYBOARD_KEY_STATE_PRESSED;
-  if (pressed) WaylandPasteboardInput(config, serial);
+  if (pressed) {
+    config->keyboard_press_serial = serial;
+    WaylandPasteboardInput(config, serial);
+  }
   if (pressed && config->xkb.state && config->keyboard_focus) {
     xkb_keysym_t sym = xkb_state_key_get_one_sym(config->xkb.state, key + 8);
     if (sym == XKB_KEY_space || sym == XKB_KEY_Return || sym == XKB_KEY_KP_Enter) {
@@ -377,12 +416,24 @@ const struct wl_keyboard_listener keyboard_listener
 @implementation WaylandServer (KeyboardOps)
 - (void)deactivateIfUnfocused:(id)sender
 {
-  /* A leave/enter pair within this connection keeps the application active.
-     Real application deactivation runs outside protocol callbacks so AppKit
-     can resign key/main status and hide its menus or auxiliary panels safely. */
-  if (wlconfig && !wlconfig->keyboard_focus) {
-    WaylandPasteboardFocusLost(wlconfig);
-    if ([NSApp isActive]) [NSApp deactivate];
+  /* Observe acknowledgements of already queued activation requests before
+     deciding that a leave is still current. This is an asynchronous protocol
+     fence, not a delay or a second focus policy. */
+  if (wlconfig && !wlconfig->keyboard_focus && !WaylandHasPendingActivation(wlconfig) && !wlconfig->deactivation_sync) {
+    wlconfig->deactivation_sync = wl_display_sync(wlconfig->display);
+    wl_callback_add_listener(wlconfig->deactivation_sync, &deactivation_sync_listener, wlconfig);
+    wl_display_flush(wlconfig->display);
+  }
+}
+- (void)finishDeactivationIfUnfocused:(id)sender
+{
+  /* Keep AppKit resignation outside protocol callbacks. A new enter or
+     activation request cancels this pending completion. */
+  if (wlconfig && !wlconfig->keyboard_focus && !WaylandHasPendingActivation(wlconfig)) {
+    /* Embedded native components can present before AppKit consumes enter.
+     * Deliver the confirmed leave even if the application is still inactive;
+     * ordinary NSApplication already treats repeated deactivation as a no-op. */
+    [NSApp deactivate];
   }
 }
 - (NSArray *)keyboardLayoutNames

@@ -25,6 +25,26 @@ def at_density(window,scale):
         (window['width']*scale+60)//120,(window['height']*scale+60)//120)
 
 
+def click(command, x, y):
+    for event in (f'pointer {x} {y}', 'button 272 1', 'button 272 0'):
+        assert command(event)['ok'], event
+        time.sleep(.025)
+
+
+def choose_other_account(command, window):
+    assert command(f"pointer {window['x']+419} {window['y']+111}")['ok']
+    assert command('button 272 1')['ok']
+    menu = until(lambda: next(iter(command('popups')), None), 'Login account dropdown')
+    # Keep the opening press held until the pointer reaches Other.
+    x, y = menu['x']+menu['width']//2, menu['y']+menu['height']-11
+    assert command(f'hit {x} {y}')['popup']
+    assert command(f'pointer {x} {y}')['ok']
+    assert command('button 272 0')['ok']
+    until(lambda: any(item['pid']==window['pid'] and item['id']!=window['id'] and
+                      item['focused'] and item['visible'] for item in command('windows')),
+          'Other account prompt')
+
+
 def run(compositor, application, systemkit, artifacts, scale, extended, deadline, failure, account=None, artwork_check=None):
     assert systemkit.is_file(), 'The selected SystemKit library does not exist'
     uid,gid,home = account if account else (os.getuid(),os.getgid(),str(Path.home()))
@@ -100,10 +120,11 @@ def run(compositor, application, systemkit, artifacts, scale, extended, deadline
                     return result if result.size==(w['buffer_width'],w['buffer_height']) else None
                 except OSError:return None
             until(image,'real Login panel capture').save(artifacts/'login-panel.png')
+            submit_point = None
             if artwork_check is None:
                 check_panel(artifacts/'login-panel.png', application.parent/'Resources/Login.gorm', scale)
             else:
-                artwork_check(artifacts/'login-panel.png', application.parent/'Resources/Login.gorm', scale,
+                submit_point = artwork_check(artifacts/'login-panel.png', application.parent/'Resources/Login.gorm', scale,
                     env=env,identity=child_identity,window=w,compositor_pid=server.pid)
             # The UI test needs one panel image. Continuous PNG compression on
             # every animation frame is separate from interaction readiness.
@@ -124,15 +145,26 @@ def run(compositor, application, systemkit, artifacts, scale, extended, deadline
             def key(code):
                 assert command(f'key {code} 1')['ok'];time.sleep(.01)
                 assert command(f'key {code} 0')['ok'];time.sleep(.01)
-            for text in ('testuser','synthetic'):
-                for char in text:key(keys[char])
+            choose_other_account(command, w)
+            for char in 'testuser':key(keys[char])
+            key(28)
+            until(lambda: window()['focused'], 'password panel focused after account entry')
+            for char in 'synthetic':key(keys[char])
+            if submit_point is None:
                 key(28)
+            else:
+                click(command, round(w['x']+submit_point[0]), round(w['y']+submit_point[1]))
             responsive=None;dialog_scale=scale
             def error_dialog():
                 assert client.poll() is None
                 return next((p for p in command('windows') if p['pid']==client.pid and p['id']!=w['id'] and
                     p['visible'] and p['focused'] and at_density(p,dialog_scale)),None)
             if deadline:
+                # The peer is still waiting. Password and submit clicks must
+                # leave the attempt unchanged, including additional key input.
+                for event in (f"pointer {w['x']+170} {w['y']+145}", 'button 272 1', 'button 272 0'):
+                    assert command(event)['ok'], event
+                key(keys['x']); key(28)
                 changed_scale=180 if scale!=180 else 240
                 dialog_scale=changed_scale
                 assert command(f'test-scale {output} {changed_scale} 10000')['ok'];assert command('confirm')['ok']
@@ -180,9 +212,13 @@ def run(compositor, application, systemkit, artifacts, scale, extended, deadline
                 window=w,service=result,scale=scale,extended_conversation=extended,
                 deadline_recovery=deadline,responsive_during_authentication=responsive,
                 service_error_recovery=failure,post_authentication_transition_seconds=transition,
+                submit_input='pointer' if submit_point is not None else 'keyboard',
                 unprivileged_uid=uid,exited_successfully=not (deadline or failure)),indent=2)+'\n')
-            print('Native Login UI: '+('responsive deadline/focus recovery' if deadline else
-                ('literal service-error/focus recovery' if failure else 'real Gorm panel, keyboard authentication and session request'))+' PASS')
+            result_name = ('responsive deadline/focus recovery' if deadline else
+                'literal service-error/focus recovery' if failure else
+                'Log In click and session request' if submit_point is not None else
+                'keyboard authentication and session request')
+            print('Native Login UI: '+result_name+' PASS')
         finally:
             if client and client.poll() is None:client.terminate();client.wait(timeout=5)
             if server.poll() is None:control.sendall(b'quit');server.wait(timeout=5)

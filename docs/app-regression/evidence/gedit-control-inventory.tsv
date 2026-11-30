@@ -1,0 +1,13 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Main window	0/0	split pane			enabled	untested
+Main window	0/0/1/0/1	button	Close	click	enabled	untested
+Main window	0/0/1/1	button	Save	click	enabled	untested
+Main window	0/0/1/2	toggle button	Menu	click	enabled	untested
+Main window	0/0/1/4	button		click	enabled	untested
+Main window	0/0/1/5/0	button	Open	click	enabled	untested
+Main window	0/0/1/5/1	toggle button	Menu	click	enabled	untested
+Main window	0/1/0/0	split pane			enabled	untested
+Main window	0/1/0/0/1/0	split pane			enabled	untested
+Main window	0/1/0/0/1/0/0/0/0	page tab			disabled	untested
+Main window	0/1/0/0/1/0/0/0/0/0/0/0	scroll pane			enabled	untested
+Main window	0/1/0/0/1/0/0/0/0/0/0/0/0	text			enabled	untested

@@ -82,8 +82,6 @@ def main(args):
         device = Input(str(args.keyboard), str(args.pointer), root)
         record = {}
         try:
-            device.text(user + '\n')
-            time.sleep(0.2)
             device.text(secret + '\n')
             pid, env = until(lambda: actor('Workspace', user_account.pw_uid), 'ordinary PAM login starts installed Workspace', timeout=40)
             (root / 'user-environment.json').write_text(json.dumps({k: env.get(k) for k in ('HOME', 'USER', 'LOGNAME', 'SHELL', 'GNUSTEP_CONFIG_FILE', 'XDG_RUNTIME_DIR', 'XDG_SESSION_ID')}, indent=2) + '\n')
@@ -248,6 +246,11 @@ def main(args):
         run(['useradd', '--no-create-home', '--home-dir', str(user_home), '--shell', '/bin/sh', user])
         user_created = True
         user_account = pwd.getpwnam(user)
+        remembered = home / 'Library/Preferences/Login.plist'
+        remembered.parent.mkdir(parents=True)
+        remembered.write_bytes(plistlib.dumps(dict(NativeLastLoggedInUser=user)))
+        for directory in (remembered.parent.parent, remembered.parent, remembered):
+            os.chown(directory, account.pw_uid, account.pw_gid)
         user_home.mkdir(mode=448)
         os.chown(user_home, user_account.pw_uid, user_account.pw_gid)
         if args.user_hooks:
@@ -294,7 +297,8 @@ with open(sys.argv[2], 'a') as output:
         (root / 'login-preferences-original.json').write_text(json.dumps(dict(existed=pref_data is not None, mode=pref_mode, sha256=hashlib.sha256(pref_data).hexdigest() if pref_data is not None else None), indent=2) + '\n')
         pref_written = True
         pref.parent.mkdir(parents=True, exist_ok=True)
-        pref.write_bytes(plistlib.dumps(dict(NativeSessionCommand=['/bin/sh', '-c', 'exec ' + shlex.join(['/usr/bin/env', 'WAYLAND_DEBUG=client', 'LD_PRELOAD=' + str(args.stderr_trace.resolve()), 'NEXTSPACE_TEST_STDERR_DIR=' + str(trace_dir), 'WLR_RENDERER=pixman', 'LIBSEAT_BACKEND=logind', 'NEXTSPACE_WAYLAND_CAPTURE_DIR=' + str(user_capture), '/usr/NextSpace/bin/nextspace-wayland-session']) + ' >' + shlex.quote(str(user_capture / 'session.log')) + ' 2>&1'])))
+        pref.write_bytes(plistlib.dumps(dict(RememberLastLoggedInUser=True,
+            NativeSessionCommand=['/bin/sh', '-c', 'exec ' + shlex.join(['/usr/bin/env', 'WAYLAND_DEBUG=client', 'LD_PRELOAD=' + str(args.stderr_trace.resolve()), 'NEXTSPACE_TEST_STDERR_DIR=' + str(trace_dir), 'WLR_RENDERER=pixman', 'LIBSEAT_BACKEND=logind', 'NEXTSPACE_WAYLAND_CAPTURE_DIR=' + str(user_capture), '/usr/NextSpace/bin/nextspace-wayland-session']) + ' >' + shlex.quote(str(user_capture / 'session.log')) + ' 2>&1'])))
         pref.chmod(420)
         pref_written = True
         command = shlex.join(['/usr/bin/env', 'WLR_RENDERER=pixman', 'LIBSEAT_BACKEND=logind', 'NEXTSPACE_WAYLAND_CAPTURE_DIR=' + str(capture), '/usr/NextSpace/bin/nextspace-wayland-greeter'])

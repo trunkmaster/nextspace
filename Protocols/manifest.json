@@ -1,16 +1,42 @@
 {
   "schema": 1,
   "wlroots": {
-    "version": "0.18.2",
-    "debian_package": "0.18.2-3",
-    "source": "https://deb.debian.org/debian/pool/main/w/wlroots/wlroots_0.18.2.orig.tar.bz2",
-    "sha256": "a28061f7778f28f7be377fd4d6f0ebd58cb2a63b52460e9fde28e2ab43e80cab",
-    "patches": [
-      {
-        "path": "Packaging/Patches/wlroots-0.18.2-input-method-pending.patch",
-        "sha256": "f93549133b1daad467a217a936ebc6c0e9617341739d5da9ac39d4981d180b1b"
-      }
-    ]
+    "version": "0.20.2",
+    "archive": "wlroots-0.20.2.tar.bz2",
+    "source": "https://deb.debian.org/debian/pool/main/w/wlroots/wlroots_0.20.2.orig.tar.bz2",
+    "sha256": "20c37b521dc3054b6e9627b79bdd45fc716db9ebc58bdf97e57e84d04b04610f"
+  },
+  "pixman": {
+    "version": "0.46.4",
+    "archive": "pixman-0.46.4.tar.gz",
+    "source": "https://cairographics.org/releases/pixman-0.46.4.tar.gz",
+    "sha256": "d09c44ebc3bd5bee7021c79f922fe8fb2fb57f7320f55e97ff9914d2346a591c"
+  },
+  "wlroots_prerequisites": {
+    "wayland": {
+      "version": "1.26.0",
+      "archive": "wayland-1.26.0.tar.xz",
+      "source": "https://deb.debian.org/debian/pool/main/w/wayland/wayland_1.26.0.orig.tar.xz",
+      "sha256": "64176eaa46e4969903e286f8e5ef8331affc17fdf03ac9b58381d2b23162b7a3"
+    },
+    "wayland-protocols": {
+      "version": "1.47",
+      "archive": "wayland-protocols-1.47.tar.xz",
+      "source": "https://deb.debian.org/debian/pool/main/w/wayland-protocols/wayland-protocols_1.47.orig.tar.xz",
+      "sha256": "5fd4349bcbc9bab9a46f8cf77d1f434296a7a052c87440a094f63fcf62a58e20"
+    },
+    "libdrm": {
+      "version": "2.4.129",
+      "archive": "libdrm-2.4.129.tar.xz",
+      "source": "https://dri.freedesktop.org/libdrm/libdrm-2.4.129.tar.xz",
+      "sha256": "5978183f978d697e26a50ba066174964efb0ab97caa1ecaa1b861fbe5ddf77dc"
+    },
+    "libxkbcommon": {
+      "version": "1.13.1",
+      "archive": "libxkbcommon-1.13.1.tar.gz",
+      "source": "https://deb.debian.org/debian/pool/main/libx/libxkbcommon/libxkbcommon_1.13.1.orig.tar.gz",
+      "sha256": "6802621c81b674e468d2346a8f6d9a48ba5c154b72434a1c9e1a3eaa29f36fb5"
+    }
   },
   "gnustep_gui": {
     "tag": "gui-0_32_0",
@@ -51,14 +77,14 @@
     },
     {
       "path": "Libraries/gnustep/back/Source/wayland/protocols/nextspace-application-v1.xml",
-      "sha256": "68e2b3e45a4ba8c1d8a42a9058ab1bb7d410ef2d6962a48dc122beeec766739a",
-      "source": "NEXTSPACE application extension versions 1-8",
+      "sha256": "7c122bd02c884039d8e1cc59edcfe8e0e2109d1be179408db229be8fa0a9bd4f",
+      "source": "NEXTSPACE application extension versions 1-11",
       "license": "MIT"
     },
     {
       "path": "Protocols/nextspace-shell-v1.xml",
-      "sha256": "ac6b726c54b75ba5bac452bab79975a4b1c374317c01edcee53c2c7b6f18fe0f",
-      "source": "NEXTSPACE shell extension versions 1-17",
+      "sha256": "b0de984a18afdab2b581d7a22833707fa9daebc8b85af42b88ecd5877eb5ee8d",
+      "source": "NEXTSPACE shell extension versions 1-23",
       "license": "MIT"
     },
     {
@@ -100,6 +126,24 @@
       "path": "Protocols/wlr-screencopy-unstable-v1.xml",
       "sha256": "0f50f6187965b02782a12ba346ad950d6031454f6af6e1ac5b341a279ef16d56",
       "source": "wlroots 0.18.2 protocol/wlr-screencopy-unstable-v1.xml"
+    },
+    {
+      "path": "Protocols/appmenu.xml",
+      "sha256": "7d0251ee00d3d4bc7ee41e3cd1161beaf68a0c18c4f56f48ff1907a475846022",
+      "source": "KDE/plasma-wayland-protocols git blob 02a72f7ef4c8111a3703a49f4386d3d462a416b8",
+      "license": "MIT"
+    },
+    {
+      "path": "Protocols/server-decoration.xml",
+      "sha256": "483544f149ecb5739317b7aaaa902c8137526b0fe2b0b0023e72053d92aa3d6a",
+      "source": "wlroots 0.18.2 protocol/server-decoration.xml",
+      "license": "LGPL-2.1-or-later"
+    },
+    {
+      "path": "Protocols/xdg-dialog-v1.xml",
+      "sha256": "2822956bdf13d51848ff4b5e29c509028c1204c6e06262ee926b001f43a42dbb",
+      "source": "wayland-protocols staging/xdg-dialog/xdg-dialog-v1.xml",
+      "license": "MIT"
     }
   ],
   "desktop_portal": {

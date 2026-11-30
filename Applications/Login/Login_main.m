@@ -22,11 +22,15 @@
 #include <signal.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 #import <Foundation/Foundation.h>
 #import <AppKit/NSApplication.h>
 
 static volatile sig_atomic_t stopRequested = 0;
+static BOOL screenLock = NO;
+
+BOOL LoginIsScreenLock(void) { return screenLock; }
 
 static void handleSignal(int sig)
 {
@@ -71,13 +75,21 @@ static void watchStopRequests(void)
 int main(int argc, const char **argv)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
-  const char *socket = getenv("GREETD_SOCK");
+
+  for (int i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "--lock-screen") == 0) screenLock = YES;
+  }
+  const char *socket = getenv(screenLock ? "WAYLAND_SOCKET" : "GREETD_SOCK");
   if (!socket || !*socket) {
+    if (screenLock) {
+      fprintf(stderr, "Login: Lock Screen requires the private session connection.\n");
+      [pool release]; return 1;
+    }
     fprintf(stderr, "Login requires the native greeter session launcher.\n");
     [pool release]; return 1;
   }
   if (getuid() == 0 || geteuid() == 0) {
-    fprintf(stderr, "Login: the native greeter must run as an unprivileged account.\n");
+    fprintf(stderr, "Login: the native panel must run as an unprivileged account.\n");
     [pool release]; return 1;
   }
   signal(SIGQUIT, handleSignal);

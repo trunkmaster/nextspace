@@ -10,9 +10,10 @@ static void call(GDBusConnection *connection, const gchar *sender, const gchar *
 {
   GVariantBuilder values;
   g_variant_builder_init(&values, G_VARIANT_TYPE("a{ss}"));
-  const char *names[] = {"NEXTSPACE_SESSION_ID", "NEXTSPACE_GS_BACKEND", "WAYLAND_DISPLAY", "DISPLAY",
+  const char *names[] = {"NEXTSPACE_SESSION_ID", "NEXTSPACE_GS_BACKEND", "NEXTSPACE_NATIVE_UI_SOCKET", "WAYLAND_DISPLAY", "DISPLAY",
     "XAUTHORITY", "WAYLAND_SOCKET", "NEXTSPACE_SHELL_SOCKET", "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "XDG_SESSION_CLASS", "XDG_SESSION_DESKTOP",
-    "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "GREETD_SOCK", "DBUS_SESSION_BUS_ADDRESS", "DBUS_STARTER_BUS_TYPE", "XCURSOR_THEME"};
+    "XDG_CURRENT_DESKTOP", "XDG_MENU_PREFIX", "DESKTOP_SESSION", "GREETD_SOCK",
+    "DBUS_SESSION_BUS_ADDRESS", "DBUS_STARTER_BUS_TYPE", "XCURSOR_THEME"};
   for (unsigned i = 0; i < G_N_ELEMENTS(names); i++) {
     const char *value = g_getenv(names[i]);
     if (value) g_variant_builder_add(&values, "{ss}", names[i], value);
@@ -37,6 +38,8 @@ static void call(GDBusConnection *connection, const gchar *sender, const gchar *
 
 int main(int argc, char **argv)
 {
+  const char ready[] = "D-Bus activation probe started\n";
+  if (write(STDOUT_FILENO, ready, sizeof(ready) - 1) != sizeof(ready) - 1) return 4;
   gboolean stubborn = argc == 2 && strcmp(argv[1], "--stubborn") == 0;
   if (stubborn) signal(SIGTERM, SIG_IGN);
   GError *error = NULL;

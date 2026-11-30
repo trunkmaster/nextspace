@@ -33,6 +33,9 @@ cp "$repo/Tests/GNUstep-GUI/GNUmakefile" "$repo/Tests/GNUstep-GUI/NotificationCe
 . "$repo/Packaging/Sources/native-display.sh"
 copy_sources "$repo/Tests/GNUstep-GUI" "$build/fixture"
 cp "$repo/Applications/Workspace/WSShellConnection.h" "$repo/Applications/Workspace/WSShellConnection.m" "$build/fixture/"
+for name in WSNativeMenuConnection WSDesktopApplications; do
+  cp "$repo/Applications/Workspace/$name.h" "$repo/Applications/Workspace/$name.m" "$build/fixture/"
+done
 cp "$repo/Frameworks/SystemKit/OSESessionSettings.h" "$build/fixture/"
 cp "$repo/Applications/Workspace/WSDockSettings.h" "$repo/Applications/Workspace/WSDockSettings.m" "$build/fixture/"
 cp "$repo/Applications/Login/GreetdClient.h" "$repo/Applications/Login/GreetdClient.m" \
@@ -103,16 +106,17 @@ python3 "$repo/Tests/Wayland/pasteboard.py" --server "$build/back/Tools/obj/gpbs
 python3 "$repo/Tests/Wayland/wlroots.py" "$repo" "$build" > "$build/wlroots-build.log" 2>&1 || {
   tail -60 "$build/wlroots-build.log"; exit 1;
 }
-wlroots_libdir=$(pkg-config --variable=libdir wlroots-0.18)
-test "$(pkg-config --variable=prefix wlroots-0.18)" = /usr/local
-# The distro GNUstep environment also adds its system library directory. Keep
-# the qualified dependency ahead of that unpatched library at runtime.
-export LD_LIBRARY_PATH="$wlroots_libdir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+PKG_CONFIG_PATH=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["pkgconfig"])' \
+  "$build/wlroots-build.json")
+export PKG_CONFIG_PATH
+wlroots_libdir=$(pkg-config --variable=libdir wlroots-0.20)
 if [ ! -d "$build/compositor" ]; then
-  meson setup "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true
+  meson setup "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true \
+    -Dwlroots_rpath="$wlroots_libdir"
 else
   # A restored source snapshot can be older than cached generated headers.
-  meson setup --wipe "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true
+  meson setup --wipe "$build/compositor" "$repo/Applications/Compositor" -Dcomparators=true \
+    -Dwlroots_rpath="$wlroots_libdir"
 fi
 # Installed fixtures retain the same pinned library as the build directory.
 meson configure "$build/compositor" -Dwlroots_rpath="$wlroots_libdir"
@@ -163,10 +167,10 @@ PY
 printf '%s\n' "$installed_bin" > "$build/results/installed-session-bin.txt"
 if [ "${NEXTSPACE_TEST_LOCK_PAM:-0}" = 1 ]; then
   python3 "$repo/Tests/Wayland/lock_pam.py" --supervisor "$installed_bin/nextspace-session" \
-    --compositor "$installed_bin/nextspace-compositor" --locker "$installed_bin/nextspace-wayland-locker" \
+    --compositor "$installed_bin/nextspace-compositor" --locker /usr/bin/swaylock \
     --disposable-container --artifacts "$build/results/session-lock-pam"
   python3 "$repo/Tests/Wayland/lock_pam.py" --supervisor "$installed_bin/nextspace-session" \
-    --compositor "$installed_bin/nextspace-compositor" --locker "$installed_bin/nextspace-wayland-locker" \
+    --compositor "$installed_bin/nextspace-compositor" --locker /usr/bin/swaylock \
     --logind-probe "$build/compositor/logind-service-probe" --disposable-container \
     --artifacts "$build/results/session-lock-logind"
 fi

@@ -108,7 +108,7 @@ handle_global(void *data, struct wl_registry *registry, uint32_t name,
   NSDebugLog(@"wayland: registering interface '%s'", interface);
   if (strcmp(interface, nextspace_application_v1_interface.name) == 0)
   {
-      wlconfig->application_manager = wl_registry_bind(registry, name, &nextspace_application_v1_interface, MIN(version, 8));
+      wlconfig->application_manager = wl_registry_bind(registry, name, &nextspace_application_v1_interface, MIN(version, 11));
     WaylandSetupApplicationManager(wlconfig);
   }
   else if (strcmp(interface, wp_fractional_scale_manager_v1_interface.name) == 0)
@@ -118,6 +118,8 @@ handle_global(void *data, struct wl_registry *registry, uint32_t name,
     wlconfig->viewporter = wl_registry_bind(registry, name, &wp_viewporter_interface, 1);
   else if (strcmp(interface, xdg_activation_v1_interface.name) == 0)
     wlconfig->activation = wl_registry_bind(registry, name, &xdg_activation_v1_interface, 1);
+  else if (strcmp(interface, zxdg_importer_v2_interface.name) == 0)
+    wlconfig->foreign_importer = wl_registry_bind(registry, name, &zxdg_importer_v2_interface, 1);
   else if (strcmp(interface, zwp_primary_selection_device_manager_v1_interface.name) == 0)
     wlconfig->primary_manager = wl_registry_bind(registry, name, &zwp_primary_selection_device_manager_v1_interface, 1);
   else if (strcmp(interface, zxdg_decoration_manager_v1_interface.name) == 0)
@@ -177,7 +179,11 @@ handle_global(void *data, struct wl_registry *registry, uint32_t name,
   else if (strcmp(interface, wl_seat_interface.name) == 0)
     {
       wlconfig->pointer.wlpointer = NULL;
+#ifdef WL_POINTER_AXIS_VALUE120_SINCE_VERSION
+      wlconfig->seat_version = MIN(version, 8);
+#else
       wlconfig->seat_version = MIN(version, 5);
+#endif
       wlconfig->seat
 	= wl_registry_bind(wlconfig->registry, name, &wl_seat_interface, wlconfig->seat_version);
       NSDebugLog(@"wayland: found seat interface");
@@ -254,6 +260,24 @@ NSArray *WaylandWindowNumbers(WaylandConfig *config)
   wl_list_for_each(window, &config->window_list, link)
     [numbers addObject:[NSNumber numberWithInt:window->window_id]];
   return numbers;
+}
+
+static void foreign_parent_destroyed(void *data,struct zxdg_imported_v2 *parent)
+{
+  struct window *window=data;
+  if(window->foreign_parent==parent) {
+    window->foreign_parent=NULL;free(window->foreign_parent_name);window->foreign_parent_name=NULL;
+  }
+  zxdg_imported_v2_destroy(parent);
+}
+static const struct zxdg_imported_v2_listener foreign_parent_listener={.destroyed=foreign_parent_destroyed};
+static void WaylandApplyForeignParent(struct window *window)
+{
+  if(!window->toplevel||!window->surface||!window->foreign_parent_name||
+     !window->wlconfig->foreign_importer||window->foreign_parent)return;
+  window->foreign_parent=zxdg_importer_v2_import_toplevel(window->wlconfig->foreign_importer,window->foreign_parent_name);
+  zxdg_imported_v2_add_listener(window->foreign_parent,&foreign_parent_listener,window);
+  zxdg_imported_v2_set_parent_of(window->foreign_parent,window->surface);
 }
 
 double WaylandDesktopBottom(WaylandConfig *config)
@@ -505,6 +529,7 @@ static BOOL clientOwnsZoomFrame(struct window *window)
       WaylandAbandonColorPick(wlconfig, 0);
       WaylandFinishCursor(wlconfig);
       WaylandCancelRepeat(wlconfig);
+      WaylandCancelDeactivation(wlconfig);
       [wlconfig->pasteboard_bridge performSelector:@selector(invalidate)];
       [wlconfig->pasteboard_bridge release];
       [wlconfig->primary_bridge performSelector:@selector(invalidate)];
@@ -659,6 +684,12 @@ static BOOL clientOwnsZoomFrame(struct window *window)
 {
   NSDebugLog(@"serverDevice");
   return NULL;
+}
+
+/* Borrowed by Login to bind the session lock on its private display connection. */
+- (struct wl_display *)nativeWaylandDisplay
+{
+  return wlconfig->display;
 }
 
 - (void *)windowDevice:(int)win
@@ -855,6 +886,17 @@ WaylandServer (WindowOps)
   return window->window_id;
 }
 
+- (BOOL)setforeignparent:(NSString *)handle forwindow:(int)win
+{
+  struct window *window=get_window_with_id(wlconfig,win);
+  const char *name=[handle length]?[handle UTF8String]:NULL;
+  if(!window || (name && (!wlconfig->foreign_importer || strlen(name)>4096)))return NO;
+  char *copy=name?strdup(name):NULL;if(name&&!copy)return NO;
+  if(window->foreign_parent)zxdg_imported_v2_destroy(window->foreign_parent);
+  window->foreign_parent=NULL;free(window->foreign_parent_name);window->foreign_parent_name=copy;
+  WaylandApplyForeignParent(window);wl_display_flush(wlconfig->display);return YES;
+}
+
 - (void)termwindow:(int)win
 {
   NSDebugLog(@"termwindow: win=%d", win);
@@ -864,6 +906,7 @@ WaylandServer (WindowOps)
     return;
 
   [self destroyWindowShell:window];
+  free(window->foreign_parent_name);window->foreign_parent_name=NULL;
   // FIXME should wait for buffer release before detroying it
   //
   // wl_buffer_destroy(window->buffer);
@@ -871,7 +914,7 @@ WaylandServer (WindowOps)
   wlconfig->window_count--;
   window->terminated = YES;
   if (wlconfig->keyboard_focus == window) {
-    WaylandCancelRepeat(wlconfig);
+    WaylandResetKeyboardState(wlconfig);
     wlconfig->keyboard_focus = NULL;
   }
   if (wlconfig->pointer.focus == window) wlconfig->pointer.focus = NULL;
@@ -1003,6 +1046,13 @@ WaylandServer (WindowOps)
       if (window->application_window && nextspace_window_v1_get_version(window->application_window) >= 5) {
         nextspace_window_v1_set_presented(window->application_window, 0);
         window->is_out = 1;
+        if(window->activation_token) {
+          xdg_activation_token_v1_destroy(window->activation_token);window->activation_token=NULL;
+        }
+        if(window->pending_activation_name) {
+          free(window->pending_activation_name);window->pending_activation_name=NULL;
+          WaylandApplicationFocusChanged(wlconfig);
+        }
       } else [self destroyWindowShell:window];
     }
   else
@@ -1025,8 +1075,7 @@ WaylandServer (WindowOps)
         nextspace_window_v1_order(window->application_window, op,
           other ? other->application_window : NULL);
       }
-      NSRect rect = NSMakeRect(window->pos_x, window->pos_y, window->width,
-			       window->height);
+      NSRect rect = NSMakeRect(0, 0, window->width, window->height);
       [window->instance flushwindowrect:rect:window->window_id];
     }
   wl_display_flush(window->wlconfig->display);
@@ -1078,7 +1127,8 @@ WaylandServer (WindowOps)
   if (window->application_window)
     nextspace_window_v1_set_position(window->application_window, window->pos_x, window->pos_y);
 
-	[window->instance flushwindowrect:rect:window->window_id];
+	[window->instance flushwindowrect:NSMakeRect(0, 0, window->width, window->height)
+                                        :window->window_id];
 	if (window->xdg_surface)
 	  {
       NSSize content = WaylandSurfaceSize(window);
@@ -1110,6 +1160,10 @@ WaylandServer (WindowOps)
 	  {
 	    NSDebugLog(@"[%d] placewindow: newpos=%fx%f", win, window->pos_x,
 		       window->pos_y);
+    /* An unrealized shell has no compositor position event. Its stored
+     * geometry is already authoritative, including private view backings. */
+    if (!window->application_window && !window->popup)
+      WaylandReportPosition(window);
 	  }
 	wl_display_flush(wlconfig->display);
 }
@@ -1235,10 +1289,46 @@ WaylandServer (WindowOps)
   wl_display_flush(wlconfig->display);
 }
 
+static BOOL activate_window_token(struct window *window, const char *name)
+{
+  if (!window || window->terminated || window->is_out || !window->toplevel ||
+      !window->wlconfig->activation || !name || !*name) return NO;
+  /* An xdg_toplevel exists before its first buffer maps it. Keep the original
+   * token until that commit; activating the unconfigured surface consumes it
+   * without a valid compositor target. New requests supersede old ones. */
+  if(!window->first_buffer_committed) {
+    char *copy=strdup(name);if(!copy)return NO;
+    free(window->pending_activation_name);
+    window->pending_activation_name=copy;
+    WaylandApplicationFocusChanged(window->wlconfig);
+    return YES;
+  }
+  xdg_activation_v1_activate(window->wlconfig->activation, name, window->surface);
+  wl_display_flush(window->wlconfig->display);
+  WaylandApplicationFocusChanged(window->wlconfig);
+  return YES;
+}
+BOOL WaylandHasPendingActivation(WaylandConfig *config)
+{
+  struct window *window;
+  wl_list_for_each(window,&config->window_list,link)
+    if(window->pending_activation_name&&!window->is_out&&!window->terminated)return YES;
+  return NO;
+}
+void WaylandBufferCommitted(struct window *window)
+{
+  window->first_buffer_committed=YES;
+  char *name=window->pending_activation_name;window->pending_activation_name=NULL;
+  if(name) {
+    if(!window->is_out&&!window->terminated)activate_window_token(window,name);
+    free(name);
+    WaylandApplicationFocusChanged(window->wlconfig);
+  }
+}
 static void activation_done(void *data, struct xdg_activation_token_v1 *token, const char *name)
 {
   struct window *window = data;
-  xdg_activation_v1_activate(window->wlconfig->activation, name, window->surface);
+  activate_window_token(window, name);
   xdg_activation_token_v1_destroy(token);
   window->activation_token = NULL;
   wl_display_flush(window->wlconfig->display);
@@ -1280,10 +1370,19 @@ static const struct xdg_activation_token_v1_listener activation_listener = { .do
 - (void)setinputfocus:(int)win
 {
   struct window *window = get_window_with_id(wlconfig, win);
-  if (!window || !window->toplevel || window->activation_token || !wlconfig->activation ||
-      wlconfig->keyboard_focus == window || ![GSWindowWithNumber(win) canBecomeKeyWindow]) return;
+  if (!window || !window->toplevel || window->activation_token || window->pending_activation_name || !wlconfig->activation ||
+      wlconfig->keyboard_focus == window ||
+      (![GSWindowWithNumber(win) canBecomeKeyWindow] && !WaylandMenuActivationFallback(window))) return;
   struct window *source = wlconfig->pointer.focus ?: wlconfig->keyboard_focus;
   uint32_t serial = wlconfig->pointer.focus ? wlconfig->pointer.serial : wlconfig->event_serial;
+  /* A parked pointer can still have an older serial when a keyboard command
+     opens a panel. Submit the newer key press with its own focused surface. */
+  uint32_t key_serial = wlconfig->keyboard_press_serial;
+  if (wlconfig->keyboard_focus && key_serial &&
+      (!wlconfig->pointer.focus || !serial || (int32_t)(key_serial - serial) > 0)) {
+    source = wlconfig->keyboard_focus;
+    serial = key_serial;
+  }
   if (!source || !source->surface || !serial) return;
   window->activation_token = xdg_activation_v1_get_activation_token(wlconfig->activation);
   xdg_activation_token_v1_add_listener(window->activation_token, &activation_listener, window);
@@ -1291,6 +1390,19 @@ static const struct xdg_activation_token_v1_listener activation_listener = { .do
   xdg_activation_token_v1_set_serial(window->activation_token, serial, wlconfig->seat);
   xdg_activation_token_v1_commit(window->activation_token);
   wl_display_flush(wlconfig->display);
+}
+
+/* A cooperating application may pass a standard token from its original
+ * input connection. The compositor still validates and consumes that token. */
+- (BOOL)activatewindow:(int)win withToken:(NSString *)token
+{
+  struct window *window=get_window_with_id(wlconfig,win);
+  /* A delegated request supersedes an older automatic token request, even
+   * when that old request's asynchronous callback has not arrived yet. */
+  if(window&&window->activation_token) {
+    xdg_activation_token_v1_destroy(window->activation_token);window->activation_token=NULL;
+  }
+  return activate_window_token(window, [token UTF8String]);
 }
 
 - (void)setalpha:(float)alpha:(int)win
@@ -1397,6 +1509,7 @@ WaylandServer (SurfaceRoles)
       xdg_toplevel_set_app_id(window->toplevel, [appID UTF8String]);
       struct window *parent = get_window_with_id(wlconfig, window->parent_id);
       if (parent && parent->toplevel) xdg_toplevel_set_parent(window->toplevel, parent->toplevel);
+      WaylandApplyForeignParent(window);
 
       WaylandSetupApplicationWindow(window);
       WaylandSetupDecoration(window);
@@ -1601,7 +1714,13 @@ WaylandServer (SurfaceRoles)
     }
 
   xdg_popup_add_listener(child->popup, &xdg_popup_listener, child);
-  if (wlconfig->pointer.button_state == WL_POINTER_BUTTON_STATE_PRESSED && wlconfig->pointer.serial)
+  NSWindow *native = GSWindowWithNumber(child->window_id);
+  NSMenu *menu = [native respondsToSelector:@selector(_menu)] ? [native _menu] : nil;
+  /* Attached application menus persist according to NSMenu's own policy.
+   * A popup grab would consume the next click in the owning application.
+   * Preserve dismissal grabs for transient and popup-button menus. */
+  if ((!menu || child->level != NSSubmenuWindowLevel || [menu isTransient]) &&
+      wlconfig->pointer.button_state == WL_POINTER_BUTTON_STATE_PRESSED && wlconfig->pointer.serial)
     xdg_popup_grab(child->popup, wlconfig->seat, wlconfig->pointer.serial);
   xdg_surface_add_listener(child->xdg_surface, &xdg_surface_listener, child);
 
@@ -1623,6 +1742,10 @@ WaylandServer (SurfaceRoles)
     {
       return;
     }
+  if (window->foreign_parent) {
+    zxdg_imported_v2_destroy(window->foreign_parent);
+    window->foreign_parent=NULL;
+  }
   if (window->layer_surface)
     {
       zwlr_layer_surface_v1_destroy(window->layer_surface);
@@ -1653,6 +1776,14 @@ WaylandServer (SurfaceRoles)
     }
   WaylandDestroySurface(window);
   window->configured = NO;
+  window->first_buffer_committed=NO;
+  if(window->activation_token) {
+    xdg_activation_token_v1_destroy(window->activation_token);window->activation_token=NULL;
+  }
+  if(window->pending_activation_name) {
+    free(window->pending_activation_name);window->pending_activation_name=NULL;
+    WaylandApplicationFocusChanged(wlconfig);
+  }
 }
 
 - (void)destroyWindowShell:(struct window *)window

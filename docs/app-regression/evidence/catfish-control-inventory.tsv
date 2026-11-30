@@ -1,0 +1,497 @@
+surface	id	role	label	shortcut_or_action	observed_state	qualification
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/toolbar_folderchooser/button	button	nxssearch-s0env6mg		sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/toolbar_folderchooser/combo_box	combo box	nxssearch-s0env6mg		mapped,sensitive	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/toolbar_search	text			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton	toggle button	Menu		mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow1	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow1/toolbar_view/toolbar_view_list	radio button			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow1/toolbar_view/toolbar_view_thumbnails	radio button			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow2	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow3	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow4	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow5	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/application_menu_update	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/application_menu_prefs	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/GtkToolbar/GtkToolItem/GtkMenuButton/GtkPopover/application_menu/listboxrow8	list item			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_infobar/revealer/content/infobar-action_area1/infobar_update	button	Update		sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_infobar/revealer/content/close_button	button			sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned	split pane			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned/catfish_window_sidebar	scroll pane			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned/catfish_window_sidebar/sidebar_viewport/sidebar_box/filters_filetype/filetype_overlay/filetype_options	table			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned/catfish_window_sidebar/sidebar_viewport/sidebar_box/filters_modified/modified_overlay/modified_options	table			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned/catfish_window_results/box3/GtkOverlay/results_scrolledwindow	scroll pane			mapped,sensitive,focusable	untested
+Catfish	Catfish/catfish_window_box/catfish_window_paned/catfish_window_results/box3/GtkOverlay/results_scrolledwindow/results_treeview	tree table			mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/wl_frame/wl_alignment/wl_layout/wl_box/wl_titlebar	radio button	Classic (Titlebar)		sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/wl_frame/wl_alignment/wl_layout/wl_box/wl_titlebar/wl_titlebar_box	filler			sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/wl_frame/wl_alignment/wl_layout/wl_box/wl_headerbar	radio button	Modern (CSD)		sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/wl_frame/wl_alignment/wl_layout/wl_box/wl_headerbar/wl_headerbar_box	filler			sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/do_frame/do_alignment/do_box/do_show_hidden	check box	Show hidden files in the results		sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/do_frame/do_alignment/do_box/do_show_sidebar	check box	Show filter sidebar		sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_notebook_layout/do_frame/do_alignment/do_box/do_show_size_binary	check box	Show file sizes in binary format		sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/exclude_frame/exclude_alignment/exclude_layout/exclude_scrolled	scroll pane			mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/exclude_frame/exclude_alignment/exclude_layout/exclude_scrolled/exclude_treeview	table			mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/exclude_frame/exclude_alignment/exclude_layout/exclude_toolbar/add_directory/GtkButton	button	Add		mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/exclude_frame/exclude_alignment/exclude_layout/exclude_toolbar/remove_directory/GtkButton	button	Remove		mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/misc_frame/misc_alignment/misc_layout/close_after_select	check box	Close the search window after opening a file		mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/catfish_prefs_stack/catfish_prefs_advanced_layout/misc_frame/misc_alignment/misc_layout/search_in_compressed_files	check box	Search within compressed files (.zip, .odt, .docx)		mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/catfish_prefs_layout/action_box/catfish_prefs_buttons/button1	button	Close		mapped,sensitive,focusable	untested
+Preferences	catfish_preferences/hbar/catfish_prefs_stack_switcher/GtkRadioButton	radio button	Appearance		mapped,sensitive,focusable	fail
+Preferences	catfish_preferences/hbar/catfish_prefs_stack_switcher/GtkRadioButton	radio button	Advanced		mapped,sensitive,focusable	fail
+Main window	0/0/2/0/0/0/0/1/0/0	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/0/1/0/1	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/0/1/0/2	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/0/1/0/3	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/3/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/3/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/4	table cell	Documents	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/5	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/6	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/6/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/6/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/7	table cell	Folders	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/8	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/9	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/9/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/9/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/10	table cell	Images	expand or contract,edit,activate	active,enabled,focusable,focused,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/11	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/12	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/12/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/12/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/13	table cell	Music	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/14	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/15	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/15/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/15/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/16	table cell	Videos	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/17	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/18	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/18/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/18/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/19	table cell	Applications	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/20	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/21	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/21/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/21/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/22	table cell	Archives	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/23	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/24	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/24/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/24/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/25	table cell	Other	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/26	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/27	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/27/0	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/27/1	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/28	table cell	Extension...	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/0/1/0/29	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/0	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/1/1/0/1	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/1/1/0/2	table column header	column	click	enabled,sensitive	untested
+Main window	0/0/2/0/0/0/1/1/0/3	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/3/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/3/1	table cell		toggle,expand or contract,edit,activate	checked,enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/4	table cell	Any time	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/5	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/6	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/6/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/6/1	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/7	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/8	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/9	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/9/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/9/1	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/10	table cell	This week	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/11	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/12	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/12/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/12/1	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/13	table cell	This month	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/14	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/15	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/15/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/15/1	table cell		toggle,expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/16	table cell	Custom...	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/0/0/0/1/1/0/17	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/0	table column header	Filename	click	enabled,focusable,sensitive,showing,visible	untested
+Main window	0/0/2/1/0/1/0/0/1	table column header	Size	click	enabled,focusable,sensitive,showing,visible	untested
+Main window	0/0/2/1/0/1/0/0/2	table column header	Location	click	enabled,focusable,sensitive,showing,visible	untested
+Main window	0/0/2/1/0/1/0/0/3	table column header	Modified	click	enabled,focusable,sensitive,showing,visible	untested
+Main window	0/0/2/1/0/1/0/0/4	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/4/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/4/1	table cell	nxs-entry-001.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/5	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/6	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/7	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/8	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/8/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/8/1	table cell	nxs-entry-002.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/9	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/10	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/11	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/12	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/12/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/12/1	table cell	nxs-entry-003.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/13	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/14	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/15	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/16	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/16/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/16/1	table cell	nxs-entry-004.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/17	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/18	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/19	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/20	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/20/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/20/1	table cell	nxs-entry-005.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/21	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/22	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/23	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/24	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/24/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/24/1	table cell	nxs-entry-006.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/25	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/26	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/27	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/28	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/28/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/28/1	table cell	nxs-entry-007.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/29	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/30	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/31	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/32	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/32/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/32/1	table cell	nxs-entry-008.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/33	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/34	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/35	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/36	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/36/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/36/1	table cell	nxs-entry-009.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/37	table cell	20 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/38	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/39	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/40	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/40/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/40/1	table cell	nxs-entry-010.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/41	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/42	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/43	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/44	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/44/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/44/1	table cell	nxs-entry-011.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/45	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/46	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/47	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/48	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/48/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/48/1	table cell	nxs-entry-012.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/49	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/50	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/51	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/52	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/52/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/52/1	table cell	nxs-entry-013.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/53	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/54	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/55	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/56	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/56/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/56/1	table cell	nxs-entry-014.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/57	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/58	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/59	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/60	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/60/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/60/1	table cell	nxs-entry-015.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/61	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/62	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/63	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/64	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/64/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/64/1	table cell	nxs-entry-016.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/65	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/66	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/67	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/68	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/68/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/68/1	table cell	nxs-entry-017.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/69	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/70	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/71	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/72	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/72/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/72/1	table cell	nxs-entry-018.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/73	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/74	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/75	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/76	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/76/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/76/1	table cell	nxs-entry-019.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/77	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/78	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/79	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/80	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/80/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/80/1	table cell	nxs-entry-020.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/81	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/82	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/83	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/84	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/84/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/84/1	table cell	nxs-entry-021.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/85	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/86	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/87	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/88	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/88/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/88/1	table cell	nxs-entry-022.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/89	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/90	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/91	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/92	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/92/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/92/1	table cell	nxs-entry-023.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/93	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/94	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/95	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/96	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/96/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/96/1	table cell	nxs-entry-024.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/97	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/98	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/99	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/100	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/100/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/100/1	table cell	nxs-entry-025.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/101	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/102	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/103	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/104	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/104/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/104/1	table cell	nxs-entry-026.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/105	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/106	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/107	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/108	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/108/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/108/1	table cell	nxs-entry-027.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/109	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/110	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/111	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/112	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/112/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/112/1	table cell	nxs-entry-028.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/113	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/114	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/115	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/116	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/116/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/116/1	table cell	nxs-entry-029.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/117	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/118	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/119	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/120	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/120/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/120/1	table cell	nxs-entry-030.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/121	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/122	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/123	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/124	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/124/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/124/1	table cell	nxs-entry-031.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/125	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/126	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/127	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/128	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/128/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/128/1	table cell	nxs-entry-032.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/129	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/130	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/131	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/132	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/132/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/132/1	table cell	nxs-entry-033.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/133	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/134	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/135	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/136	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/136/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/136/1	table cell	nxs-entry-034.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/137	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/138	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/139	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/140	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/140/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/140/1	table cell	nxs-entry-035.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/141	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/142	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/143	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/144	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/144/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/144/1	table cell	nxs-entry-036.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/145	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/146	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/147	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/148	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/148/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/148/1	table cell	nxs-entry-037.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/149	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/150	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/151	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/152	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/152/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/152/1	table cell	nxs-entry-038.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/153	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/154	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/155	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/156	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/156/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/156/1	table cell	nxs-entry-039.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/157	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/158	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/159	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/160	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/160/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/160/1	table cell	nxs-entry-040.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/161	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/162	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/163	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/164	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/164/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/164/1	table cell	nxs-entry-041.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/165	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/166	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/167	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/168	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/168/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/168/1	table cell	nxs-entry-042.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/169	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/170	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/171	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/172	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/172/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/172/1	table cell	nxs-entry-043.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/173	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/174	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/175	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/176	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/176/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/176/1	table cell	nxs-entry-044.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/177	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/178	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/179	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/180	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/180/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/180/1	table cell	nxs-entry-045.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/181	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/182	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/183	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/184	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/184/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/184/1	table cell	nxs-entry-046.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/185	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/186	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/187	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/188	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/188/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/188/1	table cell	nxs-entry-047.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/189	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/190	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/191	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/192	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/192/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/192/1	table cell	nxs-entry-048.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/193	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/194	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/195	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/196	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/196/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/196/1	table cell	nxs-entry-049.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/197	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/198	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/199	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/200	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/200/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/200/1	table cell	nxs-entry-050.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/201	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/202	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/203	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/204	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/204/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/204/1	table cell	nxs-entry-051.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/205	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/206	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/207	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/208	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/208/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/208/1	table cell	nxs-entry-052.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/209	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/210	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/211	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/212	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/212/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/212/1	table cell	nxs-entry-053.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/213	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/214	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/215	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/216	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/216/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/216/1	table cell	nxs-entry-054.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/217	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/218	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/219	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/220	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/220/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/220/1	table cell	nxs-entry-055.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/221	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/222	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/223	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/224	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/224/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/224/1	table cell	nxs-entry-056.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/225	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/226	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/227	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/228	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/228/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/228/1	table cell	nxs-entry-057.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/229	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/230	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/231	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/232	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/232/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/232/1	table cell	nxs-entry-058.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/233	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/234	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/235	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/236	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/236/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/236/1	table cell	nxs-entry-059.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/237	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/238	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/239	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/240	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/240/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/240/1	table cell	nxs-entry-060.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/241	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/242	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/243	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/244	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/244/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/244/1	table cell	nxs-entry-061.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/245	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/246	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/247	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/248	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/248/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/248/1	table cell	nxs-entry-062.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/249	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/250	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/251	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/252	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/252/0	table cell		expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/252/1	table cell	nxs-entry-063.txt	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/253	table cell	21 bytes	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/254	table cell	/tmp/nxssearch-s0env6mg	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested
+Main window	0/0/2/1/0/1/0/0/255	table cell	Today	expand or contract,edit,activate	enabled,focusable,selectable,sensitive,showing,single-line,transient,visible	untested

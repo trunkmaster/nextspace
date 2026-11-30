@@ -25,5 +25,5 @@ ADDITIONAL_LIB_DIRS +=
 ADDITIONAL_GUI_LIBS += -lSystemKit -lDesktopKit -lSoundKit -lCoreFoundation
 
 
-ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags glib-2.0`
-ADDITIONAL_GUI_LIBS += `pkg-config --libs glib-2.0`
+ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags gio-unix-2.0 gtk+-3.0 librsvg-2.0`
+ADDITIONAL_GUI_LIBS += `pkg-config --libs gio-unix-2.0 gtk+-3.0 librsvg-2.0`

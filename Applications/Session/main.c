@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
+#include <ftw.h>
 #include <getopt.h>
 #include <limits.h>
 #include <poll.h>
@@ -47,7 +48,7 @@ static void install_fd(int source, int target)
   } else if (dup2(source, target) < 0) _exit(126);
 }
 
-static pid_t launch(char *const arguments[], int descriptor, int output, char role)
+static pid_t launch_fds(char *const arguments[], int descriptor, int extra, int output, char role)
 {
   pid_t parent = getpid();
   pid_t pid = fork();
@@ -55,13 +56,19 @@ static pid_t launch(char *const arguments[], int descriptor, int output, char ro
   if (pid != 0) return pid;
   if (prctl(PR_SET_PDEATHSIG, SIGTERM) < 0 || getppid() != parent) _exit(126);
   if (output >= 0) install_fd(output, STDOUT_FILENO);
+  /* Copy both capabilities above their target slots before either dup2.
+     Neither source can be clobbered when the other is installed. */
+  if (descriptor >= 0 && (descriptor = fcntl(descriptor, F_DUPFD_CLOEXEC, 5)) < 0) _exit(126);
+  if (extra >= 0 && (extra = fcntl(extra, F_DUPFD_CLOEXEC, 5)) < 0) _exit(126);
   if (descriptor >= 0) install_fd(descriptor, 3);
-  if ((role == 'I' || role == 'L' || role == 'V') && setenv("WAYLAND_SOCKET", "3", 1) < 0) _exit(126);
-  if (close_range(descriptor >= 0 ? 4 : 3, UINT_MAX, 0) < 0) _exit(126);
+  if (extra >= 0) install_fd(extra, 4);
+  if ((role == 'I' || role == 'L' || role == 'V' || role == 'T') &&
+      setenv("WAYLAND_SOCKET", "3", 1) < 0) _exit(126);
+  if (close_range(extra >= 0 ? 5 : descriptor >= 0 ? 4 : 3, UINT_MAX, 0) < 0) _exit(126);
   sigset_t empty;
   sigemptyset(&empty);
-  /* Packaged swaylock treats SIGUSR1 as an unauthenticated unlock. Keep it
-     blocked in the locker; SIGUSR1 to this supervisor only requests locking. */
+  /* Some replacement lockers treat SIGUSR1 as an unauthenticated unlock.
+     Keep it blocked; SIGUSR1 to the supervisor only requests locking. */
   if (role == 'L') sigaddset(&empty, SIGUSR1);
   sigprocmask(SIG_SETMASK, &empty, NULL);
   signal(SIGPIPE, SIG_DFL); signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL);
@@ -70,8 +77,10 @@ static pid_t launch(char *const arguments[], int descriptor, int output, char ro
   fprintf(stderr, "[session] Cannot execute %s: %s\n", arguments[0], strerror(errno));
   _exit(127);
 }
+static pid_t launch(char *const arguments[], int descriptor, int output, char role)
+{ return launch_fds(arguments, descriptor, -1, output, role); }
 
-static pid_t launch_client(int broker, char role, char *const arguments[])
+static pid_t launch_client_fds(int broker, char role, char *const arguments[], int extra)
 {
   int endpoints[2];
   if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, endpoints) < 0) return -1;
@@ -86,12 +95,15 @@ static pid_t launch_client(int broker, char role, char *const arguments[])
   memcpy(CMSG_DATA(header), &endpoints[0], sizeof(int));
   pid_t pid = -1;
   if (sendmsg(broker, &message, MSG_NOSIGNAL) == 1)
-    pid = launch(arguments, endpoints[1], -1, role);
+    pid = launch_fds(arguments, endpoints[1], extra, -1, role);
   close(endpoints[0]); close(endpoints[1]);
   return pid;
 }
+static pid_t launch_client(int broker, char role, char *const arguments[])
+{ return launch_client_fds(broker, role, arguments, -1); }
 
-static pid_t launch_workspace(int broker, char *const arguments[], bool initial)
+static pid_t launch_workspace(int broker, char *const arguments[], bool initial, int native_menu,
+    bool has_locker)
 {
   /* Login does not consume the Workspace protocol. Do not grant it a shell
      connection that toolkit helpers could inherit before it is marked CLOEXEC. */
@@ -101,13 +113,19 @@ static pid_t launch_workspace(int broker, char *const arguments[], bool initial)
   pid_t pid = -1;
   size_t count = 0;
   while (arguments[count]) count++;
-  char **shell_arguments = calloc(count + 4, sizeof(char *));
+  char **shell_arguments = calloc(count + 7, sizeof(char *));
   if (shell_arguments) {
     memcpy(shell_arguments, arguments, count * sizeof(char *));
     shell_arguments[count] = "--nextspace-shell-fd";
     shell_arguments[count + 1] = "3";
-    if (initial) shell_arguments[count + 2] = "--nextspace-restore-settings";
-    pid = launch_client(broker, 'C', shell_arguments);
+    size_t next = count + 2;
+    if (native_menu >= 0) {
+      shell_arguments[next++] = "--nextspace-native-menu-fd";
+      shell_arguments[next++] = "4";
+    }
+    if (initial) shell_arguments[next++] = "--nextspace-restore-settings";
+    if (has_locker) shell_arguments[next] = "--nextspace-lock-available";
+    pid = launch_client_fds(broker, 'C', shell_arguments, native_menu);
     free(shell_arguments);
   }
   return pid;
@@ -173,6 +191,20 @@ static void service_timeout(struct session_service *service, bool blocked, int *
   if (*timeout < 0 || delay < *timeout) *timeout = (int)delay;
 }
 
+#include "native-ui.h"
+
+static bool user_application_path(void)
+{
+  const char *inherited = getenv("PATH");
+  const char *path = inherited && *inherited ? inherited : "/usr/local/bin:/usr/bin:/bin";
+  char *search_path = NULL;
+  if (asprintf(&search_path, "%s:/usr/local/games:/usr/games", path) < 0)
+    return false;
+  bool updated = setenv("PATH", search_path, 1) == 0;
+  free(search_path);
+  return updated;
+}
+
 static bool environment(void)
 {
   const char *runtime = getenv("XDG_RUNTIME_DIR");
@@ -195,16 +227,27 @@ static bool environment(void)
     snprintf(identifier + 8 + index * 2, 3, "%02x", random[index]);
   unsetenv("DISPLAY"); unsetenv("WAYLAND_DISPLAY"); unsetenv("WAYLAND_SOCKET");
   unsetenv("NEXTSPACE_SHELL_SOCKET"); unsetenv("XAUTHORITY");
+  unsetenv("NEXTSPACE_NATIVE_UI_SOCKET");
   const char *session_class = getenv("XDG_SESSION_CLASS");
   if ((!session_class || !*session_class) && setenv("XDG_SESSION_CLASS", "user", 1) < 0) return false;
+  /* Login managers can start the desktop without the distribution's login
+     PATH. Keep desktop entries for programs in the standard games directories. */
+  if (strcmp(getenv("XDG_SESSION_CLASS"), "user") == 0 && !user_application_path()) return false;
+  const char *menu_prefix = getenv("XDG_MENU_PREFIX");
+  if ((!menu_prefix || !*menu_prefix) && setenv("XDG_MENU_PREFIX", "nextspace-", 1) < 0)
+    return false;
   const char *cursor_theme = getenv("XCURSOR_THEME");
   if ((!cursor_theme || !*cursor_theme) && setenv("XCURSOR_THEME", "NextSpace", 1) < 0) return false;
+  const char *desktop = getenv("XDG_CURRENT_DESKTOP");
+  const char *theme = getenv("QT_QPA_PLATFORMTHEME");
+  bool kde_portal = desktop && theme && strcmp(desktop, "NEXTSPACE:KDE") == 0 &&
+    strcmp(theme, "xdgdesktopportal") == 0;
   if (setenv("NEXTSPACE_SESSION_ID", identifier, 1) < 0 ||
       setenv("NEXTSPACE_GS_BACKEND", "wayland", 1) < 0 ||
       setenv("XDG_SESSION_TYPE", "wayland", 1) < 0 ||
       setenv("XDG_SESSION_DESKTOP", "NextSpace", 1) < 0 ||
       setenv("DESKTOP_SESSION", "nextspace-wayland", 1) < 0 ||
-      setenv("XDG_CURRENT_DESKTOP", "NEXTSPACE", 1) < 0) return false;
+      setenv("XDG_CURRENT_DESKTOP", kde_portal ? "NEXTSPACE:KDE" : "NEXTSPACE", 1) < 0) return false;
   printf("NEXTSPACE_SESSION_ID=%s\n", identifier); fflush(stdout);
   return true;
 }
@@ -244,8 +287,10 @@ static bool start_private_bus(pid_t *bus, char **directory)
   *next = 0;
   int output[2];
   if (pipe2(output, O_CLOEXEC | O_NONBLOCK) < 0) return false;
-  char *arguments[] = {"dbus-daemon", "--session", "--nofork", "--nopidfile", "--address", listen, "--print-address=1", NULL};
-  *bus = launch(arguments, -1, output[1], false);
+  /* Activated services inherit stdout. Send it to the session log so
+     closing the address pipe cannot break their writes. */
+  char *arguments[] = {"dbus-daemon", "--session", "--nofork", "--nopidfile", "--address", listen, "--print-address=3", NULL};
+  *bus = launch(arguments, output[1], STDERR_FILENO, false);
   close(output[1]);
   if (*bus < 0) { close(output[0]); return false; }
   char address[1024];
@@ -281,7 +326,8 @@ static bool publish_activation_environment(void)
 {
   char *arguments[] = {"dbus-update-activation-environment", "NEXTSPACE_SESSION_ID",
     "NEXTSPACE_GS_BACKEND", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "XDG_SESSION_CLASS",
-    "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "XCURSOR_THEME", NULL};
+    "XDG_SESSION_DESKTOP", "XDG_CURRENT_DESKTOP", "DESKTOP_SESSION", "XCURSOR_THEME", "XDG_MENU_PREFIX",
+    getenv("NEXTSPACE_NATIVE_UI_SOCKET") ? "NEXTSPACE_NATIVE_UI_SOCKET" : NULL, NULL};
   pid_t child = launch(arguments, -1, -1, false);
   if (child < 0) return false;
   int64_t deadline = milliseconds() + 5000;
@@ -438,8 +484,12 @@ int main(int argc, char **argv)
 {
   const char *compositor = "nextspace-compositor";
   char *locker_command = NULL, *profile_command = NULL, *hook_command = NULL;
+  char *agent_command = NULL;
+  struct native_ui_host native = {.pid=-1, .control=-1, .workspace=-1,
+    .connections={.listener=-1, .role=-1, .epoll=-1}};
   struct session_service method = {.name = "Input method", .role = 'I', .pid = -1};
   struct session_service capture = {.name = "Capture backend", .role = 'V', .persistent = true, .pid = -1};
+  struct session_service shortcuts = {.name = "Shortcut mapper", .role = 'T', .pid = -1};
   bool want_private_bus = false;
   static const struct option options[] = {
     {"compositor", required_argument, NULL, 'c'},
@@ -448,26 +498,41 @@ int main(int argc, char **argv)
     {"locker", required_argument, NULL, 'l'},
     {"greeter-profile", required_argument, NULL, 'p'},
     {"private-bus", no_argument, NULL, 'd'},
+    {"authentication-agent", required_argument, NULL, 'a'},
     {"session-hook", required_argument, NULL, 'u'},
+    {"native-ui-host", required_argument, NULL, 'n'},
+    {"shortcut-mapper", required_argument, NULL, 't'},
     {"help", no_argument, NULL, 'h'}, {NULL, 0, NULL, 0}
   };
   int option;
-  while ((option = getopt_long(argc, argv, "+c:i:v:l:u:p:dh", options, NULL)) != -1) {
+  while ((option = getopt_long(argc, argv, "+c:i:v:l:u:p:n:t:a:dh", options, NULL)) != -1) {
     if (option == 'c') compositor = optarg;
     else if (option == 'i') method.command = optarg;
     else if (option == 'v') capture.command = optarg;
     else if (option == 'l') locker_command = optarg;
     else if (option == 'p') profile_command = optarg;
     else if (option == 'd') want_private_bus = true;
+    else if (option == 'a') agent_command = optarg;
     else if (option == 'u') hook_command = optarg;
+    else if (option == 'n') native.command = optarg;
+    else if (option == 't') shortcuts.command = optarg;
     else {
-      fprintf(stderr, "Usage: %s [--compositor PATH] [--input-method EXECUTABLE] [--capture-backend EXECUTABLE] [--locker EXECUTABLE] [--greeter-profile EXECUTABLE] [--session-hook EXECUTABLE] [--private-bus] -- WORKSPACE [ARGUMENTS...]\n", argv[0]);
+      fprintf(stderr, "Usage: %s [--compositor PATH] [--input-method EXECUTABLE] [--capture-backend EXECUTABLE] [--locker EXECUTABLE] [--greeter-profile EXECUTABLE] [--session-hook EXECUTABLE] [--native-ui-host EXECUTABLE] [--shortcut-mapper EXECUTABLE] [--authentication-agent EXECUTABLE] [--private-bus] -- WORKSPACE [ARGUMENTS...]\n", argv[0]);
       return option == 'h' ? 0 : 1;
     }
   }
   if (optind == argc || !environment()) return 1;
+  if (native.command && (!want_private_bus || strcmp(getenv("XDG_SESSION_CLASS"), "user"))) {
+    fprintf(stderr, "[session] Native UI hosting requires a private authenticated user bus.\n"); return 1;
+  }
+  if (shortcuts.command && (!want_private_bus || strcmp(getenv("XDG_SESSION_CLASS"), "user"))) {
+    fprintf(stderr, "[session] Shortcut mapping requires a private authenticated user bus.\n"); return 1;
+  }
   if (hook_command && strcmp(getenv("XDG_SESSION_CLASS"), "user") != 0) {
     fprintf(stderr, "[session] Hooks require an authenticated user session.\n"); return 1;
+  }
+  if (agent_command && strcmp(getenv("XDG_SESSION_CLASS"), "user") != 0) {
+    fprintf(stderr, "[session] Authentication agents require an authenticated user session.\n"); return 1;
   }
   if (locker_command && strcmp(getenv("XDG_SESSION_CLASS"), "greeter") == 0) {
     fprintf(stderr, "[session] The greeter cannot run a user locker.\n"); return 1;
@@ -497,16 +562,21 @@ int main(int argc, char **argv)
   int result = 1;
   int hook_status = 0;
   bool hooks_started = false;
+  if (!native_ui_prepare(&native)) goto cleanup;
   if (want_private_bus && !start_private_bus(&bus, &bus_directory)) {
     fprintf(stderr, "[session] Cannot start a private D-Bus session.\n");
     close(broker[1]); close(output[1]);
     goto cleanup;
   }
   char *compositor_arguments[] = {(char *)compositor, "-S", "3", NULL};
-  pid_t server = launch(compositor_arguments, broker[1], output[1], false);
+  pid_t server = -1;
+  if (setenv("NEXTSPACE_SESSION_LOCK_SHORTCUT", locker_command ? "1" : "0", 1) == 0)
+    server = launch(compositor_arguments, broker[1], output[1], false);
+  unsetenv("NEXTSPACE_SESSION_LOCK_SHORTCUT");
   close(broker[1]); close(output[1]);
   if (server < 0) goto cleanup;
   pid_t workspace = -1;
+  pid_t agent = -1;
   pid_t locker = -1;
   pid_t profile = -1;
   bool profile_ready = !profile_command;
@@ -548,7 +618,9 @@ int main(int argc, char **argv)
       activation_ready = true;
       printf("DBUS_SESSION_BUS_ADDRESS=%s\n", getenv("DBUS_SESSION_BUS_ADDRESS")); fflush(stdout);
     }
-    if (hook_command && !hooks_started && wayland && activation_ready) {
+    if (wayland && activation_ready) native_ui_tick(&native);
+    bool native_ready = !native.command || native.ready;
+    if (hook_command && !hooks_started && wayland && activation_ready && native_ready) {
       hooks_started = true;
       int stop_result = -1;
       int code = run_hook(hook_command, "LoginHook", signals, output[0], &stop_result);
@@ -570,6 +642,7 @@ int main(int argc, char **argv)
     if (wayland && activation_ready && profile_ready) {
       service_start(&method, broker[0], false);
       service_start(&capture, broker[0], lock_requested || lock_confirmed);
+      service_start(&shortcuts, broker[0], lock_requested || lock_confirmed);
     }
     if (lock_requested && locker_command && locker < 0 && lock_failures < 3 &&
         wayland && activation_ready && milliseconds() >= lock_restart) {
@@ -582,8 +655,15 @@ int main(int argc, char **argv)
       fprintf(stderr, "[session] Locker startup timed out; desktop remains locked.\n");
       kill(locker, SIGKILL); lock_deadline = 0;
     }
-    if (workspace < 0 && wayland && activation_ready && profile_ready && milliseconds() >= restart) {
-      workspace = launch_workspace(broker[0], argv + optind, initial);
+    if (workspace < 0 && wayland && activation_ready && profile_ready && native_ready && milliseconds() >= restart) {
+      if (initial && agent_command) {
+        char *arguments[] = {agent_command, NULL};
+        agent = launch(arguments, -1, -1, false);
+        if (agent < 0) fprintf(stderr, "[session] Cannot start authentication agent.\n");
+      }
+      int menu = native_ui_workspace(&native);
+      workspace = launch_workspace(broker[0], argv + optind, initial, menu, locker_command != NULL);
+      if (menu >= 0) close(menu);
       if (workspace < 0) { fprintf(stderr, "[session] Cannot start Workspace.\n"); break; }
       initial = false;
     }
@@ -594,6 +674,7 @@ int main(int argc, char **argv)
       }
       timeout = 0;
     }
+    if (workspace < 0 && wayland && !native_ready) timeout = -1;
     if (!profile_ready && profile >= 0) {
       int delay = (int)(profile_deadline - milliseconds());
       timeout = profile_deadline ? (delay > 0 ? delay : 0) : -1;
@@ -601,6 +682,7 @@ int main(int argc, char **argv)
     if (wayland && activation_ready && profile_ready) {
       service_timeout(&method, false, &timeout);
       service_timeout(&capture, lock_requested || lock_confirmed, &timeout);
+      service_timeout(&shortcuts, lock_requested || lock_confirmed, &timeout);
     }
     int64_t lock_wake = locker >= 0 ? lock_deadline :
       lock_requested && locker_command && lock_failures < 3 ? lock_restart : 0;
@@ -610,10 +692,19 @@ int main(int argc, char **argv)
       if (timeout < 0 || delay < timeout) timeout = delay;
     }
     struct pollfd logind_poll = session_logind_poll(&logind, &timeout);
-    struct pollfd descriptors[] = {{signals, POLLIN, 0}, {output[0], POLLIN, 0}, {broker[0], POLLIN, 0}, logind_poll};
-    if (poll(descriptors, 4, timeout) < 0) {
+    native_ui_timeout(&native, &timeout);
+    struct pollfd descriptors[] = {{signals, POLLIN, 0}, {output[0], POLLIN, 0}, {broker[0], POLLIN, 0}, logind_poll,
+      {native.control, POLLIN | ((native.ready && !native.inflight && native.sent != native.serial) ? POLLOUT : 0), 0},
+      {native.workspace, POLLIN | ((native.reply_size || native.announced !=
+        (native.ready ? native.pid : 0)) ? POLLOUT : 0), 0},
+      {native.connections.epoll, POLLIN, 0}};
+    if (poll(descriptors, sizeof(descriptors) / sizeof(*descriptors), timeout) < 0) {
       if (errno == EINTR) continue;
       fprintf(stderr, "[session] Event polling failed: %s\n", strerror(errno)); break;
+    }
+    native_ui_dispatch(&native, descriptors[4].revents, descriptors[5].revents);
+    if (descriptors[6].revents && !native_connections_dispatch(&native.connections)) {
+      fprintf(stderr, "[session] Native activation role failed.\n"); native_ui_failed(&native);
     }
     if (descriptors[1].revents & (POLLHUP | POLLERR | POLLNVAL)) {
       fprintf(stderr, "[session] Compositor output closed (poll events %#x).\n", descriptors[1].revents);
@@ -690,7 +781,18 @@ int main(int argc, char **argv)
       }
       else if (child == method.pid) service_exited(&method, false);
       else if (child == capture.pid) service_exited(&capture, lock_requested || lock_confirmed);
+      else if (child == shortcuts.pid) service_exited(&shortcuts, lock_requested || lock_confirmed);
+      else if (child == agent) {
+        fprintf(stderr, "[session] Authentication agent exited with %d.\n",
+          WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status));
+        agent = -1;
+      }
+      else if (child == native.pid) {
+        fprintf(stderr, "[session] Native UI host exited with %d.\n", WIFEXITED(status) ? WEXITSTATUS(status) : 128+WTERMSIG(status));
+        native_ui_exited(&native);
+      }
       else if (child == workspace && !stopping) {
+        native_ui_workspace_closed(&native);
         workspace = -1;
         int code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
         if (code == 0 || code == 129) { result = code; stopping = true; continue; }
@@ -713,7 +815,9 @@ cleanup:
     result |= hook_status;
   }
   close(broker[0]); close(output[0]);
+  native_ui_stop(&native);
   if (!stop_children()) result = 1;
+  if (!native_ui_finish(&native)) result = 1;
   close(signals);
   session_logind_finish(&logind);
   if (!remove_private_bus(bus_directory)) {

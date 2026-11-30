@@ -28,8 +28,12 @@ static bool output_gamma_state(struct wlr_output_state *state, size_t size,
     for (size_t i = 0; i < size; i++)
       ramps[channel * size + i] = fmin(pow((double)i / (size - 1), channels[channel]) *
         gamma.brightness, 1) * UINT16_MAX;
-  bool ok = wlr_output_state_set_gamma_lut(state, size, ramps, ramps + size, ramps + 2 * size);
+  struct wlr_color_transform *transform = wlr_color_transform_init_lut_3x1d(
+    size, ramps, ramps + size, ramps + 2 * size);
   free(ramps);
-  return ok;
+  if (!transform) return false;
+  wlr_output_state_set_color_transform(state, transform);
+  wlr_color_transform_unref(transform);
+  return true;
 }
 #endif

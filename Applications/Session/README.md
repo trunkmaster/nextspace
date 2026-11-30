@@ -40,6 +40,10 @@ arguments for staged binaries. The greeter publishes class `greeter`; the user
 launcher selects `user` and clears `GREETD_SOCK`. See
 [`Login/README.md`](../Login/README.md) for the candidate's remaining gates.
 
+The user launcher starts the installed PolicyKit authentication agent after
+Wayland is ready. The supervisor owns its lifetime and also accepts a different
+agent with `--authentication-agent EXECUTABLE`.
+
 With `--private-bus`, the supervisor owns a fresh `dbus-daemon` and publishes the
 actual display sockets, runtime directory, native backend and desktop metadata
 before starting Workspace or an input method. `DISPLAY` remains unset.
@@ -65,13 +69,18 @@ selection, supervisor/engine restart workflows, other engines and candidate
 visual parity still require qualification.
 
 `--locker /path/to/executable` selects a foreground session locker. The default
-user launcher selects `nextspace-wayland-locker`, which runs Debian's packaged
-PAM `swaylock` with a fixed configuration. Its private connection alone can bind
-`ext-session-lock-v1`. Ctrl-Alt-L, shell version 17's `lock` request, or SIGUSR1
-sent to the supervisor requests locking. The compositor hides ordinary surfaces
+user launcher selects `nextspace-wayland-locker`, which runs the native Login
+panel with Debian's screen-lock PAM policy. Its private connection alone can bind
+`ext-session-lock-v1`. Control+Main Modifier+Q, shell version 17's `lock` request,
+or SIGUSR1 sent to the supervisor requests locking. The compositor hides ordinary surfaces
 and input before the locker starts, then acknowledges only after blank frames
 have been presented on every enabled output. The greeter ignores these user
 lock requests.
+
+Login defaults to the session owner and uses the same account menu, password
+field, animations and power confirmations as the greeter. It authenticates the
+owner through PAM. If the display manager supports user switching, Login hands
+off other accounts to the manager while the owner’s desktop stays locked.
 
 Locker exit never authorizes unlock. Only the authorized protocol request restores
 the desktop. A crashed or hung locker receives up to three attempts; startup has
@@ -138,6 +147,7 @@ preserve the safe layout. Failure or a ten-second timeout closes the preparation
 connection and still starts Login, which receives no shell descriptor. The
 default greeter launcher selects this helper; ordinary user sessions reject the
 option and continue restoring settings through Workspace.
+
 An ordinary Workspace exit ends the session; exit 129 retains the existing
 power-off result. Native Workspace sends the power request through the shared
 SystemKit/logind API after applications agree to quit. The bounded request runs
@@ -167,3 +177,72 @@ termination, then force-stops and reaps remaining owned children. Shared user
 daemons must be placed outside the graphical session's ownership during Login
 integration; concurrent user-service lifecycles and logind scopes remain
 unqualified. No workstation login/session entry is installed by this prototype.
+
+## Shared native UI host
+
+The user launcher automatically selects a sibling `nextspace-native-ui-host`
+when the optional foreign-control package installs it. `NEXTSPACE_NATIVE_UI=off`
+disables that selection. An explicit supervisor invocation can instead pass
+`--private-bus --native-ui-host EXECUTABLE`; use a foreground wrapper for host
+arguments. This option requires an authenticated user session and is rejected
+for the greeter or without a private bus.
+
+The supervisor creates a private directory, owns the mode-0600 listener and
+publishes `NEXTSPACE_NATIVE_UI_SOCKET` to ordinary children and D-Bus activation.
+Before starting LoginHook or Workspace, it waits for the owned host's
+authenticated preparation and restoration handshake. The host receives a
+private menu role on descriptor 3 and a connection activation role on descriptor
+4; Workspace receives its separate menu relay as
+`--nextspace-native-menu-fd 4`, alongside its shell descriptor 3. Neither receives
+the compositor broker, and inherited capabilities close on child execution.
+
+Workspace supplies active-window menu addresses through the relay. The host
+uses the shared bridge and actual GNUstep controls; the supervisor interprets
+no menu models. The latest opaque selection is replayed after host restart.
+The supervisor also announces its ready host's actual PID (zero while absent)
+as a separate `host` notice on the private Workspace role. This does not
+acknowledge a selection request. Workspace uses that authenticated identity to
+present the active foreign application's native menus and hide inactive native
+applications' menus. Replacement therefore works without changing browser focus
+or guessing ownership from a process name or window title.
+Workspace restart replaces its private role while preserving the browser and
+host. Serial correlation prevents replies to an obsolete request from reaching
+a replacement shell. One request is in flight; request/reply sizes and waits
+are bounded. Startup has a ten-second deadline; a menu reply has thirty seconds.
+After three failures the optional host is disabled and desktop startup proceeds.
+Ordinary teardown stops owned processes and removes the private native state
+without following symlinks.
+
+Accepted client sockets and verified owner capabilities remain in the supervisor
+across host loss. A replacement receives duplicates of those original endpoints,
+eventfds, pidfds and callback sockets. Sandboxed renderers keep their existing
+connection and original kernel sender credentials; they do not reconnect or
+gain another sandbox permission. The supervisor stores no control, text or menu
+model and never proxies application RPCs. Dead owners are discarded. A new host
+epoch invalidates older callback proposals and queued Chromium menu actions;
+the adapters rebuild native objects from their live application models. Edits
+and commands are not replayed. Ordinary teardown asks the host to stop before
+its display and private bus are removed, with bounded signal escalation.
+
+The shared host selects one application menu for the active process. An
+authenticated direct browser model takes precedence over that process's D-Bus
+exporter. Both paths use the same native menu implementation. Keys received
+reentrantly during native menu validation wait for that native call to return;
+expired keys return unhandled without applying a late edit.
+
+The host advertises the real Wayland menu consumer on the private bus. Its
+availability service explicitly rejects X11 window registration. Only these
+read-only availability calls use a worker; native models, widgets and actions
+stay on the host UI thread. See [host details](../../Libraries/NativeUI/Host/README.md).
+
+The headless staged checks use actual Workspace connection classes and unchanged
+Firefox and Chromium binaries. They cover native fields and application menu
+commands before and after host loss, switching between the two browsers,
+activation inheritance, retained Firefox renderer sandboxing and complete
+teardown. Chromium's recovery keys enter through the real compositor seat;
+Firefox field transactions use Marionette and its menu keys use that seat.
+The normal user launcher runs with a private backend configuration and a no-op
+test hook. Full installed Workspace/PAM login, automatic browser adapter
+installation/selection, additional controls and derivative builds remain open.
+See the [recovery qualification](native-ui-recovery-qualification.json) and
+[earlier startup qualification](native-ui-qualification.json).

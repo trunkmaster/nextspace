@@ -8,6 +8,19 @@ from PIL import Image, ImageChops, ImageOps
 from vector_art import Artwork, SVG
 
 
+def circular_alpha(size, diameter):
+    """Cover the circular edge symmetrically around the center of the canvas."""
+    width, height = size
+    offsets = [x + 0.5 - width / 2 for x in range(width)]
+    alpha = bytearray()
+    for y in range(height):
+        dy = y + 0.5 - height / 2
+        for dx in offsets:
+            coverage = diameter / 2 + 0.5 - math.hypot(dx, dy)
+            alpha.append(round(255 * min(1, max(0, coverage))))
+    return Image.frombytes('L', size, bytes(alpha))
+
+
 def fit_source(master, bounds, logical):
     """Pad the untouched source pixels to the original consumer's footprint."""
     if len(bounds) != 4 or len(logical) != 2 or not all(math.isfinite(n) for n in (*bounds,*logical)):
@@ -128,6 +141,9 @@ class NextSpiritArtwork:
         if name in self.overlay_layers:
             _, art, symbol = self.overlay_layers[name]
             result = Image.alpha_composite(result, art.render(symbol, size))
+        if 'circle_diameter' in case:
+            scale = min(size) / min(case['logical'])
+            result.putalpha(circular_alpha(size, case['circle_diameter'] * scale))
         if 'base_bounds' in case and 'content_bounds' in case:
             result = fitted_frame(result, case['content_bounds'], case['logical'], size)
         if case.get('opacity', 1) != 1:

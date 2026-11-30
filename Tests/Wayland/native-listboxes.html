@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Native listbox integration</title>
+<style>
+body { margin:40px; background:white; }
+select { box-sizing:border-box; width:180px; height:96px; }
+</style>
+<select id="list" size="4"><option selected>Alpha</option><option disabled>Bravo</option><option>Charlie</option><option>Delta</option></select>
+<input id="after" value="Next focus target">
+<script>
+const params=new URLSearchParams(location.search);
+const rows=Number(params.get('rows'));
+if(rows>4&&rows<=64)for(let i=4;i<rows;i++)list.add(new Option('Row '+(i+1),'row-'+i));
+if(params.has('only')) {
+  document.getElementById('after').remove();
+  document.getElementById('list').focus();
+}
+window.events=[];
+for(const type of ['input','change','keydown','keyup','keypress','mousedown','mouseup','click'])
+  document.addEventListener(type,event=>events.push({type,id:event.target.id,trusted:event.isTrusted,
+    selected:[...(document.getElementById('list')?.options||[])].map(option=>option.selected)}));
+</script>

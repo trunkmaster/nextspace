@@ -1,0 +1,35 @@
+--- a/Source/NSApplication.m
++++ b/Source/NSApplication.m
+@@ -65,6 +65,8 @@
+ #import "AppKit/NSAppearance.h"
+ #import "AppKit/NSApplication.h"
+ #import "AppKit/NSCell.h"
++#import "AppKit/NSColorPanel.h"
++#import "AppKit/NSText.h"
+ #import "AppKit/NSCursor.h"
+ #import "AppKit/NSDocumentController.h"
+ #import "AppKit/NSEvent.h"
+@@ -2305,6 +2307,23 @@
+           NSDebugLog(@"Target %@ does not respont to action %@", theTarget, NSStringFromSelector(theAction));
+           return nil;
+         }
++    }
++  else if (theAction == @selector(changeColor:) && sender == [self keyWindow]
++           && [sender isKindOfClass: [NSColorPanel class]])
++    {
++      id editor = [(NSColorPanel *)sender firstResponder];
++      if ([editor isKindOfClass: [NSText class]] && [(NSText *)editor isFieldEditor])
++        {
++          /* A color-panel field edits the numeric representation of the color.
++             Sending changeColor: to it changes its text attributes and emits
++             an edit notification with the previous value. Route document
++             color actions through the same modal or main-window chain. */
++          NSWindow *document = _session ? _session->window : [self mainWindow];
++          return [self _targetForAction: theAction
++                              keyWindow: nil
++                             mainWindow: document == sender ? nil : document];
++        }
++      return [self targetForAction: theAction];
+     }
+   else if ([sender isKindOfClass: [NSToolbarItem class]])
+     {

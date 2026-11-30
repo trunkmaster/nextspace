@@ -4,18 +4,30 @@ Native Wayland C/wlroots compositor. Build it with
 Meson; keep NEXTSPACE applications on GNUmake:
 
 ```sh
-meson setup .build/compositor Applications/Compositor
+python3 Applications/Compositor/build-wlroots.py "$PWD" "$PWD/.build/compositor-sdk"
+export PKG_CONFIG_PATH=$(python3 -c 'import json; print(json.load(open(".build/compositor-sdk/wlroots-build.json"))["pkgconfig"])')
+meson setup .build/compositor Applications/Compositor \
+  -Dwlroots_rpath="$(pkg-config --variable=libdir wlroots-0.20)"
 meson compile -C .build/compositor
 meson test -C .build/compositor --print-errorlogs
 ```
 
-The initial target is Debian 13 with wlroots **0.18.2**. The unstable wlroots API
-is pinned exactly. The production dependency disables Xwayland and the X11
-backend. The disposable runner builds it
-from its verified upstream archive; its source hashes are retained with results.
-`wlr_backend_autocreate` selects a nested Wayland or hardware
-backend from the environment. Automated tests select `WLR_BACKENDS=headless` and
-`WLR_RENDERER=pixman`; DRM/KMS and GPU support have not been qualified.
+The Debian 13 build uses unmodified wlroots **0.20.2** and Pixman **0.46.4**.
+The SDK builds the checksum-pinned sources and the required newer Wayland,
+libdrm and xkbcommon privately. Building xkbcommon requires Bison. The
+wlroots build disables Xwayland and its X11 backend.
+`wlr_backend_autocreate` selects a nested Wayland or DRM/KMS backend from
+the environment. Automatic rendering uses stock wlroots GLES2 with a
+compatible allocator. If EGL, the driver or allocator cannot provide
+accelerated rendering, the compositor starts with Pixman. The GPU path
+accepts both Wayland shared memory and DMA-BUF.
+
+On Linux, install the distribution's Mesa EGL and DRI drivers and grant the
+desktop session access to the render node. Use `WLR_RENDER_DRM_DEVICE` to
+select a different render node. The compositor log reports the actual
+`GL_RENDERER` name. `WLR_RENDERER=pixman` forces the software path, and
+`WLR_RENDERER=gles2` requires an accelerated GLES2 renderer.
+Automated fixtures default to headless Pixman.
 
 The compositor clears inherited `DISPLAY` and X11 authority. Its session uses
 native Wayland clients exclusively; no X server or selection bridge is started.
@@ -34,7 +46,7 @@ The capability-scoped `ext-session-lock-v1` path hides ordinary surfaces, input,
 IME grabs/popups and virtual-keyboard forwarding while locked. Every enabled
 output presents an opaque blank frame before acknowledgement; locker loss keeps
 the desktop hidden until an authorized replacement unlocks. Shell version 17 and
-Ctrl-Alt-L ask the session supervisor to start its foreground PAM locker. Greeter
+Control+Main Modifier+Q ask the session supervisor to start its foreground PAM locker. Greeter
 sessions ignore user lock requests. Headless tests cover five densities, native
 GNUstep input/repeat isolation, newly opened apps, eight transforms, mixed and
 negative layouts, output enable/hotplug and recovery. Physical modesets,
@@ -47,7 +59,9 @@ verifies real inhibitor ownership/removal without suspending the guest.
 Clients using xdg-decoration can negotiate a compositor frame with a
 density-aware title, close/minimize controls and move/resize input. Explicit
 client-side preferences are honored; unspecified preferences select the server
-frame. GNUstep's application-v7 adapter preserves its logical frame metrics and
+frame. GTK3's older KDE decoration protocol is also advertised through wlroots;
+its committed mode selects this same frame. When both protocols exist,
+xdg-decoration takes precedence. GNUstep's application-v7 adapter preserves its logical frame metrics and
 submits its content through a viewport while the compositor draws the frame.
 Owned edited-document metadata selects the existing NextSpace clean/broken-X
 close artwork, including its pressed variant. Bezel and artwork edges use the
@@ -57,7 +71,9 @@ Native titles support shade/unshade, Control/Shift axis toggles, selection
 gestures and wheel pairs, including high-resolution wheel steps. Workspace
 publishes the existing toolkit double-click interval through shell v15;
 Mouse Preferences changes apply without adding a new preference.
-Frame rendering adds the `pangocairo` build/runtime dependency. Building also
+Frame rendering adds the `pangocairo` build/runtime dependency. The app
+switcher uses GTK's icon theme, GIO's desktop entries and libtiff for choosing
+icon representations at the output's scale. Building also
 requires Python 3 with Pillow (`python3-pil` on Debian) and `rsvg-convert`
 (`librsvg2-bin`) to compile the shared magnifier master. Generated artwork retains the repository's asset provenance and
 is not relicensed by the compositor's source notices. Set
@@ -84,3 +100,13 @@ reuse and protocol provenance are recorded in `Protocols/manifest.json`.
 See [`Tests/Wayland`](../../Tests/Wayland/README.md) for reproducible tests and open
 migration gates, and [`Protocols`](../../Protocols/README.md) for coordinate and
 controller contracts.
+
+Hold the configured Command modifier and tap Tab to browse running apps.
+Release Command to activate the selection. Shift+Tab and the grave key move
+back, arrows select apps or open their window overview, H toggles hiding, and
+Q requests normal Quit. The icon fades once the app's last window closes.
+While the switcher is open, B toggles between the default translucent
+background and solid gray for the current session.
+Escape or period cancels. With the default Alt-based
+Command mapping, hold guest Super as you release Command to restore a
+minimized window. When Command is Super, use guest Alt for that chord.

@@ -13,6 +13,24 @@ CC=clang
 # Application
 #
 VERSION = 0.8
+NEXTSPACE_PROTOCOLS_DIR ?= ../../Protocols
+LOGIN_LOCK_PROTOCOL = .wayland-generated/ext-session-lock-v1
+Login_C_FILES += $(LOGIN_LOCK_PROTOCOL)-protocol.c
+ADDITIONAL_INCLUDE_DIRS += -I.wayland-generated `pkg-config --cflags wayland-client`
+ADDITIONAL_GUI_LIBS += `pkg-config --libs wayland-client libsystemd` -lpam
+.DEFAULT_GOAL := all
+
+$(LOGIN_LOCK_PROTOCOL)-client-protocol.h: $(NEXTSPACE_PROTOCOLS_DIR)/ext-session-lock-v1.xml
+	@mkdir -p .wayland-generated
+	wayland-scanner client-header $< $@
+
+$(LOGIN_LOCK_PROTOCOL)-protocol.c: $(NEXTSPACE_PROTOCOLS_DIR)/ext-session-lock-v1.xml
+	@mkdir -p .wayland-generated
+	wayland-scanner private-code $< $@
+
+ifneq ($(GNUSTEP_INSTANCE),)
+$(GNUSTEP_OBJ_INSTANCE_DIR)/Controller.m$(OEXT): $(LOGIN_LOCK_PROTOCOL)-client-protocol.h
+endif
 PACKAGE_NAME = Login
 APP_NAME = Login
 Login_APPLICATION_ICON = loginwindow.tiff

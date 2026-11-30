@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the checksum-pinned wlroots dependency for NEXTSPACE."""
+"""Build the pinned compositor libraries into a private Linux SDK."""
 import argparse
 import hashlib
 import json
@@ -8,6 +8,20 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+
+OPTIONS = {
+    'wayland': ['-Dtests=false', '-Ddocumentation=false'],
+    'wayland-protocols': ['-Dtests=false'],
+    'libdrm': ['-Dauto_features=disabled', '-Dtests=false', '-Dudev=true'],
+    'libxkbcommon': ['-Denable-tools=false', '-Denable-wayland=false', '-Denable-x11=false',
+                     '-Denable-xkbregistry=false', '-Dxkb-config-root=/usr/share/X11/xkb',
+                     '-Dxkb-config-extra-path=/etc/xkb', '-Dx-locale-root=/usr/share/X11/locale'],
+    'pixman': ['-Dtests=disabled', '-Ddemos=disabled'],
+    'wlroots': ['-Dexamples=false', '-Dxwayland=disabled', '-Drenderers=gles2',
+                '-Dbackends=drm,libinput', '-Dallocators=gbm', '-Dsession=enabled',
+                '-Dlibliftoff=enabled', '-Dcolor-management=disabled'],
+}
 
 
 def digest(path):
@@ -19,55 +33,69 @@ def source_hashes(root):
             if path.is_file() and path.name != '.nextspace-source.json'}
 
 
-def build(repo, destination, prefix='/usr/local', libdir='lib', install=True,
-          destdir=None, update_loader_cache=False):
-    destination.mkdir(parents=True, exist_ok=True)
-    if update_loader_cache and (destdir or not install):
-        raise ValueError('Loader cache updates require an unstaged installation')
-    package = json.loads((repo / 'Protocols/manifest.json').read_text())['wlroots']
-    archive = destination / ('wlroots-' + package['version'] + '.tar.bz2')
+def fetch(repo, destination, specification):
+    archive = destination / specification['archive']
     if not archive.exists():
-        bundled = repo / 'sources' / archive.name
-        if bundled.is_file(): shutil.copyfile(bundled, archive)
-        else: subprocess.run(['curl', '-fLsS', package['source'], '-o', str(archive)], check=True)
-    if digest(archive) != package['sha256']:
-        raise ValueError(f'wlroots archive checksum differs: {archive}')
-    patches = package.get('patches', [])
-    for patch in patches:
-        if digest(repo / patch['path']) != patch['sha256']:
-            raise ValueError(f"wlroots patch checksum differs: {patch['path']}")
-    key = hashlib.sha256(json.dumps(package, sort_keys=True).encode()).hexdigest()[:16]
-    source = destination / ('wlroots-source-' + key)
+        with tempfile.TemporaryDirectory(prefix='download-', dir=destination) as temporary:
+            pending = Path(temporary) / archive.name
+            bundled = repo / 'sources' / archive.name
+            if bundled.is_file():
+                shutil.copyfile(bundled, pending)
+            else:
+                subprocess.run(['curl', '-fLsS', specification['source'], '-o', str(pending)], check=True)
+            if digest(pending) != specification['sha256']:
+                raise ValueError(f'Archive checksum differs: {pending}')
+            pending.replace(archive)
+    if digest(archive) != specification['sha256']:
+        raise ValueError(f'Archive checksum differs: {archive}')
+    return archive
+
+
+def unpack(archive, source):
     marker = source / '.nextspace-source.json'
-    if source.exists():
-        if not marker.is_file() or json.loads(marker.read_text()) != source_hashes(source):
-            raise ValueError(f'Modified wlroots source cache: {source}')
-    else:
-        with tempfile.TemporaryDirectory(prefix='wlroots-unpack-', dir=destination) as temporary:
-            root = Path(temporary) / 'source'
-            root.mkdir()
-            subprocess.run(['tar', 'xf', str(archive), '--strip-components=1', '-C', str(root)], check=True)
-            for patch in patches:
-                with (repo / patch['path']).open('rb') as content:
-                    subprocess.run(['patch', '--batch', '--forward', '-p1'], cwd=root, stdin=content, check=True)
-            (root / '.nextspace-source.json').write_text(json.dumps(source_hashes(root), sort_keys=True) + '\n')
-            root.rename(source)
-    shutil.copyfile(marker, destination / 'wlroots-source-hashes.json')
-    build_key = hashlib.sha256(json.dumps([key, prefix, libdir]).encode()).hexdigest()[:16]
-    output = destination / ('wlroots-build-' + build_key)
-    configure = ['meson', 'setup'] + (['--reconfigure'] if output.exists() else [])
-    subprocess.run(configure + [str(output), str(source), '--wrap-mode=nodownload', '--prefix=' + prefix, '--libdir=' + libdir,
-        '-Dexamples=false', '-Dxwayland=disabled', '-Drenderers=gles2', '-Dbackends=drm,libinput',
-        '-Dallocators=gbm', '-Dsession=enabled', '-Dlibliftoff=enabled', '-Dcolor-management=disabled'], check=True)
-    subprocess.run(['meson', 'compile', '-C', str(output), '-j', os.environ.get('JOBS', '4')], check=True)
-    if install:
-        command = ['meson', 'install', '-C', str(output)]
-        if destdir: command += ['--destdir', str(destdir)]
-        subprocess.run(command, check=True)
-        if update_loader_cache: subprocess.run(['ldconfig'], check=True)
-    result = dict(source=str(source), build=str(output), prefix=prefix, libdir=libdir,
-        pkgconfig=str(output / 'meson-uninstalled'), library_dir=str(output), installed=install,
-        destdir=str(destdir) if destdir else None)
+    if not source.exists():
+        with tempfile.TemporaryDirectory(prefix='unpack-', dir=source.parent) as temporary:
+            unpacked = Path(temporary) / 'source'
+            unpacked.mkdir()
+            subprocess.run(['tar', 'xf', str(archive), '--strip-components=1', '-C', str(unpacked)], check=True)
+            (unpacked / marker.name).write_text(json.dumps(source_hashes(unpacked), sort_keys=True) + '\n')
+            unpacked.rename(source)
+    if not marker.is_file() or json.loads(marker.read_text()) != source_hashes(source):
+        raise ValueError(f'Modified source cache: {source}')
+
+
+def build(repo, destination):
+    destination.mkdir(parents=True, exist_ok=True)
+    manifest = json.loads((repo / 'Protocols/manifest.json').read_text())
+    specs = {**manifest['wlroots_prerequisites'], 'pixman': manifest['pixman'], 'wlroots': manifest['wlroots']}
+    build_key = [specs, digest(Path(__file__))]
+    work = destination / hashlib.sha256(json.dumps(build_key, sort_keys=True).encode()).hexdigest()[:16]
+    work.mkdir(exist_ok=True)
+    sdk = work / 'sdk'
+    library_dir = sdk / 'lib'
+    pkgconfig = str(library_dir / 'pkgconfig')
+    env = dict(os.environ, PKG_CONFIG_PATH=os.pathsep.join((pkgconfig, str(sdk / 'share/pkgconfig'))))
+    sources, archives = {}, {}
+    for name, options in OPTIONS.items():
+        archive = fetch(repo, destination, specs[name])
+        source = work / name
+        unpack(archive, source)
+        sources[name] = str(source)
+        archives[archive.name] = str(archive)
+        output = work / (name + '-build')
+        configure = ['meson', 'setup'] + (['--reconfigure'] if (output / 'build.ninja').exists() else [])
+        subprocess.run(configure + [str(output), str(source), '--wrap-mode=nodownload',
+            '--prefix=' + str(sdk), '--libdir=lib', '--buildtype=debugoptimized', *options], env=env, check=True)
+        subprocess.run(['meson', 'compile', '-C', str(output), '-j', os.environ.get('JOBS', '4')], env=env, check=True)
+        subprocess.run(['meson', 'install', '-C', str(output)], env=env, check=True)
+
+    abi = '.'.join(specs['wlroots']['version'].split('.')[:2])
+    runtime_names = (f'libwlroots-{abi}.so', 'libpixman-1.so.0', 'libwayland-client.so.0',
+                     'libwayland-server.so.0', 'libdrm.so.2', 'libxkbcommon.so.0')
+    runtime = {name: str((library_dir / name).resolve(strict=True)) for name in runtime_names}
+    shutil.copyfile(Path(sources['wlroots']) / '.nextspace-source.json', destination / 'wlroots-source-hashes.json')
+    result = dict(pkgconfig=env['PKG_CONFIG_PATH'], library_dir=str(library_dir),
+                  sources=sources, archives=archives, runtime=runtime)
     (destination / 'wlroots-build.json').write_text(json.dumps(result, indent=2) + '\n')
     return result
 
@@ -76,11 +104,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('repo', type=Path)
     parser.add_argument('destination', type=Path)
-    parser.add_argument('--prefix', default='/usr/local')
-    parser.add_argument('--libdir', default='lib')
-    parser.add_argument('--no-install', action='store_true')
-    parser.add_argument('--destdir', type=Path)
-    parser.add_argument('--update-loader-cache', action='store_true')
     args = parser.parse_args()
-    build(args.repo.resolve(), args.destination.resolve(), args.prefix, args.libdir,
-          not args.no_install, args.destdir.resolve() if args.destdir else None, args.update_loader_cache)
+    build(args.repo.resolve(), args.destination.resolve())

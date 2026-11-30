@@ -25,7 +25,7 @@ def build(repo, work, output, version, maintainer):
     work.mkdir(parents=True)
     output.mkdir(parents=True, exist_ok=True)
     cache = work / 'archives'; cache.mkdir()
-    files = source_files(repo, SOURCE_DIRS, ['LICENSE'])
+    files = source_files(repo, SOURCE_DIRS, ['LICENSE', 'Libraries/NativeUI/Host/Activation.h'])
     native = json.loads((repo / 'Tests/Wayland/native-stack-sources.json').read_text())
     for name, package in native.items():
         relative = 'sources/native/' + name + '.tar.gz'
@@ -41,9 +41,9 @@ def build(repo, work, output, version, maintainer):
     gui = manifest['gnustep_gui']
     files['sources/gui.tar.gz'] = fetch(repo, cache, 'sources/gui.tar.gz',
         'https://codeload.github.com/gnustep/libs-gui/tar.gz/' + gui['commit'], gui['sha256'])
-    wlroots = manifest['wlroots']
-    relative = 'sources/wlroots-' + wlroots['version'] + '.tar.bz2'
-    files[relative] = fetch(repo, cache, relative, wlroots['source'], wlroots['sha256'])
+    for specification in (*manifest['wlroots_prerequisites'].values(), manifest['pixman'], manifest['wlroots']):
+        relative = 'sources/' + specification['archive']
+        files[relative] = fetch(repo, cache, relative, specification['source'], specification['sha256'])
     expected = {name: source_digest(path) for name, path in sorted(files.items())}
     snapshot = work / 'source'
     snapshot_sources(files, snapshot, expected)

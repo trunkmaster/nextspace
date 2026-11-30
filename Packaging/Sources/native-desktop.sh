@@ -105,13 +105,13 @@ build_runtime_applications()
     esac
     (
       cd "$build/apps/$app"
-      stage "$app-build" make -j"${JOBS:-4}"
+      stage "$app-build" make -j"${JOBS:-4}" NEXTSPACE_PROTOCOLS_DIR="$repo/Protocols"
       if [ "$app" = OpenUp ]; then
         stage OpenUp-macunpack python3 "$repo/Packaging/Sources/build-macutils.py" \
           --repo "$repo" --build "$build/macutils" --output "$build/apps/OpenUp/OpenUp.app/Resources/macunpack"
       fi
       if [ -n "${NEXTSPACE_STAGE_ROOT:-}" ]; then
-        runtime_install "$app" make install
+        runtime_install "$app" make install NEXTSPACE_PROTOCOLS_DIR="$repo/Protocols"
         if [ "$app" = OpenUp ]; then
           runtime_install OpenUp-macunpack sh -c 'install -D -m755 "$1" "${DESTDIR:-}/Applications/OpenUp.app/Resources/macunpack"' \
             sh "$build/apps/OpenUp/OpenUp.app/Resources/macunpack"

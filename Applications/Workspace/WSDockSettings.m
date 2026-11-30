@@ -149,7 +149,8 @@ static NSString *applicationName(id entry)
   if (![application isKindOfClass:[NSDictionary class]]) return NO;
   NSString *name = [application objectForKey:@"Name"], *command = [application objectForKey:@"Command"];
   if (slot < 1 || slot > 1024 || ![name isKindOfClass:[NSString class]] || ![name length] ||
-      ![command isKindOfClass:[NSString class]] || ![command length] ||
+      ![command isKindOfClass:[NSString class]] ||
+      (![command length] && ![[name pathExtension] isEqualToString:@"desktop"]) ||
       [name isEqualToString:@"Workspace.GNUstep"] || [name isEqualToString:@"Recycler.GNUstep"]) return NO;
   NSMutableDictionary *dock = propertyListCopy([self dock], NSPropertyListMutableContainers);
   NSMutableArray *applications = [NSMutableArray arrayWithArray:[self applicationsInDock:dock height:height]];

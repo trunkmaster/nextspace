@@ -1,0 +1,35 @@
+package	toolkit	launcher	relaunch	native_titlebar	running_icon	detached_header	context_dismissal	context_in_work_area	popup_surface_in_output	embedded_menu	dialog_cancel	scroll_sync	clipboard	scale_pairs_observed	runtime	notes
+gnome-terminal	gtk	pass	pass	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+mousepad	gtk	pass	pass	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+thunar	gtk	pass	pass	pass	pass	pass	pass	pass	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+epiphany-browser	gtk	pass	pass	pass	pass	untested	untested	fail	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+abiword	gtk	pass	pass	pass	pass	pass	pass	fail	fail	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+almanah	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+amberol	gtk	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+atril	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+audacious	gtk	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+baobab	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+bluefish	gtk	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+catfish	gtk	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+mate-terminal	gtk	pass	pass	pass	pass	pass	pass	fail	fail	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	At 125% and 175% only the GTK popup shadow exceeded the output. All rows were visible.
+gnome-2048	gtk	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+gnome-chess	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+brasero	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+gedit	gtk	pass	pass	fail	pass	untested	pass	pass	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+gnome-console	gtk	pass	pass	pass	pass	pass	pass	pass	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+galculator	gtk	pass	pass	pass	pass	pass	fail	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+ghex	gtk	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kate	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kwrite	kde	pass	pass	pass	pass	pass	pass	pass	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+dolphin	kde	pass	pass	pass	pass	pass	pass	fail	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+ark	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+blinken	kde	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+konsole	kde	pass	pass	pass	pass	pass	pass	fail	pass	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+ghostwriter	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	pass	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	Manual checks include exact Copy at 100% and a fully visible menu after changing to 200%.
+kblackbox	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kbruch	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kcalc	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kcharselect	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kcolorchooser	kde	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kdf	kde	pass	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	
+kfind	kde	pass	pass	pass	pass	untested	untested	untested	untested	untested	untested	untested	untested	10	1927c70667a35f5371be0df12ca172d1682a42dbc99e7df5c173662a59ac0db8	

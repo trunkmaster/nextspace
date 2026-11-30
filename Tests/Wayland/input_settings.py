@@ -63,13 +63,24 @@ def run(shell, command, native_window=None, native_log=None):
             assert keys()[-1]["character"] == character, keys()[-1]
         for option, modifier, flags in (("caps:ctrl_modifier", 58, 1 << 18),
                                         ("altwin:swap_lalt_lwin", 56, 1 << 19),
-                                        ("altwin:swap_lalt_lwin", 125, 1 << 20)):
+                                        ("altwin:swap_lalt_lwin", 125, 1 << 20),
+                                        ("altwin:swap_lalt_lwin", 126, 1 << 20),
+                                        ("ctrl:swap_lalt_lctl", 29, 1 << 20),
+                                        ("ctrl:swap_lalt_lctl", 97, 1 << 20)):
             apply(keyboard(dict(initial, layout="us", variant="", options=option, delay=100, rate=40, numlock=0)))
             before = len(keys())
             for code, pressed in ((modifier, 1), (45, 1), (45, 0), (modifier, 0)):
                 assert command(f"key {code} {pressed}")["ok"]
             until(lambda: len(keys()) > before, "native key after modifier remapping")
             assert keys()[-1]["modifiers"] & ((1 << 18) | (1 << 19) | (1 << 20)) == flags, keys()[-1]
+        for option in ("altwin:alt_win,altwin:swap_lalt_lwin", "ctrl:swap_lalt_lctl,ctrl:rctrl_ralt"):
+            apply(keyboard(dict(initial, layout="de", variant="", options=option, delay=100, rate=40, numlock=0)))
+            before = len(keys())
+            for code, pressed in ((100, 1), (16, 1), (16, 0), (100, 0)):
+                assert command(f"key {code} {pressed}")["ok"]
+            event = until(lambda: next((key for key in keys()[before:] if key["character"] == ord("@")), None),
+                          "AltGr types the layout's third-level character")
+            assert event["modifiers"] & ((1 << 18) | (1 << 19) | (1 << 20)) == 0, event
         apply(keyboard(dict(initial, layout="us", variant="", options="compose:menu", delay=100, rate=40, numlock=0)))
         before = len(keys())
         for code in (127, 40):

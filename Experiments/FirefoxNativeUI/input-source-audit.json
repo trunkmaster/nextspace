@@ -1,0 +1,360 @@
+{
+  "date": "2026-11-05",
+  "libxul_build_id": "ace600697490ec169e3e371fb456dcb542e3abef",
+  "sources": [
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/html/HTMLInputElement.cpp",
+      "sha256": "619e7dd68ac62b9a58925c23cc2c045b6016bd35d7674c4b2d6691e86eb5dd8d"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/html/HTMLButtonElement.cpp",
+      "sha256": "6975b1efee2ae57a16ba0697d2ecc0a55b6cc618d08bb2f01c0d4f630d1aee8d"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/events/EventStateManager.cpp",
+      "sha256": "dc1e2b4ce9d1b1957f4490156410e1767a828782197e72c9fe16fa0636e91f1e"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/events/EventDispatcher.h",
+      "sha256": "abe70a68f2555fe076d365ad8e3787c4dd5eacfacb1550dbd52ea218fba57585"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/events/EventDispatcher.cpp",
+      "sha256": "890ac940cc6acde3eb1a87581ccacbfffca3d3470e463a62e48a606be844ae64"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/BasicEvents.h",
+      "sha256": "9e6eb3f12ec6e1f14899345a0d7a3aa2b68971446dec602e1584213ca8b71ad9"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/MouseEvents.h",
+      "sha256": "606cbdfa4bcf33abff12a2dc5e3f9398ef0cb721c212256a67c5309be6f712e8"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/TextEvents.h",
+      "sha256": "850a0f9a7d4c6ae7c27c068a19be262a785fd03e024b43abd7ed81e0eddd48f4"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/forms/nsCheckboxRadioFrame.cpp",
+      "sha256": "85b9b46cd554f7397f2452582483ddb28ab0562ab15edd5a095c1b7cb5ca9896"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/base/nsContentUtils.cpp",
+      "sha256": "9be942120adc809801e4c26de15e786c390baad8d385c29193c4ddf5721d14f0"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/html/nsGenericHTMLElement.cpp",
+      "sha256": "c9a878dc04a3d8741d1e0412ada7ddd1d12f4df852cc84d214161eaa342ef742"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/EventMessageList.h",
+      "sha256": "38480d75e91a2fed7f6c69eeaa13d8818d6142c874a2ce45c58fc75ade76f8fa"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/EventForwards.h",
+      "sha256": "cc14a8207ac5c7b18ae29ad2471471a45fd2b765a8342988e46e68b12c6f9fde"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/base/nsFocusManager.h",
+      "sha256": "4966f3e98d6cdd348140ab468c10a53ba6a8007d4fec34c531e36e1f3d7c6859"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/base/nsFocusManager.cpp",
+      "sha256": "a7440084f34b102c0b1634aa46980a6a5d334f20c2d2b3cd002bdfd68e608d4e"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/interfaces/base/nsIFocusManager.idl",
+      "sha256": "6dccaee09bf7ce9bfda2edebaeec6d07de322c0d9cd7c66e4b70ba0eb8cb094a"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/html/nsIFormControl.h",
+      "sha256": "ee0f8bee96f0f31b6a3215dca63d702b80f6654ab23d48e158defd71097b1d12"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/base/nsLayoutUtils.h",
+      "sha256": "cda5171ea8383332e5cb288df77fe9ebf668141af81a0561047f77b960a1823a"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/base/RelativeTo.h",
+      "sha256": "18a5af5345f70c44f0a8203d5e8cb51a1a55f0a52ee0ab0324f377b7acc9918b"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/layout/base/PresShell.cpp",
+      "sha256": "ed828332158b15815aa400b160b64eac30cac1b9e83a02e7e12c2b2710af0353"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/ipc/BrowserParent.cpp",
+      "sha256": "132b0169f872817343d609207ccf4cd8f8f4702e8a7b74132ae6356d1f3dd7fb"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/ipc/ContentParent.cpp",
+      "sha256": "eed2f96b272bff80739fe1ad62ac8c212adc352be07b510ebef13ab477af3825"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/ipc/PBrowser.ipdl",
+      "sha256": "96e409ca5c75024f857455e80dc25eaf70cd1d9c0ae0b0c4574890eb2e073d08"
+    },
+    {
+      "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/widget/gtk/nsAppShell.cpp",
+      "sha256": "c0d2988749f995e41a6229d0539d021683438f5478a3973a7d09564fd536bc11"
+    }
+  ],
+  "guards": "The shared ELF build-ID guard and pinned-input.h prologues are checked before activating any interactive detour. The launch fixture also checks the complete executable and libxul SHA256.",
+  "interfaces": {
+    "HTML_input": {
+      "primary_vtable": "0xa00fc30",
+      "address_point": 16,
+      "control_type_offset": 144,
+      "checkbox_type": 130,
+      "radio_type": 141,
+      "primary_frame_offset": 96
+    },
+    "frame": {
+      "content": 24,
+      "computed_style": 32,
+      "pres_context": 40,
+      "style_zoom": 228,
+      "context_app_units_per_device_pixel": 200
+    },
+    "frame_geometry": {
+      "function": "nsLayoutUtils::GetAllInFlowRectsUnion",
+      "address": "0x6daae5c",
+      "indirect_nsRect_result_register": "x8",
+      "coordinate_function": "nsLayoutUtils::GetEventCoordinatesRelativeTo",
+      "coordinate_address": "0x6da35a8",
+      "relative_to_layout_viewport": 0
+    },
+    "sizing": {
+      "default_size": "0x6eee6bc",
+      "intrinsic_inline_size": "0x6eee7c4",
+      "engine_pref": "0x6a60be0",
+      "native_metrics": "Bootstrap parts 1 and 2; round out to device pixels; preserve Gecko style and zoom conversion"
+    },
+    "appearance": {
+      "checkbox": 4,
+      "radio": 5,
+      "evidence": "Pinned DoDrawWidgetBackground jump table at 0x12bc2dc and the PaintCheckboxControl/PaintRadioControl call sites"
+    },
+    "state": {
+      "function": "nsNativeTheme::GetContentState",
+      "address": "0x6a7dc9c",
+      "checked": 32,
+      "indeterminate": 64,
+      "disabled": 16,
+      "evidence": "Pinned SetCheckedInternal/SetIndeterminate instructions plus disabled and state image comparisons through the actual public native ABI"
+    },
+    "keyboard": {
+      "input_post": "0x588e070",
+      "visitor_event": 8,
+      "visitor_status": 24,
+      "consume_no_default": 1,
+      "event_message": 18,
+      "trusted_flags": 48,
+      "modifiers": 144,
+      "key_value_data": 160,
+      "key_value_length": 168,
+      "key_code": 200,
+      "repeat": 223,
+      "real_engine_click": "0x58ce09c"
+    },
+    "mouse": {
+      "post_event": "0x56cf6dc",
+      "click_events": "0x56d35c0",
+      "button_offset": 152,
+      "move_message": 13,
+      "up_message": 14,
+      "down_message": 15,
+      "node_addref": "0x3b9f0e4",
+      "node_release": "0x47ba6b8",
+      "ownership": "Retain the semantic node across original dispatch; focus callbacks may destroy the original frame"
+    },
+    "focus": {
+      "manager_static": "0xa439c38",
+      "focused_element": 128,
+      "move_focus": "0x4873490",
+      "forward": 1,
+      "backward": 2,
+      "by_key": 8192,
+      "window_focus_interface": {
+        "get_focused_window": 6,
+        "get_focused_element_for_window": 14,
+        "guarded_set_focus": 11,
+        "guarded_move_focus": 12,
+        "ownership": "Original nsIFocusManager COM references and per-window DOM focus; independent of native auxiliary window activation"
+      }
+    },
+    "lifetime": {
+      "frame_destroy": "0x6e7763c",
+      "shell_freeze": "0x6d640ec",
+      "shell_active": "0x6d65e48",
+      "shell_pres_context": 120,
+      "freeze_signature": "void(bool)",
+      "active_signature": "void(bool)",
+      "process_exit": "Existing renderer-owned eventfd registration and kernel SCM_CREDENTIALS/pidfd watch in the shared helper"
+    }
+  },
+  "limitations": [
+    "Exact ARM64 build only; scale 1 horizontal fixtures qualified.",
+    "Standalone native radio controls own their key interpretation; native radio-group arrow navigation remains open.",
+    "Other native controls and browser application interfaces remain open."
+  ],
+  "calendar_owner_window": {
+    "original_sources": [
+      {
+        "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/base/Document.h",
+        "sha256": "e541feef207ff6899784b3fda1065d1f79ae76fcff5eeae24f9caf7befaf9ef9"
+      },
+      {
+        "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/base/nsPIDOMWindow.h",
+        "sha256": "d49599a458564e17e545a0e5519ca40a98f946ee3a390e0cf3d3d8fd6a98b32b"
+      }
+    ],
+    "original_code_witness": "HTMLInputElement::ShowPicker at 0x5891cd0, 40 exact guarded bytes",
+    "object_layout": {
+      "node_info": 40,
+      "node_info_document": 8,
+      "document_removed_byte": 763,
+      "removed_mask": 2,
+      "document_inner_window": 1128,
+      "inner_document": 16,
+      "inner_outer_window": 112,
+      "inner_window_global_child_witness": 200
+    },
+    "ownership": "Retain the original document outer window through its original XPCOM methods; use original nsIFocusManager per-window focused descendant. Never change browser focus or use global focusedWindow as the field owner.",
+    "controls": "The existing shared native NSDatePicker/NSPanel; no new control implementation."
+  },
+  "keyboard_activation_focus_evidence": {
+    "url": "https://hg.mozilla.org/releases/mozilla-esr153/raw-file/d63de7b9609253a860fbb0050f678700f4cdc492/dom/html/nsGenericHTMLElement.cpp",
+    "sha256": "c9a878dc04a3d8741d1e0412ada7ddd1d12f4df852cc84d214161eaa342ef742",
+    "function": "nsGenericHTMLElement::HandleKeyboardActivation",
+    "finding": "The original handler rejects activation when GetFocusedElementStatic does not equal the event target. Diagnostic33 observes this exact mismatch after three passing cohorts; per-window focus still names the target. No replacement keyboard activation or focus mutation is implemented."
+  },
+  "focus_input_ordering": {
+    "adapter": "Experiments/FirefoxNativeUI/focus-order.inc",
+    "activation": "BrowserParent::Activate/Deactivate",
+    "barrier": "ContentParent::SetInputPriorityEventEnabled",
+    "finding": "Input-priority events can overtake normal-priority activation while native rendering occupies the content thread. Reuse the original suspend/flush/resume barriers around the original focus messages and restore the previous mode. No focus mutation or copied key handler.",
+    "offsets": {
+      "activate": "0x655fd6c",
+      "deactivate": "0x655ff14",
+      "manager": "0x34fcd1c",
+      "priority_toggle": "0x657ddcc"
+    },
+    "diagnostic": "Original-queue barriers pass 32 repeated real seat-input picker cases; retained in the final adapter. Full final desktop qualification remains pending."
+  },
+  "gtk_activation_input_ordering": {
+    "adapter": "Experiments/FirefoxNativeUI/geometry.inc",
+    "shared_transport": "Libraries/NativeUI/Bridge/Gtk3Geometry.c",
+    "wire": "operation64/state0 retires the preceding source input grant",
+    "original_api": "g_app_launch_context_get_startup_notify_id",
+    "source": "https://raw.githubusercontent.com/GNOME/gtk/3.24.49/gdk/wayland/gdkapplaunchcontext-wayland.c",
+    "source_sha256": "5604f75202d0e3f8cb3633ab1933ab255a8028ac517a4e3036e56da4a29428b2",
+    "finding": "The original GDK API uses a dedicated Wayland event queue. Eager grants expired during browser work. The shared host now requests a fresh token from the original toolkit API at native presentation through a private ticketed SEQPACKET endpoint; new input retires in-flight requests. GTK event propagation is observed once. The endpoint is re-registered on real input after native-host replacement.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ],
+    "delayed_and_host_replacement_evidence": ".build/native-ui/reported-issues/ux-regressions/delayed-131/delayed-picker-activation.json"
+  },
+  "shared_host_generation": {
+    "implementation": "Libraries/NativeUI/Host/connections.py and Experiments/ChromiumScrollers/native_controls.py",
+    "finding": "New clients must receive the current host epoch in their first control/menu reply, before any edit/command callback. A later artificial epoch transition resets valid action receipt cursors and makes calendar configuration fail.",
+    "regression": "Tests/NativeUI/host-generation.py: old code fails its first control reply; eight checks pass with the session epoch used as the default generation."
+  },
+  "native_notification_delivery": {
+    "lifecycle_priority": 0,
+    "repaint_priority": 200,
+    "implementation": "Experiments/FirefoxNativeUI/text.inc",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "atomic_color_snapshot": {
+    "implementation": "Libraries/NativeUI/Bridge/ColorBinding.inc and Specialized.inc",
+    "finding": "Separate status/model reads could consume a newer native colour with an older action cursor and permanently drop the application update. One existing typed-model reply already carries both values atomically.",
+    "regression": "Tests/NativeUI/color-snapshot-probe.c: old binding fails the deterministic response-boundary action; new binding passes nine cases",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "frontend_snapshot_viewport": {
+    "implementation": "Experiments/FirefoxNativeUI/text.inc and controls.inc",
+    "finding": "A fractional frontend viewport can have a native readback width different from lround(viewport). Cache the logical viewport of each accepted original native snapshot; do not reject its authoritative bitmap size or retain it for a different viewport.",
+    "regression": "Tests/Wayland/native_address_fields.py compares the complete original native field at the actual display density.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/firefox-editing-131/native-address-image.json",
+      ".build/native-ui/reported-issues/ux-regressions/firefox-editing-131/native-address-resized-image.json",
+      ".build/native-ui/reported-issues/ux-regressions/firefox-editing-131/native-address-unfocused-image.json"
+    ]
+  },
+  "native_color_key_lifetime": {
+    "implementation": "Libraries/NativeUI/GNUstep/Specialized.inc",
+    "finding": "The component host does not run NSApplication; NSWindow close skips key resignation in that state. Resign the existing original NSColorPanel before acknowledged close, as the immediate-close path already does.",
+    "regression": "Tests/NativeUI/color-lifetime-probe.m fails on the previous provider and passes with the original resignKeyWindow call.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "native_field_editor_resize": {
+    "implementation": "Libraries/gnustep/patches/gui-0_32_0-field-editor-resize.patch",
+    "finding": "NSView autoresizing rounded the existing field editor while its NSClipView retained fractional bounds. The original NSCell now gives both the same original title rectangle when the viewport changes. No text editor or geometry algorithm is copied into an adapter.",
+    "regression": "Tests/NativeUI/backing-probe.c compares resized text, password and search fields with fresh native controls. A direct2x NativeUI probe differed by3942 bytes before the fix and matches exactly afterward.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "bootstrap_scroller_measurement": {
+    "implementation": "Experiments/FirefoxNativeUI/scrollbars.inc",
+    "finding": "A failed bootstrap native scrollbar measurement disabled all parent-process controls. Keep binary guards independent of recoverable native measurements; the original layout path already queries them when needed.",
+    "regression": "Tests/NativeUI/scroller-bootstrap-fault-helper.py returns one failed original measurement; check-bootstrap-recovery.py compares the real parent bindings before and after the fix.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/scroller-bootstrap-112-before/bootstrap-recovery.json",
+      ".build/native-ui/reported-issues/ux-regressions/scroller-bootstrap-112-after/bootstrap-recovery.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  },
+  "frontend_native_clipping": {
+    "implementation": "Experiments/FirefoxNativeUI/native_fields_profile.py",
+    "upstream_entry": "browser/omni.ja:chrome/browser/skin/classic/browser/urlbar-searchbar.css",
+    "finding": "Firefox applies a text overflow mask to its unfocused address input. A complete original GNUstep field includes its own border and clipping, so the browser mask incorrectly fades the entire native control. The app-specific profile patch removes only that mask; it preserves existing CSS, toolbar buttons and tabs.",
+    "regression": "Tests/Wayland/native_address_fields.py compares complete native fields when focused, resized and unfocused after ordinary page input. The previous unfocused image fails; the patch matches exactly.",
+    "qualified": true,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/firefox-address-mask-before-116/native-address-unfocused-image.json",
+      ".build/native-ui/reported-issues/ux-regressions/firefox-editing-131/native-address-unfocused-image.json"
+    ]
+  },
+  "gtk_activation_focus_snapshot": {
+    "qualified": true,
+    "source": "Libraries/NativeUI/Bridge/Gtk3Geometry.c",
+    "change": "Synchronize original GDK display protocol state before its launch context selects the input serial and focused source. Recheck the existing generation after synchronization.",
+    "regression": "Tests/NativeUI/check-gtk-activation-focus.py",
+    "negative_control": "The active original GNUstep well remains active while its panel becomes hidden after a token with no focused source.",
+    "controls_duplicated": false,
+    "browser_rebuilt": false,
+    "evidence": [
+      ".build/native-ui/reported-issues/ux-regressions/gtk-focus-sync-130/results.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-1/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/ordinary-131-scale-2/ordinary-picker-ux.json",
+      ".build/native-ui/reported-issues/ux-regressions/native-api-110/results.json"
+    ]
+  }
+}

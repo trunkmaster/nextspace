@@ -10,6 +10,7 @@
 - (void)setWindow:(NSWindow *)window shaded:(BOOL)shaded;
 - (NSArray *)undockedApplications;
 - (BOOL)isApplicationRunning:(NSString *)name;
+- (BOOL)activateRunningApplicationAtPath:(NSString *)executablePath;
 - (pid_t)executeCommand:(NSString *)command;
 - (void)unhideWorkspace;
 - (void)hideOtherApplications;
@@ -42,6 +43,10 @@
 - (BOOL)shouldRestoreWorkspaceWindows;
 - (NSWindow *)newRecyclerIconForRecycler:(Recycler *)recycler;
 - (void)finishStartup;
+#if NEXTSPACE_BUILD_WAYLAND
+- (BOOL)canLockScreen;
+- (void)lockScreen;
+#endif
 - (void)setFocusEventsEnabled:(BOOL)enabled;
 - (void)updateScreenParameters;
 - (NSNotificationCenter *)notificationCenter;

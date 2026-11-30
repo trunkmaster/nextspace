@@ -21,7 +21,7 @@
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
   </copyright>
-  <interface name="nextspace_application_v1" version="8">
+  <interface name="nextspace_application_v1" version="11">
     <description summary="application-owned window placement">
       This interface controls only a client's own xdg toplevels. It grants no
       authority over other clients, the desktop shell, activation or output settings.
@@ -51,8 +51,18 @@
       <arg name="width" type="int"/><arg name="height" type="int"/>
     </event>
     <event name="work_areas_done" since="6"/>
+    <request name="get_surface_geometry" since="10">
+      <description summary="observe an owned toplevel surface without changing its policy">
+        Creates a read-only observer of an owned xdg toplevel's surface origin
+        and size. It coexists with placement objects and other observers. It
+        grants no control over placement, decoration, focus or other clients.
+        Destroy the observer when its surface is no longer needed.
+      </description>
+      <arg name="id" type="new_id" interface="nextspace_surface_geometry_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
   </interface>
-  <interface name="nextspace_window_v1" version="8">
+  <interface name="nextspace_window_v1" version="11">
     <description summary="asynchronous logical window position">
       Positions use the top-left of the complete logical window frame in desktop
       units. With client-side decorations this is xdg window geometry; with
@@ -81,11 +91,13 @@
     <event name="closed"/>
     <request name="set_accepts_focus" since="2">
       <description summary="decline keyboard focus for auxiliary windows">
-        A zero value prevents this window from taking keyboard focus. This is
+        A zero value prevents this window from taking ordinary keyboard focus. This is
         suitable for application menus and icons that receive pointer events
         while their document keeps keyboard focus. The default is one.
         A nonzero value permits ordinary compositor focus policy; it does not
         activate a window or grant authority to choose the focused application.
+        A version-9 activation fallback may receive focus only through explicit
+        application activation, under the separate fallback rules below.
       </description>
       <arg name="accepts_focus" type="uint"/>
     </request>
@@ -242,6 +254,54 @@
       <arg name="red" type="uint" summary="0..255; valid for preview and selected"/>
       <arg name="green" type="uint"/>
       <arg name="blue" type="uint"/>
+    </event>
+    <request name="set_activation_fallback" since="9">
+      <description summary="auxiliary focus target for an application without documents">
+        Default zero. A nonzero value allows this owned window to receive
+        keyboard focus on explicit application activation when this client has
+        no visible window accepting ordinary focus. Mapping, ordering and
+        pointer clicks do not activate it. An xdg-activation request still
+        requires the compositor's normal user-input provenance; only the
+        privileged desktop shell may activate without that token.
+        This is suitable for a detached application menu when there is no
+        document window. Menus displayed on behalf of another application must
+        leave it disabled so that application's document keeps keyboard focus.
+        The hint grants no authority over another client's windows or input.
+      </description>
+      <arg name="enabled" type="uint"/>
+    </request>
+    <event name="quit_requested" since="11">
+      <description summary="the user requested normal application termination">
+        Sent to one window of the application selected in the desktop app switcher.
+        The application handles its usual termination, including save or cancel prompts.
+      </description>
+    </event>
+  </interface>
+  <!-- New-id objects inherit the manager version in generated clients. -->
+  <interface name="nextspace_surface_geometry_v1" version="11">
+    <description summary="authoritative geometry for one owned surface">
+      This observer does not create or change a window role or application
+      metadata. Coordinates use logical desktop units with a top-left origin.
+      They identify wl_surface coordinate (0,0), including any compositor frame
+      and xdg window-geometry offset. Width and height are the committed logical
+      surface size. mapped is one while the toplevel has mapped surface content;
+      it does not imply visibility on the current desktop or keyboard focus.
+    </description>
+    <request name="destroy" type="destructor"/>
+    <event name="geometry">
+      <description summary="complete current geometry snapshot">
+        Sent on creation and whenever geometry or mapped state changes.
+        Coordinates may be retained while unmapped; do not place visible UI
+        relative to an unmapped surface.
+      </description>
+      <arg name="x" type="int"/><arg name="y" type="int"/>
+      <arg name="width" type="int"/><arg name="height" type="int"/>
+      <arg name="mapped" type="uint"/>
+    </event>
+    <event name="closed">
+      <description summary="the observed toplevel no longer exists">
+        No further events follow. The client should destroy this observer.
+      </description>
     </event>
   </interface>
 </protocol>

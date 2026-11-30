@@ -1,0 +1,64 @@
+surface	id	role	label	shortcut	observed_state	interaction_qualification
+Ark	1	detached menu item	_Archive		enabled	untested
+_Archive	2	detached menu item	_New	Alt+N	enabled	untested
+_Archive	3	detached menu item	_Open…	Alt+O	enabled	untested
+_Archive	4	detached menu item	Recent Files		enabled	untested
+_Archive › Recent Files	5	detached menu item	No Entries		disabled	untested
+_Archive	32	detached menu item	Save Copy As...	Alt+Shift+S	disabled	untested
+_Archive	35	detached menu item	E_xtract All	Alt+Shift+E	disabled	untested
+_Archive › E_xtract All	38	detached menu item	Extract To...		enabled	untested
+_Archive › E_xtract All	36	detached menu item	Quick Extract To...		disabled	untested
+_Archive	33	detached menu item	Add _Files...	Alt+A	disabled	untested
+_Archive	34	detached menu item	Add _Comment	Alt+C	disabled	untested
+_Archive	39	detached menu item	_Find…	Alt+F	disabled	untested
+_Archive	40	detached menu item	_Test Integrity	Alt+T	disabled	untested
+_Archive	41	detached menu item	_Properties	Alt+Return	disabled	untested
+_Archive	11	detached menu item	_Quit	Alt+Q	enabled	untested
+Ark	42	detached menu item	_File		enabled	untested
+_File	43	detached menu item	Pre_view	Alt+P	disabled	untested
+_File	44	detached menu item	_Open in External Application		disabled	untested
+_File	45	detached menu item	Open _With...		disabled	untested
+_File	47	detached menu item	_Rename…	F2	disabled	untested
+_File	48	detached menu item	Remove from Archive	Del	disabled	untested
+_File	49	detached menu item	_Extract	Alt+E	disabled	untested
+_File › _Extract	52	detached menu item	Extract To...		enabled	untested
+_File › _Extract	50	detached menu item	Quick Extract To...		disabled	untested
+_File	54	detached menu item	Cu_t	Alt+X	disabled	untested
+_File	55	detached menu item	_Copy	Alt+C	disabled	untested
+_File	56	detached menu item	_Paste	Alt+V	disabled	untested
+Ark	12	detached menu item	_Settings		enabled	untested
+_Settings	57	detached menu item	Show Information Panel		disabled	untested
+_Settings	14	detached menu item	Show _Menubar	Alt+M	disabled,hidden	untested
+_Settings	58	detached menu item	Show Toolbar		enabled	untested
+_Settings	16	detached menu item	Configure _Language…		enabled	untested
+_Settings	17	detached menu item	Configure Keyboard S_hortcuts…	Control+Alt+,	enabled	untested
+_Settings	18	detached menu item	Configure Tool_bars…		enabled	untested
+_Settings	19	detached menu item	_Configure Ark…	Alt+Shift+,	enabled	untested
+Ark	20	detached menu item	_Help		enabled	untested
+_Help	21	detached menu item	Ark _Handbook	F1	enabled	untested
+_Help	22	detached menu item	What's _This?	Shift+F1	enabled	untested
+_Help	23	detached menu item	Find Action…	Control+Alt+I	enabled	untested
+_Help	25	detached menu item	Welcome Page		enabled	untested
+_Help	26	detached menu item	_Report Bug…		enabled	untested
+_Help	28	detached menu item	_Donate		enabled	untested
+_Help	30	detached menu item	_About Ark		enabled	untested
+_Help	31	detached menu item	About _KDE		enabled	untested
+Welcome	1	window control	New Archive		visible	untested
+Welcome	2	window control	Open Archive		visible	pass
+Welcome	3	window control	Show on startup		visible	untested
+Welcome	4	window control	Clear Recent Files		visible	untested
+Welcome	5	window control	Close welcome view		visible	untested
+Welcome	6	window control	Visit homepage		visible	untested
+Welcome	7	window control	Read handbook		visible	untested
+Toolbar	8	window control	Extract		visible	untested
+Toolbar	9	window control	Extract options		visible	untested
+Toolbar	10	window control	Add Files		visible	untested
+Toolbar	11	window control	Find		visible	untested
+Toolbar	12	window control	Preview		visible	untested
+Toolbar	13	window control	Open in External Application		visible	untested
+Toolbar	14	window control	Remove from Archive		visible	untested
+Toolbar	15	window control	Application menu		visible	untested
+Archive contents	16	window control	Vertical scrollbar		visible	pass
+Entry context menu	17	window control	Preview		visible	pass
+Entry preview	18	window control	Window resize		visible	pass
+Entry preview	19	window control	Save As		visible	untested

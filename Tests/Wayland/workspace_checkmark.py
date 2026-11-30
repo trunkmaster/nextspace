@@ -16,7 +16,7 @@ def cell_pixels(image, window, density, metadata):
     )
 
 
-def run(command, query, artifacts):
+def run(command, query, artifacts, owner):
     artifacts.mkdir(parents=True)
     cases = []
     output = command("outputs")[0]
@@ -32,7 +32,8 @@ def run(command, query, artifacts):
                 (
                     w
                     for w in command("windows")
-                    if w["client_id"] == metadata["window"]
+                    if w["pid"] == owner
+                    and w["client_id"] == metadata["window"]
                     and w["visible"]
                     and not w["legacy"]
                 ),
@@ -43,6 +44,9 @@ def run(command, query, artifacts):
         assert command(f"move {window['id']} {output['x'] + 20} {output['y'] + 20}")[
             "ok"
         ]
+        assert command(f"focus {window['id']}")["ok"]
+        picture = artifacts.parent / f"window-{window['client_id']}-{density}.png"
+        picture.unlink(missing_ok=True)
         metadata = until(
             lambda: (
                 m
@@ -57,7 +61,6 @@ def run(command, query, artifacts):
             if not window or window["preferred_scale"] != density:
                 return None
             # Workspace's standard fixture captures into the parent directory.
-            picture = artifacts.parent / f"window-{window['client_id']}-{density}.png"
             try:
                 with Image.open(picture) as source:
                     if source.size != (window["buffer_width"], window["buffer_height"]):

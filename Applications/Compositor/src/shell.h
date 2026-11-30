@@ -3,7 +3,7 @@ static struct nextspace_toplevel *shell_view(struct nextspace_server *server, ui
 {
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &server->toplevels, link)
-    if (view->id == id && view->mapped) return view;
+    if (view->id == id && view->mapped && !view->lock_panel) return view;
   return NULL;
 }
 
@@ -28,11 +28,13 @@ static void shell_cancel_move(struct wl_client *client, struct wl_resource *reso
 static bool shell_send_window(struct nextspace_toplevel *view, bool force)
 {
   struct nextspace_server *server = view->server;
-  if (!server->shell_resource || !view->mapped) return false;
+  if (!server->shell_resource || !view->mapped || view->lock_panel) return false;
   const char *app_id = view_app_id(view);
   const char *title = view_title(view);
   if (!title) title = "";
   pid_t pid = view_pid(view);
+  struct nextspace_toplevel *parent = policy_parent(view);
+  uint32_t parent_id = parent ? parent->id : 0;
   struct wlr_box geometry;
   view_geometry(view, &geometry);
   uint32_t flags = (server->seat->keyboard_state.focused_surface == view_surface(view) ?
@@ -45,10 +47,13 @@ static bool shell_send_window(struct nextspace_toplevel *view, bool force)
     flags |= NEXTSPACE_SHELL_V1_FLAGS_SHADED;
   if (wl_resource_get_version(server->shell_resource) >= 4 && view->shell_hidden)
     flags |= NEXTSPACE_SHELL_V1_FLAGS_NOT_PRESENTED;
+  if (wl_resource_get_version(server->shell_resource) >= 23 && view->client_hidden)
+    flags |= NEXTSPACE_SHELL_V1_FLAGS_CLIENT_HIDDEN;
   geometry.x = view->scene_tree->node.x; geometry.y = view->scene_tree->node.y;
   if (!force && view->shell_state.valid && view->shell_state.flags == flags &&
       view->shell_state.pid == pid && view->shell_state.client_id == view->client_id &&
       view->shell_state.style == view->style && view->shell_state.title_height == view->title_height &&
+      view->shell_state.parent_id == parent_id &&
       view->shell_state.level == view->level && view->shell_state.desktop == view->desktop &&
       view->shell_state.sticky == view->sticky && view->shell_state.box.x == geometry.x &&
       view->shell_state.box.y == geometry.y && view->shell_state.box.width == geometry.width &&
@@ -59,6 +64,7 @@ static bool shell_send_window(struct nextspace_toplevel *view, bool force)
   view->shell_state.app_id = app_copy; view->shell_state.title = title_copy;
   view->shell_state.box = geometry; view->shell_state.flags = flags; view->shell_state.pid = pid;
   view->shell_state.client_id = view->client_id; view->shell_state.style = view->style;
+  view->shell_state.parent_id = parent_id;
   view->shell_state.title_height = view->title_height; view->shell_state.level = view->level;
   view->shell_state.desktop = view->desktop; view->shell_state.sticky = view->sticky;
   view->shell_state.valid = app_copy && title_copy;
@@ -69,6 +75,13 @@ static bool shell_send_window(struct nextspace_toplevel *view, bool force)
       view->style, view->title_height, view->level);
   if (wl_resource_get_version(server->shell_resource) >= 10)
     nextspace_shell_v1_send_window_desktop(server->shell_resource, view->id, view->desktop, view->sticky);
+  if (wl_resource_get_version(server->shell_resource) >= 19) {
+    struct nextspace_appmenu *menu = appmenu_for_surface(server, view_surface(view));
+    nextspace_shell_v1_send_window_appmenu(server->shell_resource, view->id,
+      menu && menu->service ? menu->service : "", menu && menu->path ? menu->path : "");
+  }
+  if (wl_resource_get_version(server->shell_resource) >= 20)
+    nextspace_shell_v1_send_window_parent(server->shell_resource, view->id, parent_id);
   return true;
 }
 
@@ -81,7 +94,7 @@ static void shell_window_changed(struct nextspace_toplevel *view)
 static void shell_window_closed(struct nextspace_toplevel *view)
 {
   view->shell_state.valid = false;
-  if (!view->server->shell_resource) return;
+  if (!view->server->shell_resource || view->lock_panel) return;
   nextspace_shell_v1_send_closed(view->server->shell_resource, view->id);
   nextspace_shell_v1_send_done(view->server->shell_resource);
 }
@@ -100,12 +113,20 @@ static void shell_metadata_changed(struct wl_listener *listener, void *data)
   struct nextspace_toplevel *view = wl_container_of(listener, view, set_title);
   decoration_update(view);
   shell_window_changed(view);
+  if (view == view->server->shortcut_view) shortcut_context_update(view->server);
 }
 
 static void shell_app_id_changed(struct wl_listener *listener, void *data)
 {
   struct nextspace_toplevel *view = wl_container_of(listener, view, set_app_id);
   shell_window_changed(view);
+  shortcut_context_update(view->server);
+}
+static void shell_parent_changed(struct wl_listener *listener, void *data)
+{
+  struct nextspace_toplevel *view = wl_container_of(listener, view, set_parent);
+  shell_window_changed(view);
+  if (view == view->server->shortcut_view) shortcut_context_update(view->server);
 }
 
 static void shell_pointer_changed(struct nextspace_server *server, struct nextspace_toplevel *view)
@@ -140,7 +161,7 @@ static void shell_activate(struct wl_client *client, struct wl_resource *resourc
     if (!view->sticky) desktop_switch(view->server, view->desktop);
     policy_set_presented(view, true);
     policy_set_shaded(view, false); policy_set_minimized(view, false);
-    focus_toplevel(view, view_surface(view));
+    activate_toplevel(view);
   }
 }
 
@@ -158,6 +179,7 @@ static void shell_move(struct wl_client *client, struct wl_resource *resource,
   if (!view) return;
   if (view->maximized || view->fullscreen) return;
   constrain_position(view, &x, &y);
+  view->automatically_placed = false;
   view_move(view, x, y);
   policy_refresh_pointer(view->server);
 }
@@ -284,6 +306,31 @@ static void shell_set_output_gamma(struct wl_client *client, struct wl_resource 
     ok ? "" : "invalid, unavailable or unsupported output gamma");
 }
 
+static void shell_set_focus_return(struct wl_client *client, struct wl_resource *resource,
+    uint32_t accessory_id, uint32_t owner_id)
+{
+  struct nextspace_server *server = wl_resource_get_user_data(resource);
+  struct nextspace_toplevel *accessory = shell_view(server, accessory_id);
+  struct nextspace_toplevel *owner = shell_view(server, owner_id);
+  if (!accessory || accessory == owner || policy_parent(accessory) || !policy_can_focus(owner)) return;
+  /* The shell identified the accessory from its focus snapshot. Store the
+     relationship even if a subsequent input changed focus in transit. */
+  if (!shell_view(server, accessory->focus_return_id)) accessory->focus_return_id = owner_id;
+}
+
+static void shell_set_detached_menu_owner(struct wl_client *client, struct wl_resource *resource,
+    uint32_t host_pid, uint32_t owner_id)
+{
+  struct nextspace_server *server = wl_resource_get_user_data(resource);
+  struct nextspace_toplevel *owner = shell_view(server, owner_id);
+  if (host_pid <= 1 || host_pid > INT32_MAX || !policy_can_focus(owner) ||
+      !appmenu_for_surface(server, view_surface(owner))) {
+    clipboard_set_detached_menu(server, 0, 0);
+    return;
+  }
+  clipboard_set_detached_menu(server, (pid_t)host_pid, owner_id);
+}
+
 static const struct nextspace_shell_v1_interface shell_impl = {
   .destroy = destroy_application_object, .snapshot = shell_snapshot,
   .activate = shell_activate, .close = shell_close, .move = shell_move,
@@ -298,7 +345,8 @@ static const struct nextspace_shell_v1_interface shell_impl = {
   .set_output_insets = shell_set_output_insets, .set_maximized_drag_mode = shell_set_maximized_drag_mode,
   .set_double_click_time = shell_set_double_click_time,
   .set_title_appearance = shell_set_title_appearance, .lock = shell_lock,
-  .set_output_gamma = shell_set_output_gamma
+  .set_output_gamma = shell_set_output_gamma, .set_focus_return = shell_set_focus_return,
+  .set_detached_menu_owner = shell_set_detached_menu_owner
 };
 
 static void shell_resource_destroy(struct wl_resource *resource)
@@ -306,6 +354,9 @@ static void shell_resource_destroy(struct wl_resource *resource)
   struct nextspace_server *server = wl_resource_get_user_data(resource);
   if (server->shell_resource == resource) {
     server->shell_resource = NULL;
+    clipboard_set_detached_menu(server, 0, 0);
+    struct nextspace_toplevel *view;
+    wl_list_for_each(view, &server->toplevels, link) view->focus_return_id = 0;
     output_revert(server, "shell disconnected");
   }
 }
@@ -361,6 +412,7 @@ static int shell_broker_ready(int fd, uint32_t mask, void *data)
     if (server->input_method_client) wl_client_destroy(server->input_method_client);
     if (server->lock_client) wl_client_destroy(server->lock_client);
     capture_revoke(server);
+    if (server->shortcut_client) wl_client_destroy(server->shortcut_client);
     wl_event_source_remove(server->shell_broker_source);
     server->shell_broker_source = NULL;
     close(server->shell_broker_fd); server->shell_broker_fd = -1;
@@ -384,7 +436,8 @@ static int shell_broker_ready(int fd, uint32_t mask, void *data)
   }
   int type = 0; socklen_t size = sizeof(type);
   struct sockaddr_un address; socklen_t length = sizeof(address);
-  bool valid = count == 1 && (byte == 'C' || byte == 'I' || byte == 'L' || byte == 'V') && received == 1 &&
+  bool valid = count == 1 && (byte == 'C' || byte == 'I' || byte == 'L' || byte == 'V' ||
+      (byte == 'T' && server->shortcut_manager)) && received == 1 &&
     !(message.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) &&
     getsockopt(connection, SOL_SOCKET, SO_TYPE, &type, &size) == 0 && type == SOCK_STREAM &&
     getpeername(connection, (struct sockaddr *)&address, &length) == 0 && address.sun_family == AF_UNIX;
@@ -392,6 +445,14 @@ static int shell_broker_ready(int fd, uint32_t mask, void *data)
   if (byte == 'V' && server->locked) { close(connection); return 0; }
   struct wl_client *replacement = wl_client_create(server->wl_display, connection);
   if (!replacement) { close(connection); return 0; }
+  if (byte == 'T') {
+    if (server->shortcut_client) wl_client_destroy(server->shortcut_client);
+    server->shortcut_client = replacement;
+    server->shortcut_client_destroy.notify = shortcut_client_destroy;
+    wl_client_add_destroy_listener(replacement, &server->shortcut_client_destroy);
+    shortcut_context_update(server);
+    return 0;
+  }
   if (byte == 'V') {
     capture_revoke(server);
     server->capture_client = replacement;
@@ -424,7 +485,7 @@ static bool shell_init(struct nextspace_server *server, int fd)
 {
   server->shell_broker_fd = fd;
   server->shell_global = wl_global_create(server->wl_display, &nextspace_shell_v1_interface,
-    18, server, bind_shell);
+    nextspace_shell_v1_interface.version, server, bind_shell);
   if (!server->shell_global) return false;
   if (fd < 0) return true;
   int type; socklen_t size = sizeof(type);

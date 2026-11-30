@@ -65,6 +65,8 @@ def run(command, env, application, probe, density_probe, art, owner, artifacts):
     def capture(state,directory,density):
         window=next(w for w in command('windows') if w['pid']==owner and w['client_id']==state['window'])
         assert command(f"move {window['id']} {target['x']+10} {target['y']+10}")['ok']
+        if not command('drag-state')['active']:
+            assert command(f"focus {window['id']}")['ok']
         path=Path(env['NEXTSPACE_WAYLAND_CAPTURE_DIR'])/f"window-{state['window']}-{density}.png"
         path.unlink(missing_ok=True)
         state=query(directory,Path(state['root']),state['images'][0]['name'])

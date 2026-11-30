@@ -14,7 +14,7 @@ MODULE_IMAGES = (('Display','Monitor',(66,57)), ('Keyboard','Keyboard',(66,57)),
     ('Date','Date',(66,57)), ('Screen','Screen',(60,48)), ('Sound','Sound',(44,46)),
     ('Font','FontPreferences',(48,48)), ('Services','Services',(48,48)),
     ('Localization','Localization',(52,49)), ('Expert','Expert',(60,49)),
-    ('Login','Loginwindow',(66,57)))
+    ('Network','Network',(48,48)), ('Login','Loginwindow',(66,57)))
 
 
 def run(compositor, application, probe, density_probe, artifacts, modules=None, runtime_root=None):

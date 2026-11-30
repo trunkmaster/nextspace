@@ -59,11 +59,18 @@ int WSConsumeShellDescriptor(void);
    All use, notifications and destruction belong to the creating thread. */
 - (id)initWithFileDescriptor:(int)descriptor;
 - (BOOL)isConnected;
+- (BOOL)canLockScreen;
+- (void)lockScreen;
 - (NSArray *)windows;
 - (NSNumber *)pointerWindow;
 - (NSDictionary *)windowForID:(NSNumber *)identifier;
+/* Selected from the complete private shell batch; nil for native/no-menu or
+   legacy clients. The receiver must still authenticate the D-Bus owner PID. */
+- (NSDictionary *)activeApplicationMenu;
 - (void)activateWindow:(NSNumber *)identifier;
 - (void)closeWindow:(NSNumber *)identifier;
+- (void)setFocusReturnForWindow:(uint32_t)accessoryID owner:(uint32_t)ownerID;
+- (void)setDetachedMenuHost:(uint32_t)hostPID owner:(uint32_t)ownerID;
 - (void)moveWindow:(NSNumber *)identifier toPoint:(NSPoint)point;
 - (void)setWindow:(NSNumber *)identifier minimized:(BOOL)minimized;
 - (void)setWindow:(NSNumber *)identifier shaded:(BOOL)shaded;

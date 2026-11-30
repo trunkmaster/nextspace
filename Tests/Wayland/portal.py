@@ -64,8 +64,16 @@ def run(compositor, shell_probe, receiver, chooser, client, artifacts, backend='
         backend_config=Path(runtime,'wlr.ini');backend_config.write_text('[screencast]\nchooser_type=dmenu\nchooser_cmd='+str(wrapper)+'\nmax_fps=30\n')
         try:
             listener=None;lock_fifo=None
+            audio_env=None
             if supervisor:
-                pipewire=start(['pipewire'],'pipewire')
+                # These user services outlive the supervised desktop and its
+                # private session bus, including after the restart trial.
+                audio_bus=start(['dbus-daemon','--session','--nofork','--print-address=1'],
+                    'audio-dbus',stdout=subprocess.PIPE,text=True)
+                assert select.select([audio_bus.stdout],[],[],10)[0], 'External audio session bus'
+                audio_env=dict(DBUS_SESSION_BUS_ADDRESS=audio_bus.stdout.readline().strip())
+                assert audio_env['DBUS_SESSION_BUS_ADDRESS']
+                pipewire=start(['pipewire'],'pipewire',audio_env)
                 until(lambda:Path(runtime,'pipewire-0').exists(),'owned PipeWire socket')
                 listener=socket.socket(socket.AF_UNIX,socket.SOCK_SEQPACKET)
                 address=Path(runtime,'control');listener.bind(str(address));listener.listen(1);listener.settimeout(15)
@@ -103,7 +111,7 @@ def run(compositor, shell_probe, receiver, chooser, client, artifacts, backend='
             if not supervisor:
                 pipewire=start(['pipewire'],'pipewire')
                 until(lambda:Path(runtime,'pipewire-0').exists(),'owned PipeWire socket')
-            wireplumber=start(['wireplumber'],'wireplumber')
+            wireplumber=start(['wireplumber'],'wireplumber',audio_env)
             if not supervisor:
                 local,remote=socket.socketpair()
                 broker.sendmsg([b'V'],[(socket.SOL_SOCKET,socket.SCM_RIGHTS,array.array('i',[local.fileno()]))]);local.close()
@@ -312,9 +320,9 @@ def run(compositor, shell_probe, receiver, chooser, client, artifacts, backend='
                 until(lambda:gone(current),'portal session closed on PipeWire loss')
                 until(lambda:'retrying in five seconds' in (artifacts/'supervisor.log').read_text(),
                     'bounded capture retry during user service loss',timeout=15)
-                pipewire=start(['pipewire'],'pipewire-restarted')
+                pipewire=start(['pipewire'],'pipewire-restarted',audio_env)
                 until(lambda:Path(runtime,'pipewire-0').exists(),'restarted PipeWire socket')
-                wireplumber=start(['wireplumber'],'wireplumber-restarted')
+                wireplumber=start(['wireplumber'],'wireplumber-restarted',audio_env)
                 recovered=until(lambda:ready_backend(previous),'capture backend after PipeWire restart',timeout=20)
                 current,node=capture_session()
                 lifecycle.append(dict(case='PipeWire restart',previous=previous,recovered=recovered,
@@ -330,7 +338,7 @@ def run(compositor, shell_probe, receiver, chooser, client, artifacts, backend='
                 shell.send('quit');server.wait(timeout=10)
                 assert server.returncode==0
                 assert not Path(f'/proc/{capture_pid}').exists() and not Path(f'/proc/{frontend_pid}').exists()
-                assert pipewire.poll() is None and wireplumber.poll() is None,'Unrelated user services were stopped'
+                assert pipewire.poll() is None and wireplumber.poll() is None, (pipewire.returncode,wireplumber.returncode)
                 lifecycle.append(dict(case='session cleanup',capture_reaped=True,activated_portal_reaped=True,
                     external_pipewire_preserved=True,external_wireplumber_preserved=True))
             log_path=artifacts/('supervisor.log' if supervisor else 'portal.log')

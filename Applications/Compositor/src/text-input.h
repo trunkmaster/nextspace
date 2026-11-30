@@ -242,20 +242,22 @@ static void text_input_new(struct wl_listener *listener, void *data)
   text_input_enter(text, server->seat->keyboard_state.focused_surface);
 }
 
-static void input_method_commit(struct wl_listener *listener, void *data)
+static void input_method_request(void *data, enum wl_protocol_logger_type direction,
+    const struct wl_protocol_logger_message *message)
 {
-  struct nextspace_server *server = wl_container_of(listener, server, input_method_commit);
-  const struct wlr_input_method_v2_commit_event *event = data;
+  struct nextspace_server *server = data;
+  struct wlr_input_method_v2 *method = server->input_method;
+  if (direction != WL_PROTOCOL_LOGGER_REQUEST || !method || message->resource != method->resource ||
+      message->arguments_count != 1 || strcmp(message->message->name, "commit") != 0) return;
   struct nextspace_text_input *active = server->active_text_input;
-  if (server->locked || !active || !active->method_state_sent || event->input_method != server->input_method ||
-      !server->input_method->active ||
+  if (server->locked || !active || !active->method_state_sent || !method->active ||
       active->input->focused_surface != server->seat->keyboard_state.focused_surface) return;
-  /* Context feedback can overtake edits already sent by the method. Apply
-     those edits in wire order, as input-method-v2 requires, but never accept
-     a serial from before this activation or from the future (also at wrap). */
-  uint32_t current = server->input_method->current_serial;
-  if (current - event->serial > current - active->method_first_serial) return;
-  const struct wlr_input_method_v2_state *state = event->state;
+  /* Relay before wlroots consumes the batch. Context feedback can overtake
+   * in-flight edits on the same focus, but the server still rejects serials
+   * outside this activation and content context, including across wrap. */
+  uint32_t current = method->current_serial;
+  if (current - message->arguments[0].u > current - active->method_first_serial) return;
+  const struct wlr_input_method_v2_state *state = &method->pending;
   char *preedit = state->preedit.text ? strdup(state->preedit.text) : NULL;
   if (state->preedit.text && !preedit) { wl_resource_post_no_memory(active->input->resource); return; }
   free(active->method_preedit.text);
@@ -278,7 +280,7 @@ static void input_method_destroy(struct wl_listener *listener, void *data)
     wlr_text_input_v3_send_preedit_string(server->active_text_input->input, "", 0, 0);
     wlr_text_input_v3_send_done(server->active_text_input->input);
   }
-  wl_list_remove(&server->input_method_commit.link); wl_list_remove(&server->input_method_destroy.link);
+  wl_list_remove(&server->input_method_destroy.link);
   wl_list_remove(&server->input_method_popup.link); wl_list_remove(&server->input_method_grab.link);
   server->input_method = NULL;
 }
@@ -344,8 +346,6 @@ static void input_method_new(struct wl_listener *listener, void *data)
     wlr_input_method_v2_send_unavailable(method); return;
   }
   server->input_method = method;
-  server->input_method_commit.notify = input_method_commit;
-  wl_signal_add(&method->events.commit_pending, &server->input_method_commit);
   server->input_method_destroy.notify = input_method_destroy;
   wl_signal_add(&method->events.destroy, &server->input_method_destroy);
   server->input_method_popup.notify = input_method_popup;
@@ -374,10 +374,12 @@ static bool text_input_init(struct nextspace_server *server)
   server->input_method_manager = wlr_input_method_manager_v2_create(server->wl_display);
   server->virtual_keyboard_manager = wlr_virtual_keyboard_manager_v1_create(server->wl_display);
   if (!server->text_input_manager || !server->input_method_manager || !server->virtual_keyboard_manager) return false;
+  server->input_method_requests = wl_display_add_protocol_logger(server->wl_display, input_method_request, server);
+  if (!server->input_method_requests) return false;
   server->new_text_input.notify = text_input_new;
-  wl_signal_add(&server->text_input_manager->events.text_input, &server->new_text_input);
+  wl_signal_add(&server->text_input_manager->events.new_text_input, &server->new_text_input);
   server->new_input_method.notify = input_method_new;
-  wl_signal_add(&server->input_method_manager->events.input_method, &server->new_input_method);
+  wl_signal_add(&server->input_method_manager->events.new_input_method, &server->new_input_method);
   server->new_virtual_keyboard.notify = input_method_virtual_keyboard;
   wl_signal_add(&server->virtual_keyboard_manager->events.new_virtual_keyboard, &server->new_virtual_keyboard);
   server->text_focus.notify = text_input_focus;

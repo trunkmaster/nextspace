@@ -1,0 +1,367 @@
+--- a/Source/NSInputManager.m
++++ b/Source/NSInputManager.m
+@@ -181,6 +181,11 @@
+         {
+           flags |= NSAlternateKeyMask;
+         }
++      else if ([modifier isEqualToString: @"Command"]
++               || [modifier isEqualToString: @"Cmd"])
++        {
++          flags |= NSCommandKeyMask;
++        }
+       /* The Shift modifier is only meaningful when used in
+        * conjunction with function keys.  'Shift-LeftArrow' is
+        * meaningful; 'Control-Shift-g' is not - you should use
+@@ -501,6 +506,7 @@
+       NSUInteger flags = [theEvent modifierFlags] & (NSShiftKeyMask 
+                                                    | NSAlternateKeyMask 
+                                                    | NSControlKeyMask
++                                                   | NSCommandKeyMask
+                                                    | NSNumericPadKeyMask);
+       BOOL isFunctionKey = ([theEvent modifierFlags] & NSFunctionKeyMask) 
+         == NSFunctionKeyMask;
+@@ -508,6 +514,11 @@
+       if ([unmodifiedCharacters length] > 0)
+         {
+           character = [unmodifiedCharacters characterAtIndex: 0];
++        }
++
++      if (character >= NSUpArrowFunctionKey && character <= NSModeSwitchFunctionKey)
++        {
++          isFunctionKey = YES;
+         }
+ 
+       if (!_interpretNextKeyStrokeLiterally)
+@@ -628,6 +639,12 @@
+          next one is interpreted normally.  */
+       _interpretNextKeyStrokeLiterally = NO;
+ 
++      /* An unbound Command chord is an application shortcut, not text. */
++      if (flags & NSCommandKeyMask)
++        {
++          continue;
++        }
++
+       /* During literal interpretation, function keys are ignored.
+          Trying to insert 'PageUp' literally makes simply no sense.  */
+       if (isFunctionKey)
+--- a/Source/GSKeyBindingTable.m
++++ b/Source/GSKeyBindingTable.m
+@@ -116,12 +116,14 @@
+       modifiers = modifiers & (NSShiftKeyMask 
+ 			       | NSAlternateKeyMask 
+ 			       | NSControlKeyMask 
++			       | NSCommandKeyMask
+ 			       | NSNumericPadKeyMask);
+     }
+   else
+     {
+       modifiers = modifiers & (NSAlternateKeyMask 
+ 			       | NSControlKeyMask 
++			       | NSCommandKeyMask
+ 			       | NSNumericPadKeyMask);
+     }
+ 
+--- a/KeyBindings/DefaultKeyBindings.dict
++++ b/KeyBindings/DefaultKeyBindings.dict
+@@ -1,12 +1,20 @@
+ { /* -*-c-*- */
+-  /* Auto-Completion key */
+-  "Escape" = "complete:";
++  "Escape" = "cancelOperation:";
+ 
+-  /* Function keys */
+   "UpArrow" = "moveUp:";
+   "DownArrow" = "moveDown:";
+   "LeftArrow" = "moveLeft:";
+   "RightArrow" = "moveRight:";
++
++  /* macOS uses Command for visual line ends and document ends. */
++  "Command-LeftArrow" = "moveToBeginningOfLine:";
++  "Command-RightArrow" = "moveToEndOfLine:";
++  "Command-UpArrow" = "moveToBeginningOfDocument:";
++  "Command-DownArrow" = "moveToEndOfDocument:";
++  "Command-Shift-LeftArrow" = "moveToBeginningOfLineAndModifySelection:";
++  "Command-Shift-RightArrow" = "moveToEndOfLineAndModifySelection:";
++  "Command-Shift-UpArrow" = "moveToBeginningOfDocumentAndModifySelection:";
++  "Command-Shift-DownArrow" = "moveToEndOfDocumentAndModifySelection:";
+ 
+   "Control-UpArrow" = "scrollPageUp:";
+   "Control-DownArrow" = "scrollPageDown:";
+@@ -15,36 +23,45 @@
+   
+   "Control-Shift-LeftArrow" = "moveToBeginningOfLineAndModifySelection:";
+   "Control-Shift-RightArrow" = "moveToEndOfLineAndModifySelection:";
+-  "Control-Shift-UpArrow" = "moveToBeginningOfDocumentAndModifySelection:";
+-  "Control-Shift-DownArrow" = "moveToEndOfDocumentAndModifySelection:";
+ 
+-  "Alternate-UpArrow" = ("moveUp:", "moveWordBackward:"); 
+-  "Alternate-DownArrow" = ("moveDown:", "moveWordForward:"); 
+-  "Alternate-LeftArrow" = "moveWordBackward:";
+-  "Alternate-RightArrow" = "moveWordForward:";
++  "Alternate-UpArrow" = ("moveBackward:", "moveToBeginningOfParagraph:");
++  "Alternate-DownArrow" = ("moveForward:", "moveToEndOfParagraph:");
++  "Alternate-LeftArrow" = "moveWordLeft:";
++  "Alternate-RightArrow" = "moveWordRight:";
+ 
+   "Shift-UpArrow" = "moveUpAndModifySelection:";
+   "Shift-DownArrow" = "moveDownAndModifySelection:";
+-  "Shift-LeftArrow" = "moveBackwardAndModifySelection:";
+-  "Shift-RightArrow" = "moveForwardAndModifySelection:";
++  "Shift-LeftArrow" = "moveLeftAndModifySelection:";
++  "Shift-RightArrow" = "moveRightAndModifySelection:";
+ 
+-  "Alternate-Shift-UpArrow" = ("moveUpAndModifySelection:",
+-    "moveWordBackwardAndModifySelection:"); 
+-  "Alternate-Shift-DownArrow" = ("moveDownAndModifySelection:",
+-    "moveWordForwardAndModifySelection:"); 
+-  "Alternate-Shift-LeftArrow" = "moveWordBackwardAndModifySelection:";
+-  "Alternate-Shift-RightArrow" = "moveWordForwardAndModifySelection:";
++  "Alternate-Shift-UpArrow" = "moveParagraphBackwardAndModifySelection:";
++  "Alternate-Shift-DownArrow" = "moveParagraphForwardAndModifySelection:";
++  "Alternate-Shift-LeftArrow" = "moveWordLeftAndModifySelection:";
++  "Alternate-Shift-RightArrow" = "moveWordRightAndModifySelection:";
+ 
+   "Control-Alternate-UpArrow" = ("pageUp:", "moveWordBackward:"); 
+   "Control-Alternate-DownArrow" = ("pageDown:", "moveWordForward:"); 
+ 
+   "Delete" = "deleteForward:";
+-  "Home" = "moveToBeginningOfParagraph:"; 
++  "Alternate-Delete" = "deleteWordForward:";
++  "Alternate-Backspace" = "deleteWordBackward:";
++  "Alternate-Control-Backspace" = "deleteWordBackward:";
++  "Command-Backspace" = "deleteToBeginningOfLine:";
++  "Control-Backspace" = "deleteBackwardByDecomposingPreviousCharacter:";
++
++  "Command-." = "cancelOperation:";
++  "Alternate-Escape" = "complete:";
++  "F5" = "complete:";
++  "Alternate-Tab" = "insertTabIgnoringFieldEditor:";
++  "Control-CarriageReturn" = "insertLineBreak:";
++  "Control-Enter" = "insertLineBreak:";
++
++  "Home" = "scrollToBeginningOfDocument:";
+   "Control-Home" = "moveToBeginningOfDocument:";
+-  "Shift-Home" = "moveToBeginningOfParagraphAndModifySelection:";
+-  "End" = "moveToEndOfParagraph:"; 
++  "Shift-Home" = "moveToBeginningOfDocumentAndModifySelection:";
++  "End" = "scrollToEndOfDocument:";
+   "Control-End" = "moveToEndOfDocument:";
+-  "Shift-End" = "moveToEndOfParagraphAndModifySelection:";
++  "Shift-End" = "moveToEndOfDocumentAndModifySelection:";
+   "PageUp" = "scrollPageUp:";
+   "PageDown" = "scrollPageDown:";
+   
+@@ -58,18 +75,30 @@
+   "Alternate-PageUp" = "pageUp:";
+ 
+   /* Emacs Control keybindings */
+-  "Control-a" = "moveToBeginningOfLine:";
++  "Control-a" = "moveToBeginningOfParagraph:";
+   "Control-b" = "moveBackward:";
+   "Control-d" = "deleteForward:";
+-  "Control-e" = "moveToEndOfLine:";
++  "Control-e" = "moveToEndOfParagraph:";
+   "Control-f" = "moveForward:";
+   "Control-h" = "deleteBackward:";
+   "Control-l" = "centerSelectionInVisibleArea:";
+-  "Control-k" = "deleteToEndOfLine:";
++  "Control-k" = "deleteToEndOfParagraph:";
+   "Control-n" = "moveDown:";
+   "Control-o" = ( "insertNewlineIgnoringFieldEditor:", "moveBackward:" );
+   "Control-p" = "moveUp:";
+   "Control-t" = "transpose:";
+   "Control-v" = "pageDown:";
+   "Control-y" = "yank:";
++
++  "Control-A" = "moveToBeginningOfParagraphAndModifySelection:";
++  "Control-B" = "moveBackwardAndModifySelection:";
++  "Control-E" = "moveToEndOfParagraphAndModifySelection:";
++  "Control-F" = "moveForwardAndModifySelection:";
++  "Control-N" = "moveDownAndModifySelection:";
++  "Control-P" = "moveUpAndModifySelection:";
++  "Control-V" = "pageDownAndModifySelection:";
++  "Alternate-Control-b" = "moveWordBackward:";
++  "Alternate-Control-B" = "moveWordBackwardAndModifySelection:";
++  "Alternate-Control-f" = "moveWordForward:";
++  "Alternate-Control-F" = "moveWordForwardAndModifySelection:";
+ }
+--- a/Source/NSTextView_actions.m
++++ b/Source/NSTextView_actions.m
+@@ -46,6 +46,7 @@
+    Boston, MA 02110-1301, USA.
+ */
+ 
++#import <Foundation/NSCharacterSet.h>
+ #import <Foundation/NSNotification.h>
+ #import <Foundation/NSValue.h>
+ #import "AppKit/NSAttributedString.h"
+@@ -594,7 +595,8 @@
+       if (range.location != [_textStorage length])
+ 	{
+ 	  /* Not at the end of text -- delete following character */
+-	  range.length = 1;
++	  range = [[_textStorage string]
++	    rangeOfComposedCharacterSequenceAtIndex: range.location];
+ 	}
+       else
+ 	{
+@@ -642,8 +644,8 @@
+       if (range.location != 0)
+ 	{
+ 	  /* Not at the beginning of text -- delete previous character */
+-	  range.location -= 1;
+-	  range.length = 1;
++	  range = [[_textStorage string]
++	    rangeOfComposedCharacterSequenceAtIndex: range.location - 1];
+ 	}
+       else
+ 	{
+@@ -672,6 +674,109 @@
+   [self setTypingAttributes: attributes];
+   RELEASE(attributes);
+   [self didChangeText];
++}
++
++/* Use the same edit transaction as ordinary deletion, including the delegate,
++   undo manager and typing attributes. */
++- (void) _deleteToIndex: (NSUInteger)destination fromRange: (NSRange)range
++{
++  NSDictionary *attributes;
++
++  if (range.length == 0)
++    {
++      range = NSMakeRange(MIN(range.location, destination),
++                          MAX(range.location, destination) - MIN(range.location, destination));
++    }
++  if (range.length == 0
++      || ![self shouldChangeTextInRange: range replacementString: @""])
++    {
++      return;
++    }
++
++  attributes = RETAIN([_textStorage attributesAtIndex: range.location
++                                       effectiveRange: NULL]);
++  [_textStorage beginEditing];
++  [_textStorage deleteCharactersInRange: range];
++  [_textStorage endEditing];
++  [self setTypingAttributes: attributes];
++  RELEASE(attributes);
++  [self didChangeText];
++}
++
++- (void) _deleteWordForward: (BOOL)forward
++{
++  NSRange range = [self rangeForUserTextChange];
++  if (range.location != NSNotFound)
++    {
++      NSUInteger destination = range.length != 0 ? range.location
++        : [_textStorage nextWordFromIndex: range.location forward: forward];
++      [self _deleteToIndex: destination fromRange: range];
++    }
++}
++
++- (void) deleteWordBackward: (id)sender
++{
++  [self _deleteWordForward: NO];
++}
++
++- (void) deleteWordForward: (id)sender
++{
++  [self _deleteWordForward: YES];
++}
++
++- (void) deleteToBeginningOfLine: (id)sender
++{
++  NSRange range = [self rangeForUserTextChange];
++  if (range.location != NSNotFound)
++    {
++      NSUInteger destination = range.location;
++      if (range.length == 0)
++        {
++          destination = [_layoutManager characterIndexMoving: GSInsertionPointMoveLeft
++                         fromCharacterIndex: range.location
++                         originalCharacterIndex: range.location
++                         distance: 1e8];
++        }
++      [self _deleteToIndex: destination fromRange: range];
++    }
++}
++
++- (void) deleteBackwardByDecomposingPreviousCharacter: (id)sender
++{
++  NSRange range = [self rangeForUserTextChange];
++  if (range.location != NSNotFound && range.location > 0 && range.length == 0)
++    {
++      NSString *text = [_textStorage string];
++      range = [text rangeOfComposedCharacterSequenceAtIndex: range.location - 1];
++      NSString *character = [text substringWithRange: range];
++      NSString *decomposed = [character decomposedStringWithCanonicalMapping];
++      NSUInteger length = [decomposed length];
++      NSUInteger lastIndex = length - 1;
++      UTF32Char last = [decomposed characterAtIndex: lastIndex];
++      if (lastIndex > 0 && last >= 0xDC00 && last <= 0xDFFF)
++        {
++          unichar first = [decomposed characterAtIndex: lastIndex - 1];
++          if (first >= 0xD800 && first <= 0xDBFF)
++            {
++              last = 0x10000 + ((first - 0xD800) << 10) + (last - 0xDC00);
++              lastIndex--;
++            }
++        }
++
++      if (lastIndex > 0 && (length > [character length]
++          || [[NSCharacterSet nonBaseCharacterSet] longCharacterIsMember: last]))
++        {
++          NSString *replacement = [decomposed substringToIndex: lastIndex];
++          if ([self shouldChangeTextInRange: range replacementString: replacement])
++            {
++              [self replaceCharactersInRange: range withString: replacement];
++              [self setSelectedRange: NSMakeRange(range.location + lastIndex, 0)];
++              [self didChangeText];
++            }
++          return;
++        }
++    }
++  [self deleteBackward: sender];
+ }
+ 
+ - (void) deleteToEndOfLine: (id)sender
+@@ -1280,6 +1385,37 @@
+ 	  select:YES];
+ }
+ 
++- (void) _extendSelectionToParagraphBoundaryForward: (BOOL)forward
++{
++  NSString *text = [_textStorage string];
++  NSUInteger origin = [self _movementOrigin];
++  NSUInteger start, end, contentsEnd;
++
++  [text getParagraphStart: &start end: &end contentsEnd: &contentsEnd
++                 forRange: NSMakeRange(origin, 0)];
++  if (forward && origin == contentsEnd && end != origin)
++    {
++      [text getParagraphStart: NULL end: NULL contentsEnd: &contentsEnd
++                     forRange: NSMakeRange(end, 0)];
++    }
++  else if (!forward && origin == start && start > 0)
++    {
++      [text getParagraphStart: &start end: NULL contentsEnd: NULL
++                     forRange: NSMakeRange(start - 1, 0)];
++    }
++  [self _moveTo: forward ? contentsEnd : start select: YES];
++}
++
++- (void) moveParagraphBackwardAndModifySelection: (id)sender
++{
++  [self _extendSelectionToParagraphBoundaryForward: NO];
++}
++
++- (void) moveParagraphForwardAndModifySelection: (id)sender
++{
++  [self _extendSelectionToParagraphBoundaryForward: YES];
++}
++
+ - (void) moveToBeginningOfParagraph: (id)sender
+ {
+   NSRange aRange = [self selectedRange];

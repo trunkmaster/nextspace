@@ -208,6 +208,11 @@ APPKIT_EXPORT NSString *NSShellCommandFileType;
 // use libmagic
 - (BOOL)getInfoForFile:(NSString *)fullPath application:(NSString **)appName type:(NSString **)type;
 
+// Installed launchers displayed alongside the real files in Applications.
+- (BOOL)isLocalApplicationsDirectory:(NSString *)path;
+- (NSDictionary *)desktopLauncherNamesInDirectory:(NSString *)path;
+- (NSString *)desktopLauncherNameForPath:(NSString *)path;
+
 /** Returns an NSImage with the icon for the single file specified by
     fullPath.*/
 - (NSImage *)iconForFile:(NSString *)fullPath;

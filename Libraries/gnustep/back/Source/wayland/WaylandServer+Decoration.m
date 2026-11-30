@@ -63,9 +63,10 @@ void WaylandSetupDecoration(struct window *w)
     ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE : ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
 }
 
-void WaylandConfigureViewport(struct window *w, int width, int height)
+struct ns_pixel_rect WaylandConfigureViewport(struct window *w, int width, int height)
 {
   NSSize content = WaylandSurfaceSize(w);
+  struct ns_pixel_rect crop = {0};
   if (w->server_frame && !w->fullscreen) {
     struct ns_frame_extents frame = w->frame;
     /* Crop shared edges once in buffer pixels, including odd fractional sizes.
@@ -74,11 +75,13 @@ void WaylandConfigureViewport(struct window *w, int width, int height)
     int top = MAX(0, MIN(height - 1, ns_scale_edge(frame.top, w->scale120)));
     int right = MAX(left + 1, MIN(width, ns_scale_edge(w->width - frame.right, w->scale120)));
     int bottom = MAX(top + 1, MIN(height, ns_scale_edge(w->height - frame.bottom, w->scale120)));
-    wp_viewport_set_source(w->viewport, wl_fixed_from_int(left), wl_fixed_from_int(top),
-      wl_fixed_from_int(right - left), wl_fixed_from_int(bottom - top));
+    crop = (struct ns_pixel_rect){left, top, right - left, bottom - top};
+    wp_viewport_set_source(w->viewport, wl_fixed_from_int(crop.x), wl_fixed_from_int(crop.y),
+      wl_fixed_from_int(crop.width), wl_fixed_from_int(crop.height));
   } else {
     wp_viewport_set_source(w->viewport, wl_fixed_from_int(-1), wl_fixed_from_int(-1),
       wl_fixed_from_int(-1), wl_fixed_from_int(-1));
   }
   wp_viewport_set_destination(w->viewport, content.width, content.height);
+  return crop;
 }

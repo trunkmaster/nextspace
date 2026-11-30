@@ -1,0 +1,32 @@
+surface	control	qualification
+Applications	Name, icon, launch and running icon	pass
+Window	Title-bar movement and close	pass
+Window	Window menu, resize and alternate title-bar gestures	untested
+Detached menu	New Game, Open Game, Preferences, Keyboard Shortcuts	pass
+Detached menu	Save Game, Save Game As, Resign Game disabled at start	pass
+Detached menu	Save, Save As, Resign, Help and About actions	untested
+Board	Mouse piece selection and legal move	pass
+Board	Piece drag, promotion, keyboard moves and context menu	untested
+Board	Undo and initial disabled state	pass
+History	Rewind and last-move keyboard shortcut	pass
+History	Previous, Next, last-move mouse button and move dropdown	untested
+New Game	Cancel and Start actions	pass
+New Game	Escape reliability and retained draft on reopening	fail
+New Game	Opposing Player and dependent states	pass
+New Game	Play As and Difficulty choice effects	untested
+New Game	Use Time Limit and both numeric steppers	pass
+New Game	Direct number entry, lower bounds and Clock Type choice effects	untested
+New Game	Vertical scrollbar wheel and thumb	pass
+Preferences	Board Orientation, Piece Style and Board Numbering	pass
+Preferences	Move Format and Move Hints	untested
+Preferences	Escape and visual fit	pass
+Keyboard Shortcuts	Presentation, native window frame and Escape	pass
+Keyboard Shortcuts	Command alias shown for advertised shortcuts	fail
+Keyboard Shortcuts	Search and repeated activation	untested
+Open Game	Folder selection and Escape	pass
+Open Game	Path field selects and copies	fail
+Open Game	Location buttons, PGN filter and confirmed import	untested
+Save Game As	Filename, format and disk write	untested
+About Chess	Credits, Legal, Back and Close	pass
+About Chess	Contributor links and version button	untested
+Resign/Pause	Confirmation and game result effects	untested

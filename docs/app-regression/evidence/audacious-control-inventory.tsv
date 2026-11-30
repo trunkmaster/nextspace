@@ -1,0 +1,127 @@
+surface	path_or_menu_id	role	label	action_or_shortcut	observed_state	interaction_qualification
+Audacious	0/0/1/0/0	toggle button		click	enabled	untested
+Audacious	0/0/1/1/0	button		click	enabled	untested
+Audacious	0/0/1/2/0	button		click	enabled	untested
+Audacious	0/0/1/4/0	button		click	enabled	untested
+Audacious	0/0/1/5/0	button		click	enabled	untested
+Audacious	0/0/1/6/0	button		click	disabled	untested
+Audacious	0/0/1/7/0	button		click	enabled	untested
+Audacious	0/0/1/12/0	toggle button		click	enabled	untested
+Audacious	0/0/1/13/0	toggle button		click	enabled	untested
+Audacious	0/0/1/14/0/0	slider	Volume	popup,popdown	enabled	untested
+Audacious	0/0/2/0/0	page tab list			enabled	untested
+Audacious	0/0/2/0/0/0	page tab	New Playlist		enabled	untested
+Audacious	0/0/2/0/0/0/0	scroll pane			enabled	untested
+Audacious	0/0/2/0/0/0/0/0	table			enabled	untested
+Audacious	0/0/2/0/0/0/0/0/0	table column header	Title	click	enabled	untested
+Audacious	0/0/2/0/0/0/0/0/1	table column header	Artist	click	enabled	untested
+Audacious	0/0/2/0/0/0/0/0/2	table column header	Album	click	enabled	untested
+Audacious	0/0/2/0/0/0/0/0/3	table column header		click	enabled	untested
+Audacious	0/0/2/0/0/0/0/0/4	table column header		click	enabled	untested
+Open Files	1/0/0	file chooser		show_location	enabled	untested
+Open Files	1/0/0/0/0	split pane			enabled	untested
+Open Files	1/0/0/0/0/0	scroll pane	Places		enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0	scroll pane			enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0	table	Files		enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0/0	table column header	Name	click	enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0/1	table column header	Location	click	enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0/2	table column header	Size	click	enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0/3	table column header	Type	click	enabled	untested
+Open Files	1/0/0/0/0/1/1/0/0/0/0/4	table column header	Accessed	click	enabled	untested
+Open Files	1/0/1/0	check box	Close dialog on open	click	enabled	untested
+Open Files	1/0/1/1/0	button	Close	click	enabled	untested
+Open Files	1/0/1/1/1	button	Open	click	enabled	untested
+Open Files		list item	5 virtual entries exposed			untested
+Open Files		table cell	450 virtual entries exposed			untested
+Audacious	2	detached menu item	File		enabled	untested
+File	3	detached menu item	Open Files ...	Control+o	enabled	untested
+File	4	detached menu item	Open URL ...	Control+l	enabled	untested
+File	5	detached menu item	Add Files ...	Control+Shift+o	enabled	untested
+File	6	detached menu item	Add URL ...	Control+Shift+l	enabled	untested
+File	8	detached menu item	Search Library	Control+y	enabled	untested
+File	10	detached menu item	About ...		enabled	untested
+File	11	detached menu item	Settings ...		enabled	untested
+File	12	detached menu item	Quit	Control+q	enabled	untested
+Audacious	13	detached menu item	Playback		enabled	untested
+Playback	14	detached menu item	Play	Control+Return	enabled	untested
+Playback	15	detached menu item	Pause	Control+comma	enabled	untested
+Playback	16	detached menu item	Stop	Control+period	enabled	untested
+Playback	17	detached menu item	Previous	Alt+Up	enabled	untested
+Playback	18	detached menu item	Next	Alt+Down	enabled	untested
+Playback	19	detached menu item	Previous Album		enabled	untested
+Playback	20	detached menu item	Next Album		enabled	untested
+Playback	22	detached menu item	Repeat	Control+r	enabled	untested
+Playback	23	detached menu item	Shuffle	Control+s	enabled	untested
+Playback	24	detached menu item	Shuffle by Album		enabled	untested
+Playback	25	detached menu item	No Playlist Advance	Control+n	enabled	untested
+Playback	26	detached menu item	Stop After This Song	Control+m	enabled	untested
+Playback	28	detached menu item	Song Info ...	Control+i	enabled	untested
+Playback	29	detached menu item	Jump to Time ...	Control+k	enabled	untested
+Playback	30	detached menu item	Jump to Song ...	Control+j	enabled	untested
+Playback	32	detached menu item	Set Repeat Point A	Control+1	enabled	untested
+Playback	33	detached menu item	Set Repeat Point B	Control+2	enabled	untested
+Playback	34	detached menu item	Clear Repeat Points	Control+3	enabled	untested
+Audacious	35	detached menu item	Playlist		enabled	untested
+Playlist	36	detached menu item	Play/Resume	Shift+Return	enabled	untested
+Playlist	37	detached menu item	Refresh	F5	enabled	untested
+Playlist	39	detached menu item	Sort		enabled	untested
+Playlist › Sort	40	detached menu item	By Track Number		enabled	untested
+Playlist › Sort	41	detached menu item	By Title		enabled	untested
+Playlist › Sort	42	detached menu item	By Artist		enabled	untested
+Playlist › Sort	43	detached menu item	By Album		enabled	untested
+Playlist › Sort	44	detached menu item	By Album Artist		enabled	untested
+Playlist › Sort	45	detached menu item	By Release Date		enabled	untested
+Playlist › Sort	46	detached menu item	By Genre		enabled	untested
+Playlist › Sort	47	detached menu item	By Length		enabled	untested
+Playlist › Sort	48	detached menu item	By File Path		enabled	untested
+Playlist › Sort	49	detached menu item	By Custom Title		enabled	untested
+Playlist › Sort	50	detached menu item	By Comment		enabled	untested
+Playlist › Sort	51	detached menu item	By Disc Number		enabled	untested
+Playlist › Sort	53	detached menu item	Reverse Order		enabled	untested
+Playlist › Sort	54	detached menu item	Random Order		enabled	untested
+Playlist	55	detached menu item	Sort Selected		enabled	untested
+Playlist › Sort Selected	56	detached menu item	By Track Number		enabled	untested
+Playlist › Sort Selected	57	detached menu item	By Title		enabled	untested
+Playlist › Sort Selected	58	detached menu item	By Artist		enabled	untested
+Playlist › Sort Selected	59	detached menu item	By Album		enabled	untested
+Playlist › Sort Selected	60	detached menu item	By Album Artist		enabled	untested
+Playlist › Sort Selected	61	detached menu item	By Release Date		enabled	untested
+Playlist › Sort Selected	62	detached menu item	By Genre		enabled	untested
+Playlist › Sort Selected	63	detached menu item	By Length		enabled	untested
+Playlist › Sort Selected	64	detached menu item	By File Path		enabled	untested
+Playlist › Sort Selected	65	detached menu item	By Custom Title		enabled	untested
+Playlist › Sort Selected	66	detached menu item	By Comment		enabled	untested
+Playlist › Sort Selected	67	detached menu item	By Disc Number		enabled	untested
+Playlist › Sort Selected	69	detached menu item	Reverse Order		enabled	untested
+Playlist › Sort Selected	70	detached menu item	Random Order		enabled	untested
+Playlist	71	detached menu item	Remove Duplicates		enabled	untested
+Playlist › Remove Duplicates	72	detached menu item	By Title		enabled	untested
+Playlist › Remove Duplicates	73	detached menu item	By File Name		enabled	untested
+Playlist › Remove Duplicates	74	detached menu item	By File Path		enabled	untested
+Playlist	75	detached menu item	Remove Unavailable Files		enabled	untested
+Playlist	77	detached menu item	New	Control+t	enabled	untested
+Playlist	78	detached menu item	Rename ...	F2	enabled	untested
+Playlist	79	detached menu item	Remove	Control+w	enabled	untested
+Playlist	81	detached menu item	Import ...		enabled	untested
+Playlist	82	detached menu item	Export ...		enabled	untested
+Playlist	84	detached menu item	Playlist Manager ...	Control+p	enabled	untested
+Playlist	85	detached menu item	Queue Manager ...	Control+u	enabled	untested
+Audacious	86	detached menu item	Services		enabled	untested
+Services	87	detached menu item	Plugins ...		enabled	untested
+Services	89	detached menu item	Play CD		enabled	untested
+Services	90	detached menu item	Add CD		enabled	untested
+Audacious	91	detached menu item	Output		enabled	untested
+Output	92	detached menu item	Volume Up	Control+plus	enabled	untested
+Output	93	detached menu item	Volume Down	Control+minus	enabled	untested
+Output	95	detached menu item	Equalizer ...	Control+e	enabled	untested
+Output	96	detached menu item	Effects ...		enabled	untested
+Output	98	detached menu item	Record Stream	Control+d	enabled	untested
+Output	99	detached menu item	Audio Settings ...		enabled	untested
+Audacious	100	detached menu item	View		enabled	untested
+View	101	detached menu item	Show Menu Bar	Control+Shift+m	enabled	untested
+View	102	detached menu item	Show Info Bar	Control+Shift+i	enabled	untested
+View	103	detached menu item	Show Info Bar Album Art		enabled	untested
+View	104	detached menu item	Show Info Bar Visualization		enabled	untested
+View	105	detached menu item	Show Status Bar	Control+Shift+s	enabled	untested
+View	107	detached menu item	Show Remaining Time	Control+Shift+r	enabled	untested
+View	109	detached menu item	Visualizations ...		enabled	untested

@@ -102,12 +102,14 @@ static void output_publish_idle(void *data)
 {
   struct nextspace_server *server = data;
   server->output_idle = NULL;
+  decoration_update_all(server);
   output_snapshot(server);
 }
 
 static void outputs_changed(struct nextspace_server *server)
 {
   if (server->output_applying || !server->output_timer) return;
+  switcher_cancel(server);
   struct nextspace_output *primary = output_by_id(server, server->primary_output_id);
   if (!primary || !primary->wlr_output->enabled) {
     server->primary_output_id = 0;
@@ -131,6 +133,10 @@ static void output_committed(struct wl_listener *listener, void *data)
   if (output->server->control_fd >= 0 && (event->state->committed & WLR_OUTPUT_STATE_BUFFER)) {
     output->samples_valid = read_buffer_pixels(event->state->buffer, output->samples,
       output->server->lock_pixel_check ? output->pixel_counts : NULL, NULL);
+    if (!output->samples_valid && output->server->lock_pixel_check &&
+        wlr_renderer_is_gles2(output->server->renderer)) {
+      output->samples_valid = read_gpu_output_pixels(output, event->state->buffer);
+    }
     output->pixels_valid = output->samples_valid && output->server->lock_pixel_check;
     if (output->pixels_valid) {
       output->pixel_width = event->state->buffer->width; output->pixel_height = event->state->buffer->height;
@@ -210,7 +216,7 @@ static bool output_backend_state(struct nextspace_server *server, struct output_
       struct nextspace_output *output;
       wl_list_for_each(output, &server->outputs, link)
         if (output->wlr_output == states[i].output && output->wlr_output->enabled &&
-            output->gamma_set && !(states[i].base.committed & WLR_OUTPUT_STATE_GAMMA_LUT))
+            output->gamma_set && !(states[i].base.committed & WLR_OUTPUT_STATE_COLOR_TRANSFORM))
           ok = output_apply_gamma(output, output->gamma);
     }
   }

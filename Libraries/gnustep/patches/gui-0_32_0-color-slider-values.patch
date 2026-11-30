@@ -1,0 +1,47 @@
+--- a/ColorPickers/GSStandardColorPicker.m
++++ b/ColorPickers/GSStandardColorPicker.m
+@@ -26,6 +26,7 @@
+    Boston, MA 02110-1301, USA.
+ */
+ 
++#include <math.h>
+ #import <Foundation/Foundation.h>
+ #import <AppKit/AppKit.h>
+ #import <GNUstepGUI/GSVbox.h>
+@@ -200,6 +201,7 @@
+     }
+ 
+   [pickerMatrix addRowWithCells: cells];
++  [pickerMatrix selectCellWithTag: [pickers indexOfObjectIdenticalTo: currentPicker]];
+   RELEASE(cells);
+   [pickerMatrix setCellSize: NSMakeSize(1, 36)];
+   [pickerMatrix setTarget: self];
+@@ -424,7 +426,7 @@
+   for (i = 0; i < numFields; i++)
+     {
+       values[i] = [sliders[i] floatValue];
+-      [fields[i] setIntValue: (int)values[i]];
++      [fields[i] setIntegerValue: lround(values[i])];
+     }
+ 
+   [self _setColorFromValues];
+@@ -443,7 +445,7 @@
+   for (i = 0; i < numFields; i++)
+     {
+       values[i] = [fields[i] floatValue];
+-      [sliders[i] setIntValue: (int)values[i]];
++      [sliders[i] setDoubleValue: values[i]];
+     }
+ 
+   [self _setColorFromValues];
+@@ -457,8 +459,8 @@
+ 
+   for (i = 0; i < numFields; i++)
+     {
+-      [fields[i] setIntValue: (int)values[i]];
+-      [sliders[i] setIntValue: (int)values[i]];
++      [fields[i] setIntegerValue: lround(values[i])];
++      [sliders[i] setDoubleValue: values[i]];
+     }
+ }
+ 

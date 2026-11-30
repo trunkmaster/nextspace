@@ -142,7 +142,10 @@ def run_supervised(supervisor, compositor, locker, artifacts, home, runtime, env
             elif scale==150:
                 for key in (29,56,38):assert command(f'key {key} 1')['ok']
                 for key in (38,56,29):assert command(f'key {key} 0')['ok']
-                current=until(mapped,'physical Ctrl-Alt-L lock')
+                assert not state()['locked'], 'The previous lock shortcut must pass through'
+                for key in (29,56,16):assert command(f'key {key} 1')['ok']
+                for key in (16,56,29):assert command(f'key {key} 0')['ok']
+                current=until(mapped,'Control–Main Modifier–Q lock')
             else:current=request()
             if mock:
                 until(lambda:mock_events() and mock_events()[-1].get('locked') is True,'logind locked hint after compositor acknowledgement')

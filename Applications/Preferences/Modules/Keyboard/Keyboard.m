@@ -140,6 +140,14 @@ static OSEDefaults *defaults = nil;
   // Modifiers
   [modifiersBox retain];
   [composeKeyBtn setRefusesFirstResponder:YES];
+  /* Reuse the modifier pane's radio group and its existing layout. */
+  id modifierBox = [swapCAMtrx superview];
+  while (modifierBox && ![modifierBox isKindOfClass:[NSBox class]])
+    modifierBox = [modifierBox superview];
+  [modifierBox setTitle:@"Main Modifier"];
+  [[swapCAMtrx cellWithTag:0] setTitle:@"Alt"];
+  [[swapCAMtrx cellWithTag:1] setTitle:@"Control"];
+  [[swapCAMtrx cellWithTag:2] setTitle:@"Cmd / Win / Super"];
   for (id c in [swapCAMtrx cells])
     [c setRefusesFirstResponder:YES];
   [capsLockBtn setRefusesFirstResponder:YES];
@@ -203,7 +211,7 @@ static OSEDefaults *defaults = nil;
       [self initNumpad];
       [sectionBox setContentView:keypadBox];
       break;
-    case 5: // Compose, Caps Lock, Command/Alternate swap
+    case 5: // Compose, Caps Lock, Main Modifier
       if (!options)
         options = [[keyboard options] copy];
       [self initModifiers];
@@ -631,6 +639,20 @@ static OSEDefaults *defaults = nil;
 
 @implementation Keyboard (Modifiers)
 
+static NSString * const leftControlAsCommand = @"ctrl:swap_lalt_lctl";
+static NSString * const rightControlAsCommand = @"ctrl:rctrl_ralt";
+static NSString * const leftSuperAsCommand = @"altwin:swap_lalt_lwin";
+static NSString * const bothSuperAsCommand = @"altwin:swap_alt_win";
+static NSString * const superAsAlt = @"altwin:alt_win";
+
+static NSInteger mainModifierTag(NSArray *keyboardOptions)
+{
+  if ([keyboardOptions containsObject:leftControlAsCommand]) return 1;
+  if ([keyboardOptions containsObject:leftSuperAsCommand] ||
+      [keyboardOptions containsObject:bothSuperAsCommand]) return 2;
+  return 0;
+}
+
 - (void)initModifiers
 {
   NSString     *aFile;
@@ -666,15 +688,7 @@ static OSEDefaults *defaults = nil;
   [opt release];
   [aDict release];
   
-  // Command and Alternate Swap
-  opt = [self _optionWithType:@"altwin"];
-  if ([opt isEqualToString:@"altwin:swap_lalt_lwin"])
-    [swapCAMtrx selectCellWithTag:1]; // At the left side of keyboard
-  else if ([opt isEqualToString:@"altwin:swap_alt_win"])
-    [swapCAMtrx selectCellWithTag:2]; // At both sides
-  else
-    [swapCAMtrx selectCellWithTag:0]; // No swap
-  [opt release];
+  [swapCAMtrx selectCellWithTag:mainModifierTag([keyboard options])];
   
   // Caps Lock Key
   aFile = [bundle pathForResource:@"CapsLockKey" ofType:@"plist"];
@@ -714,18 +728,31 @@ static OSEDefaults *defaults = nil;
 }
 - (void)swapCAMtrxClicked:(id)sender
 {
-  switch([[sender selectedCell] tag])
-    {
-    case 0:
-      [self _setOption:@"altwin:"];
-      break;
-    case 1:
-      [self _setOption:@"altwin:swap_lalt_lwin"];
-      break;
-    case 2:
-      [self _setOption:@"altwin:swap_alt_win"];
-      break;
-    }
+  NSArray *current = [keyboard options];
+  NSInteger selected = [[sender selectedCell] tag];
+
+  NSMutableArray *updated = [[current mutableCopy] autorelease];
+  if ([current containsObject:leftControlAsCommand])
+    [updated removeObject:rightControlAsCommand];
+  if ([current containsObject:leftSuperAsCommand])
+    [updated removeObject:superAsAlt];
+  [updated removeObjectsInArray:@[leftControlAsCommand, leftSuperAsCommand, bothSuperAsCommand]];
+  if (selected == 1) {
+    [updated removeObject:rightControlAsCommand];
+    [updated addObjectsFromArray:@[leftControlAsCommand, rightControlAsCommand]];
+  } else if (selected == 2) {
+    [updated removeObject:superAsAlt];
+    [updated addObjectsFromArray:@[superAsAlt, leftSuperAsCommand]];
+  }
+  if ([updated isEqualToArray:current]) return;
+  if ([keyboard setLayouts:nil variants:nil options:updated]) {
+    [defaults setObject:updated forKey:OSEKeyboardOptions];
+    [options release];
+    options = [[keyboard options] copy];
+  } else {
+    [sender selectCellWithTag:mainModifierTag(current)];
+    NSBeep();
+  }
 }
 - (void)capsLockBtnClicked:(id)sender
 {

@@ -42,6 +42,7 @@
   NSString       *directoryPath;
   NSMutableArray *directoryContents;
   NSArray        *selectedFiles;
+  NSDictionary   *desktopLaunchers;
   BOOL           isUpdate;
   BOOL           isAnimate;
 }
@@ -50,6 +51,7 @@
                   path:(NSString *)dirPath
               contents:(NSArray *)dirContents
              selection:(NSArray *)filenames
+      desktopLaunchers:(NSDictionary *)launchers
                 update:(BOOL)toUpdate
                animate:(BOOL)isDrawAnimation;
 
