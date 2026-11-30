@@ -35,8 +35,11 @@ def choose_other_account(command, window):
     assert command(f"pointer {window['x']+419} {window['y']+111}")['ok']
     assert command('button 272 1')['ok']
     menu = until(lambda: next(iter(command('popups')), None), 'Login account dropdown')
+    # Keep the opening press held until the pointer reaches Other.
+    x, y = menu['x']+menu['width']//2, menu['y']+menu['height']-11
+    assert command(f'hit {x} {y}')['popup']
+    assert command(f'pointer {x} {y}')['ok']
     assert command('button 272 0')['ok']
-    click(command, menu['x']+menu['width']//2, menu['y']+menu['height']-11)
     until(lambda: any(item['pid']==window['pid'] and item['id']!=window['id'] and
                       item['focused'] and item['visible'] for item in command('windows')),
           'Other account prompt')
