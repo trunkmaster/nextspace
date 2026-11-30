@@ -172,7 +172,16 @@ def run_scroll(command,env,artifacts,pid,probe,source=None):
             if before_window['preferred_scale']!=scale:
                 until(lambda:path().exists() and path().stat().st_mtime_ns>previous,'Review density redraw')
             assert command(f"focus {w['id']}")['ok'];current=window()
-            assert command(f"pointer {current['x']+100} {current['y']+100}")['ok']
+            # The desktop menu can cover the document's upper-left corner.
+            left = current['x'] + current['frame_left']
+            top = current['y'] + current['frame_top']
+            horizontal = (max(left, target['x']), min(left + current['surface_width'], target['x'] + target['width']))
+            vertical = (max(top, target['y']), min(top + current['surface_height'], target['y'] + target['height']))
+            assert horizontal[0] < horizontal[1] and vertical[0] < vertical[1]
+            x, y = sum(horizontal)//2, sum(vertical)//2
+            hit = command(f'hit {x} {y}')
+            assert hit['id'] == current['id'] and not hit['popup'], (hit, current, target)
+            assert command(f'pointer {x} {y}')['ok']
             initial=query('state');before=until(snapshot,'Review initial scroll frame')
             before.save(artifacts/f'before-{scale}.png')
             # The unflipped document starts at its bottom edge.
