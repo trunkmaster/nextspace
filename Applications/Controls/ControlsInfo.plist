@@ -1,0 +1,6 @@
+{
+  ApplicationDescription = "Brightness and volume Dock controls";
+  ApplicationRelease = "0.1";
+  NSExecutable = Controls;
+  NSPrincipalClass = NSApplication;
+}
