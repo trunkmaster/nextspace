@@ -49,7 +49,7 @@ static void screenshot_palette(struct nextspace_server *server, struct nextspace
 }
 
 static bool screenshot_send_feedback(struct nextspace_server *server, struct nextspace_output *output,
-    cairo_surface_t *image, const char *message);
+    cairo_surface_t *image, const char *movie, const char *message);
 
 static bool screenshot_feedback(struct nextspace_server *server, struct nextspace_output *output,
     cairo_surface_t *image, const char *path, const char *message);
@@ -59,10 +59,24 @@ static void screenshot_clear_thumbnail(struct nextspace_server *server)
   struct nextspace_screenshot *shot = &server->screenshot;
   if (shot->dismiss) wl_event_source_remove(shot->dismiss);
   shot->dismiss = NULL;
-  if (shot->feedback_serial) screenshot_send_feedback(server, NULL, NULL, NULL);
+  if (shot->feedback_serial) screenshot_send_feedback(server, NULL, NULL, NULL, NULL);
   shot->feedback_serial = 0;
   g_clear_pointer(&shot->thumbnail_image, cairo_surface_destroy);
   g_clear_pointer(&shot->thumbnail_path, g_free);
+}
+
+static void screenshot_play_movie(struct nextspace_server *server, char *path)
+{
+  g_autofree char *uri = g_filename_to_uri(path, NULL, NULL);
+  if (uri && g_app_info_launch_default_for_uri(uri, NULL, NULL)) return;
+  struct wlr_box work = {.width = 1024, .height = 768};
+  struct nextspace_output *output = screenshot_output(server);
+  if (output) output_work_area(output, &work);
+  g_autofree char *fit = g_strdup_printf("scale='min(iw,%d)':'min(ih,%d)':force_original_aspect_ratio=decrease",
+    MAX(1, work.width * 3 / 4), MAX(1, work.height * 3 / 4));
+  g_autofree char *title = g_path_get_basename(path);
+  char *argv[] = {"ffplay", "-loglevel", "error", "-window_title", title, "-vf", fit, "-i", path, NULL};
+  g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
 }
 
 static bool screenshot_finish_thumbnail(struct nextspace_server *server, bool open)
@@ -77,8 +91,10 @@ static bool screenshot_finish_thumbnail(struct nextspace_server *server, bool op
   bool save_failed = pending_save && !path;
   screenshot_clear_thumbnail(server);
   if (open && path) {
-    char *argv[] = {"xdg-open", path, NULL};
-    g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+    if (pending_save) {
+      char *argv[] = {"xdg-open", path, NULL};
+      g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+    } else screenshot_play_movie(server, path);
   }
   return !save_failed;
 }
@@ -139,6 +155,7 @@ static void shell_screenshot_window(struct wl_client *client, struct wl_resource
   if (shot->workspace_pid != (pid_t)pid) memset(shot->accessories, 0, sizeof(shot->accessories));
   shot->workspace_pid = (pid_t)pid;
   shot->accessories[index] = window_number;
+  if (index == 1 && shot->dismiss) wl_event_source_timer_update(shot->dismiss, THUMBNAIL_TIMEOUT_MS);
   if (index != 0 || shot->mode != SCREENSHOT_TOOLBAR) return;
   struct nextspace_toplevel *view;
   wl_list_for_each(view, &server->toplevels, link) {
@@ -329,7 +346,7 @@ static cairo_status_t screenshot_preview_write(void *file, const unsigned char *
 }
 
 static bool screenshot_send_feedback(struct nextspace_server *server, struct nextspace_output *output,
-    cairo_surface_t *image, const char *message)
+    cairo_surface_t *image, const char *movie, const char *message)
 {
   struct wl_resource *shell = screenshot_shell(server);
   if (!shell) return false;
@@ -351,11 +368,21 @@ static bool screenshot_send_feedback(struct nextspace_server *server, struct nex
   }
   ok = ok && fseek(file, 0, SEEK_SET) == 0;
   if (ok) {
+    int movie_frame = -1;
+    if (movie) {
+      char *argv[] = {"ffmpeg", "-nostdin", "-loglevel", "error", "-i", (char *)movie, "-map", "0:v:0",
+        "-frames:v", "1", "-vf", "scale=344:248:force_original_aspect_ratio=decrease",
+        "-c:v", "png", "-f", "image2pipe", "pipe:1", NULL};
+      g_spawn_async_with_pipes(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL,
+        &movie_frame, NULL, NULL);
+    }
     struct wlr_box work = {0};
     if (output) output_work_area(output, &work);
     uint32_t serial = output ? wl_display_next_serial(server->wl_display) : 0;
     nextspace_shell_v1_send_screenshot_feedback(shell, serial, work.x + work.width,
-      work.y + work.height, image != NULL, message ? message : "", fileno(file));
+      work.y + work.height, image != NULL || movie_frame >= 0, message ? message : "",
+      movie_frame >= 0 ? movie_frame : fileno(file));
+    if (movie_frame >= 0) close(movie_frame);
     if (serial) server->screenshot.feedback_serial = serial;
   }
   fclose(file);
@@ -369,8 +396,10 @@ static bool screenshot_feedback(struct nextspace_server *server, struct nextspac
   screenshot_finish_thumbnail(server, false);
   struct wl_event_loop *loop = wl_display_get_event_loop(server->wl_display);
   shot->dismiss = wl_event_loop_add_timer(loop, screenshot_dismiss, server);
-  if (!shot->dismiss || wl_event_source_timer_update(shot->dismiss, THUMBNAIL_TIMEOUT_MS) < 0 ||
-      !screenshot_send_feedback(server, output, image, message)) {
+  const char *movie = image ? NULL : path;
+  /* A movie's four seconds start when Workspace presents its decoded frame. */
+  if (!shot->dismiss || (!movie && wl_event_source_timer_update(shot->dismiss, THUMBNAIL_TIMEOUT_MS) < 0) ||
+      !screenshot_send_feedback(server, output, image, movie, message)) {
     screenshot_clear_thumbnail(server);
     return false;
   }

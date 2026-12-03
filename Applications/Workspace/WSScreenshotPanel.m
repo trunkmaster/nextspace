@@ -96,8 +96,26 @@
 @end
 
 @interface WSScreenshotThumbnail : NSButton
+@property(nonatomic) BOOL showsPlayIndicator;
 @end
 @implementation WSScreenshotThumbnail
+- (void)drawRect:(NSRect)dirty
+{
+  [super drawRect:dirty];
+  if (!self.showsPlayIndicator) return;
+  NSRect bounds = [self bounds];
+  CGFloat x = NSMidX(bounds), y = NSMidY(bounds);
+  CGFloat r = MIN(16, MIN(NSWidth(bounds), NSHeight(bounds)) / 3);
+  [[NSColor colorWithCalibratedWhite:0 alpha:0.75] setFill];
+  [[NSBezierPath bezierPathWithOvalInRect:NSMakeRect(x - r, y - r, 2 * r, 2 * r)] fill];
+  NSBezierPath *play = [NSBezierPath bezierPath];
+  [play moveToPoint:NSMakePoint(x - r / 4, y - r / 2)];
+  [play lineToPoint:NSMakePoint(x + r / 2, y)];
+  [play lineToPoint:NSMakePoint(x - r / 4, y + r / 2)];
+  [play closePath];
+  [[NSColor whiteColor] setFill];
+  [play fill];
+}
 - (void)rightMouseDown:(NSEvent *)event {}
 - (void)rightMouseUp:(NSEvent *)event
 {
@@ -117,6 +135,9 @@
   WSScreenshotOptions *_options;
   NSMenu *_thumbnailMenu;
   NSViewAnimation *_feedbackAnimation;
+  NSFileHandle *_preview;
+  NSPoint _previewCorner;
+  NSString *_previewMessage;
   uint32_t _paletteSerial, _feedbackSerial, _menuSerial;
   uint32_t _captureTarget;
   NSUInteger _destination, _timer;
@@ -162,6 +183,7 @@ static CGFloat desktopHeight(void) { return MAX(0, NSMaxY([GSCurrentServer() log
 }
 - (void)dealloc
 {
+  [self cancelPreviewRead];
   [_palette setDelegate:nil];
   [_recording setDelegate:nil];
   [_palette release];
@@ -173,6 +195,7 @@ static CGFloat desktopHeight(void) { return MAX(0, NSMaxY([GSCurrentServer() log
 }
 - (void)hide
 {
+  [self cancelPreviewRead];
   [_options dismissIfOpen];
   [_palette orderOut:nil];
   [_recording orderOut:nil];
@@ -241,7 +264,6 @@ static CGFloat desktopHeight(void) { return MAX(0, NSMaxY([GSCurrentServer() log
 {
   _feedback = [[WSScreenshotFeedbackWindow alloc] initWithContentRect:NSMakeRect(0, 0, 180, 38)
     styleMask:NSBorderlessWindowMask backing:NSBackingStoreBuffered defer:NO];
-  [_feedback setTitle:@"Screenshot Preview"];
   [_feedback setLevel:NSModalPanelWindowLevel];
   [_feedback setHidesOnDeactivate:NO];
   [_feedback setExcludedFromWindowsMenu:YES];
@@ -321,30 +343,65 @@ static CGFloat desktopHeight(void) { return MAX(0, NSMaxY([GSCurrentServer() log
 {
   if (animation == _feedbackAnimation && !_feedbackSerial) [_feedback orderOut:nil];
 }
-- (void)showFeedback:(uint32_t)serial corner:(NSPoint)corner image:(NSData *)data message:(NSString *)message
+- (void)cancelPreviewRead
 {
-  [self stopFeedbackAnimation];
-  _feedbackSerial = serial;
-  if (!serial) {
-    if ([_feedback isVisible] && [_thumbnail image]) [self animateFeedback:[_feedback frame] appearing:NO];
-    else [_feedback orderOut:nil];
-    return;
-  }
+  if (!_preview) return;
+  [[NSNotificationCenter defaultCenter] removeObserver:self
+    name:NSFileHandleReadToEndOfFileCompletionNotification object:_preview];
+  [_preview closeFile];
+  [_preview release];
+  _preview = nil;
+  [_previewMessage release];
+  _previewMessage = nil;
+}
+- (void)displayFeedbackAt:(NSPoint)corner image:(NSData *)data message:(NSString *)message
+{
   if (!_feedback) [self buildFeedback];
   NSImage *image = data ? [[[NSImage alloc] initWithData:data] autorelease] : nil;
+  BOOL movie = image && [message length];
+  [_thumbnail setShowsPlayIndicator:movie];
+  [_feedback setTitle:movie ? @"Recording Preview" : @"Screenshot Preview"];
+  [_thumbnail setToolTip:movie ? @"Play recording" : nil];
   NSSize size = [image size];
   CGFloat height = size.width > 0 ? MIN(132, MAX(46, 8 + 172 * size.height / size.width)) : 38;
   [_thumbnail setImage:image];
   [_thumbnail setImagePosition:image ? NSImageOnly : NSNoImage];
   [_thumbnail setTitle:message];
-  [_thumbnail setMenu:image ? _thumbnailMenu : nil];
+  [_thumbnail setMenu:image && !movie ? _thumbnailMenu : nil];
   NSRect frame = NSMakeRect(corner.x - 194, desktopHeight() - corner.y + 14, 180, height);
   if (image) [self animateFeedback:frame appearing:YES];
   else {
     [_feedback setFrame:frame display:NO];
     [_feedback orderFrontRegardless];
   }
-  [_connection identifyScreenshotWindow:[_feedback windowNumber] serial:serial];
+  [_connection identifyScreenshotWindow:[_feedback windowNumber] serial:_feedbackSerial];
+}
+- (void)previewReady:(NSNotification *)notification
+{
+  if ([notification object] != _preview) return;
+  [self displayFeedbackAt:_previewCorner image:[[notification userInfo] objectForKey:NSFileHandleNotificationDataItem]
+    message:_previewMessage];
+  [self cancelPreviewRead];
+}
+- (void)showFeedback:(uint32_t)serial corner:(NSPoint)corner preview:(NSFileHandle *)preview message:(NSString *)message
+{
+  [self cancelPreviewRead];
+  [self stopFeedbackAnimation];
+  _feedbackSerial = serial;
+  if (!serial) {
+    if ([_feedback isVisible] && [_thumbnail image]) [self animateFeedback:[_feedback frame] appearing:NO];
+    else [_feedback orderOut:nil];
+  } else if (preview) {
+    [_feedback orderOut:nil];
+    _preview = [preview retain];
+    _previewCorner = corner;
+    _previewMessage = [message copy];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(previewReady:)
+      name:NSFileHandleReadToEndOfFileCompletionNotification object:preview];
+    [preview readToEndOfFileInBackgroundAndNotify];
+  } else {
+    [self displayFeedbackAt:corner image:nil message:message];
+  }
 }
 - (void)setCaptureTarget:(NSMenuItem *)sender
 {

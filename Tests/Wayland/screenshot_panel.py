@@ -28,6 +28,38 @@ def choose_option(desktop, panel, row):
     wait(lambda: not desktop.command('popups'), 'Option did not take effect on the first click')
 
 
+def check_recording_preview(desktop, pictures):
+    def window(title):
+        return next((w for w in desktop.command('windows') if w['visible'] and w['title'] == title), None)
+
+    before = set(pictures.glob('Screen Recording *.mov'))
+    desktop.chord(6, desktop.command_modifier(), 42)
+    panel = wait(lambda: window('Screen Capture'), 'capture panel did not open')
+    choose_option(desktop, panel, 3)  # Selected Area
+    choose_option(desktop, panel, 6)  # Pictures
+    choose_option(desktop, panel, 9)  # No timer
+    desktop.click(panel['x'] + 309, panel['y'] + 48)
+    for command in ('pointer 180 120', 'button 272 1', 'pointer 500 340', 'button 272 0'):
+        assert desktop.command(command)['ok']
+    stop = wait(lambda: window('Screen Recording'), 'recording did not start', timeout=12)
+    desktop.click(stop['x'] + 74, stop['y'] + 48)
+    movies = wait(lambda: set(pictures.glob('Screen Recording *.mov')) - before, 'movie was not saved')
+    movie, = movies
+
+    def frame():
+        preview = window('Recording Preview')
+        if preview and preview['width'] == 180 and preview['height'] > 40:
+            return preview
+
+    preview = wait(frame, 'decoded frame did not appear')
+    desktop.click(preview['x'] + preview['width'] // 2, preview['y'] + preview['height'] // 2)
+    player = wait(lambda: window(movie.name), 'clicking the frame did not open the saved movie')
+    assert not window('Recording Preview')
+    desktop.click(player['x'] + player['width'] // 2, player['y'] + player['height'] // 2)
+    desktop.key(16)  # Quit the preview package's player.
+    wait(lambda: not window(movie.name), 'movie player did not close')
+
+
 def check(root):
     desktop = Desktop(root)
     output = desktop.command('outputs')[0]
@@ -123,6 +155,7 @@ def check(root):
     for path in files:
         with Image.open(path) as image:
             image.verify()
+    check_recording_preview(desktop, pictures)
 
 
 if __name__ == '__main__':

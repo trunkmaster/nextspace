@@ -7,7 +7,7 @@
 @protocol WSScreenshotPresentation <NSObject>
 - (void)showPalette:(uint32_t)serial action:(uint32_t)action workArea:(NSRect)area
         destination:(NSUInteger)destination timer:(NSUInteger)timer;
-- (void)showFeedback:(uint32_t)serial corner:(NSPoint)corner image:(NSData *)image message:(NSString *)message;
+- (void)showFeedback:(uint32_t)serial corner:(NSPoint)corner preview:(NSFileHandle *)preview message:(NSString *)message;
 - (void)hide;
 @end
 

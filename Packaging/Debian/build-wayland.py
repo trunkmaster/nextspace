@@ -137,7 +137,7 @@ def build(repo, work, output, version, maintainer, dependency):
             *['-e' + str(private_libraries / name) for name in metadata['runtime']]],
             cwd=temporary, text=True, stderr=subprocess.PIPE).strip()
         assert dependencies.startswith('shlibs:Depends='), dependencies
-        dependencies = dependencies.split('=', 1)[1] + ', dbus-daemon, swaylock (>= 1.8.2), wf-recorder (>= 0.5), wf-recorder (<< 0.6)'
+        dependencies = dependencies.split('=', 1)[1] + ', dbus-daemon, swaylock (>= 1.8.2), ffmpeg, wf-recorder (>= 0.5), wf-recorder (<< 0.6)'
         built = write_binary(package, binary_package, dict(Package=PACKAGE, Version=version, Architecture=architecture,
             Section='x11', Priority='optional', Maintainer=maintainer, Depends=dependencies,
             Recommends='mate-polkit'),

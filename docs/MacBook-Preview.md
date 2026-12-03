@@ -95,7 +95,9 @@ Take Screenshot or Record Screen. Window and Clipboard are screenshot-only
 choices. Every screenshot shows a floating
 thumbnail. Find saved files in the NEXTSPACE guest’s Desktop or Pictures
 folder after the thumbnail closes. Clipboard captures create no file. The
-preview bundles the recorder for full-screen and selected-area video.
+preview bundles the recorder for full-screen and selected-area video. Click
+Stop Recording or press Control + Main Modifier + Escape to finish. Click the
+floating video frame to play the saved movie.
 
 The agent completes regression testing; the user reviews the experience. For
 each candidate, first use the real preview window through its ordinary launcher.

@@ -264,9 +264,8 @@ static void shellScreenshotFeedback(void *data, struct nextspace_shell_v1 *shell
     uint32_t serial, int32_t right, int32_t bottom, uint32_t hasImage, const char *message, int32_t fd)
 {
   NSFileHandle *preview = [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
-  NSData *image = hasImage ? [preview readDataToEndOfFile] : nil;
   [[(WSShellConnection *)data screenshotPresentation] showFeedback:serial corner:NSMakePoint(right, bottom)
-    image:image message:shellString(message)];
+    preview:hasImage ? preview : nil message:shellString(message)];
   [preview release];
 }
 static const struct nextspace_shell_v1_listener shellListener = {

@@ -432,9 +432,10 @@
     </event>
     <event name="screenshot_feedback" since="24">
       <description summary="show a thumbnail or recording status in Workspace">
-        An anonymous descriptor contains the bounded PNG preview when has_image
-        is set. Zero serial hides the feedback. Workspace owns the received
-        descriptor. The compositor retains the original image until disposition.
+        When has_image is set, read a bounded PNG from the descriptor until EOF.
+        A movie frame may arrive asynchronously. Its message is the fallback if
+        decoding fails. Zero serial hides the feedback. Workspace owns the
+        received descriptor.
       </description>
       <arg name="serial" type="uint"/><arg name="right" type="int"/><arg name="bottom" type="int"/>
       <arg name="has_image" type="uint"/><arg name="message" type="string"/><arg name="preview" type="fd"/>

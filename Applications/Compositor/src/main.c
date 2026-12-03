@@ -2556,6 +2556,9 @@ int main(int argc, char *argv[]) {
 			wl_display_get_event_loop(server.wl_display), control_fd,
 			WL_EVENT_READABLE, control_ready, &server);
 	}
+	/* Desktop applications launched by the compositor belong to this display. */
+	unsetenv("WAYLAND_SOCKET");
+	setenv("WAYLAND_DISPLAY", socket, 1);
 	printf("WAYLAND_DISPLAY=%s\n", socket);
 	fflush(stdout);
 	/* Run the Wayland event loop. This does not return until you exit the
