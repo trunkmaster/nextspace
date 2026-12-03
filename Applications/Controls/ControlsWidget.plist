@@ -1,0 +1,8 @@
+{
+  BrightnessRead = ("/usr/bin/backlight", "-q");
+  BrightnessSet = ("/usr/bin/backlight", "-q", "%value%");
+  VolumeRead = ("/usr/sbin/mixer", "-o", "vol");
+  VolumeSet = ("/usr/sbin/mixer", "vol.volume=%value%%");
+  MuteToggle = ("/usr/sbin/mixer", "vol.mute=toggle");
+  MinimumBrightness = 5;
+}

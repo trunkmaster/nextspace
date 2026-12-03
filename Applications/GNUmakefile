@@ -16,7 +16,7 @@ SUBPROJECTS = \
 
 # apm-backed dock monitor is available on FreeBSD.
 ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
-SUBPROJECTS += Battery
+SUBPROJECTS += Battery Controls
 endif
 
 -include GNUmakefile.preamble
