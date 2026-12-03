@@ -1,0 +1,6 @@
+{
+  Interface = wlan0;
+  WPACli = "/usr/sbin/wpa_cli";
+  BrowserPath = "/usr/local/bin/librewolf";
+  PortalURL = "http://example.com/";
+}

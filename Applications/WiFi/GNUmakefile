@@ -1,0 +1,9 @@
+GNUSTEP_INSTALLATION_DOMAIN = LOCAL
+include $(GNUSTEP_MAKEFILES)/common.make
+APP_NAME = WiFi
+VERSION = 0.1
+WiFi_OBJC_FILES = WiFi.m WiFiNetworks.m
+WiFi_RESOURCE_FILES = WiFiWidget.plist WiFi.tiff
+WiFi_APPLICATION_ICON = WiFi.tiff
+ADDITIONAL_GUI_LIBS += -lX11
+include $(GNUSTEP_MAKEFILES)/application.make
