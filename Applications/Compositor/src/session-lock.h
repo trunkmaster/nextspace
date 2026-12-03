@@ -286,6 +286,9 @@ static void session_lock_unlock(struct wl_listener *listener, void *data)
 static void session_lock_begin(struct nextspace_server *server)
 {
   switcher_cancel(server);
+  screenshot_stop_recording(server);
+  if (server->screenshot.record_client) wl_client_destroy(server->screenshot.record_client);
+  screenshot_cancel(server);
   color_pick_finish(server, NEXTSPACE_WINDOW_V1_COLOR_PICK_PHASE_CANCELLED, 0);
   struct nextspace_toplevel *previous = view_for_surface(server, server->seat->keyboard_state.focused_surface);
   if (!server->locked) server->lock_previous_focus = previous ? previous->id : 0;

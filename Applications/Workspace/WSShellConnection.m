@@ -90,6 +90,7 @@ int WSConsumeShellDescriptor(void)
 - (void)bindRegistry:(struct wl_registry *)registry name:(uint32_t)name version:(uint32_t)version;
 - (void)removeGlobal:(uint32_t)name;
 - (void)flush;
+- (id<WSScreenshotPresentation>)screenshotPresentation;
 @end
 
 static NSString *shellString(const char *value)
@@ -252,6 +253,22 @@ static void shellInteractiveMove(void *data, struct nextspace_shell_v1 *shell,
     shellNumber(screenX), @"screen_x", shellNumber(screenY), @"screen_y",
     shellNumber(screenWidth), @"screen_width", shellNumber(screenHeight), @"screen_height", nil]];
 }
+static void shellScreenshotPalette(void *data, struct nextspace_shell_v1 *shell,
+    uint32_t serial, uint32_t action, int32_t x, int32_t y, int32_t width, int32_t height,
+    uint32_t destination, uint32_t timer, uint32_t thumbnail)
+{
+  [[(WSShellConnection *)data screenshotPresentation] showPalette:serial action:action
+    workArea:NSMakeRect(x, y, width, height) destination:destination timer:timer];
+}
+static void shellScreenshotFeedback(void *data, struct nextspace_shell_v1 *shell,
+    uint32_t serial, int32_t right, int32_t bottom, uint32_t hasImage, const char *message, int32_t fd)
+{
+  NSFileHandle *preview = [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
+  NSData *image = hasImage ? [preview readDataToEndOfFile] : nil;
+  [[(WSShellConnection *)data screenshotPresentation] showFeedback:serial corner:NSMakePoint(right, bottom)
+    image:image message:shellString(message)];
+  [preview release];
+}
 static const struct nextspace_shell_v1_listener shellListener = {
   .reset = shellReset, .window = shellWindow, .closed = shellClosed,
   .done = shellDone, .window_info = shellWindowInfo, .pointer_focus = shellPointerFocus,
@@ -261,7 +278,8 @@ static const struct nextspace_shell_v1_listener shellListener = {
   .desktops = shellDesktops, .window_desktop = shellWindowDesktop, .interactive_move = shellInteractiveMove,
   .output_work_area = shellWorkArea, .output_gamma = shellOutputGamma,
   .output_gamma_result = shellGammaResult, .window_appmenu = shellWindowAppmenu,
-  .window_parent = shellWindowParent
+  .window_parent = shellWindowParent,
+  .screenshot_palette = shellScreenshotPalette, .screenshot_feedback = shellScreenshotFeedback,
 };
 static void registryGlobal(void *data, struct wl_registry *registry, uint32_t name,
     const char *interface, uint32_t version)
@@ -351,6 +369,7 @@ static BOOL shellRoundtrip(struct wl_display *display)
   [_inputs release]; [_inputResult release]; [_background release];
   [_gammaResult release];
   [_outputToken release]; [_outputLeaseResult release];
+  [_screenshot release];
   [super dealloc];
 }
 - (NSDictionary *)failedOutputResult
@@ -518,6 +537,27 @@ static BOOL shellRoundtrip(struct wl_display *display)
     [self flush];
   }
 }
+- (id<WSScreenshotPresentation>)screenshotPresentation { return _screenshot; }
+- (void)setScreenshotPresentation:(id<WSScreenshotPresentation>)presentation
+{
+  if (_screenshot == presentation) return;
+  [_screenshot hide];
+  [_screenshot release];
+  _screenshot = [presentation retain];
+}
+- (void)screenshotCommand:(uint32_t)action value:(uint32_t)value serial:(uint32_t)serial
+{
+  if (!serial || !_shell || nextspace_shell_v1_get_version(_shell) < NEXTSPACE_SHELL_V1_SCREENSHOT_COMMAND_SINCE_VERSION) return;
+  nextspace_shell_v1_screenshot_command(_shell, serial, action, value);
+  [self flush];
+}
+- (void)identifyScreenshotWindow:(NSInteger)windowNumber serial:(uint32_t)serial
+{
+  if (!serial || windowNumber <= 0 || !_shell ||
+      nextspace_shell_v1_get_version(_shell) < NEXTSPACE_SHELL_V1_SCREENSHOT_WINDOW_SINCE_VERSION) return;
+  nextspace_shell_v1_screenshot_window(_shell, serial, getpid(), (uint32_t)windowNumber);
+  [self flush];
+}
 - (void)cancelMove:(NSNumber *)identifier
 {
   if (_shell && nextspace_shell_v1_get_version(_shell) >= 11) {
@@ -614,6 +654,7 @@ static BOOL shellRoundtrip(struct wl_display *display)
   if (_dispatching) { _invalidated = YES; return; }
   BOOL notify = _ready;
   _ready = NO;
+  [_screenshot hide];
   void *descriptor = (void *)(intptr_t)wl_display_get_fd(_display);
   for (NSString *mode in _modes) {
     [_runLoop removeEvent:descriptor type:ET_RDESC forMode:mode all:NO];

@@ -21,5 +21,5 @@ $(NEXTSPACE_SHELL_CODE): $(NEXTSPACE_PROTOCOLS_DIR)/nextspace-shell-v1.xml
 # Depend on the header on the first build, before compiler-generated .d files.
 # GNUstep defines these object paths only in its instance invocation.
 ifneq ($(GNUSTEP_INSTANCE),)
-$(addprefix $(GNUSTEP_OBJ_INSTANCE_DIR)/,WaylandWindowManager.m$(OEXT) WSShellConnection.m$(OEXT) WSNativeMenuConnection.m$(OEXT)): $(NEXTSPACE_SHELL_HEADER)
+$(addprefix $(GNUSTEP_OBJ_INSTANCE_DIR)/,WaylandWindowManager.m$(OEXT) WSShellConnection.m$(OEXT) WSScreenshotPanel.m$(OEXT) WSNativeMenuConnection.m$(OEXT)): $(NEXTSPACE_SHELL_HEADER)
 endif

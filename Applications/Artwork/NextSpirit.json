@@ -81,6 +81,22 @@
     }
   },
   "workspace_icons": {
+    "TakeScreenshot": {
+      "source": "set2/Pictures-RETINA.icns",
+      "pixels": 1024,
+      "logical": [20, 20],
+      "targets": {"workspace": ["TakeScreenshot.tiff"]},
+      "role": "Camera on the Take Screenshot button."
+    },
+    "RecordScreen": {
+      "source": "set2/Desktop-RETINA.icns",
+      "pixels": 1024,
+      "logical": [20, 20],
+      "targets": {"workspace": ["RecordScreen.tiff"]},
+      "overlay_artwork": "MonitorScreens.svg",
+      "overlay_symbol": "record-indicator",
+      "role": "Desktop monitor with a red recording dot on the Record Screen button."
+    },
     "Home": {
       "source": "set1/Home01.icns",
       "pixels": 1024,

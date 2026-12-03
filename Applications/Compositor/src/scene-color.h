@@ -11,6 +11,9 @@ struct scene_color_render {
   struct nextspace_server *server;
   struct wlr_render_pass *pass;
   struct wl_array textures;
+  GPtrArray *exclude;
+  struct nextspace_decoration *omit_shadow;
+  struct wlr_box clip;
   int output_x, output_y, pixel_x, pixel_y;
   float scale;
 };
@@ -50,7 +53,7 @@ static struct wlr_texture *scene_color_texture(struct scene_color_render *render
 static bool scene_color_node(struct scene_color_render *render,
     struct wlr_scene_node *node, int parent_x, int parent_y)
 {
-  if (!node->enabled) return true;
+  if (!node->enabled || (render->exclude && g_ptr_array_find(render->exclude, node, NULL))) return true;
   int x = parent_x + node->x, y = parent_y + node->y;
   if (node->type == WLR_SCENE_NODE_TREE) {
     struct wlr_scene_node *child;
@@ -67,6 +70,9 @@ static bool scene_color_node(struct scene_color_render *render,
   } else {
     buffer = wlr_scene_buffer_from_node(node);
     if (!buffer->opacity) return true;
+    if (render->omit_shadow)
+      for (size_t i = 0; i < G_N_ELEMENTS(render->omit_shadow->shadow); i++)
+        if (buffer == render->omit_shadow->shadow[i]) return true;
     width = buffer->dst_width; height = buffer->dst_height;
     if (!width || !height) {
       width = buffer->WLR_PRIVATE.buffer_width; height = buffer->WLR_PRIVATE.buffer_height;
@@ -75,8 +81,7 @@ static bool scene_color_node(struct scene_color_render *render,
   }
   struct wlr_box box;
   if (!scene_color_box(render, x, y, width, height, &box)) return false;
-  if (box.x > 0 || box.y > 0 || (int64_t)box.x + box.width <= 0 ||
-      (int64_t)box.y + box.height <= 0) return true;
+  if (!wlr_box_intersection(&(struct wlr_box){0}, &box, &render->clip)) return true;
   if (rect) {
     wlr_render_pass_add_rect(render->pass, &(struct wlr_render_rect_options){
       .box = box, .color = {rect->color[0], rect->color[1], rect->color[2], rect->color[3]},
@@ -93,6 +98,44 @@ static bool scene_color_node(struct scene_color_render *render,
   return true;
 }
 
+static struct wlr_buffer *scene_capture_buffer(struct nextspace_server *server, int width, int height)
+{
+  uint64_t modifier = DRM_FORMAT_MOD_LINEAR;
+  const struct wlr_drm_format format = {
+    .format = DRM_FORMAT_ARGB8888, .len = 1, .modifiers = &modifier,
+  };
+  return wlr_allocator_create_buffer(server->allocator, width, height, &format);
+}
+
+static bool scene_read_pixels(struct scene_color_render render, struct wlr_buffer *buffer,
+    struct wlr_scene_node *node, int parent_x, int parent_y, bool transparent,
+    void *data, uint32_t stride)
+{
+  struct nextspace_server *server = render.server;
+  if (!buffer || server->locked) return false;
+  wl_array_init(&render.textures);
+  render.pass = wlr_renderer_begin_buffer_pass(server->renderer, buffer, NULL);
+  if (!render.pass) return false;
+  render.clip = (struct wlr_box){0, 0, buffer->width, buffer->height};
+  wlr_render_pass_add_rect(render.pass, &(struct wlr_render_rect_options){
+    .box = render.clip, .color = {0,0,0,!transparent}, .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
+  });
+  bool ok = scene_color_node(&render, node, parent_x, parent_y);
+  bool submitted = wlr_render_pass_submit(render.pass);
+  struct wlr_texture **owned;
+  wl_array_for_each(owned, &render.textures) wlr_texture_destroy(*owned);
+  wl_array_release(&render.textures);
+  if (!ok || !submitted) return false;
+  struct wlr_texture *texture = wlr_texture_from_buffer(server->renderer, buffer);
+  if (!texture) return false;
+  ok = wlr_texture_read_pixels(texture, &(struct wlr_texture_read_pixels_options){
+    .data = data, .format = DRM_FORMAT_ARGB8888, .stride = stride,
+    .src_box = render.clip,
+  });
+  wlr_texture_destroy(texture);
+  return ok;
+}
+
 static bool scene_sample_color(struct nextspace_server *server,
     double x, double y, uint32_t *argb)
 {
@@ -101,36 +144,11 @@ static bool scene_sample_color(struct nextspace_server *server,
   if (!output || !output->enabled) return false;
   struct wlr_box bounds;
   wlr_output_layout_get_box(server->output_layout, output, &bounds);
-  if (!server->color_sample_buffer) {
-    uint64_t modifier = DRM_FORMAT_MOD_LINEAR;
-    const struct wlr_drm_format format = {
-      .format = DRM_FORMAT_ARGB8888, .len = 1, .modifiers = &modifier,
-    };
-    server->color_sample_buffer = wlr_allocator_create_buffer(server->allocator, 1, 1, &format);
-    if (!server->color_sample_buffer) return false;
-  }
+  if (!server->color_sample_buffer) server->color_sample_buffer = scene_capture_buffer(server, 1, 1);
   struct scene_color_render render = {
     .server = server, .scale = output->scale, .output_x = bounds.x, .output_y = bounds.y,
     .pixel_x = floor((x-bounds.x)*output->scale), .pixel_y = floor((y-bounds.y)*output->scale),
   };
-  wl_array_init(&render.textures);
-  render.pass = wlr_renderer_begin_buffer_pass(server->renderer, server->color_sample_buffer, NULL);
-  if (!render.pass) return false;
-  wlr_render_pass_add_rect(render.pass, &(struct wlr_render_rect_options){
-    .box = {0,0,1,1}, .color = {0,0,0,1}, .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
-  });
-  bool ok = scene_color_node(&render, &server->scene->tree.node, 0, 0);
-  bool submitted = wlr_render_pass_submit(render.pass);
-  struct wlr_texture **owned;
-  wl_array_for_each(owned, &render.textures) wlr_texture_destroy(*owned);
-  wl_array_release(&render.textures);
-  if (!ok || !submitted) return false;
-  struct wlr_texture *texture = wlr_texture_from_buffer(server->renderer, server->color_sample_buffer);
-  if (!texture) return false;
-  ok = wlr_texture_read_pixels(texture, &(struct wlr_texture_read_pixels_options){
-    .data = argb, .format = DRM_FORMAT_ARGB8888, .stride = sizeof(*argb),
-    .src_box = {0,0,1,1},
-  });
-  wlr_texture_destroy(texture);
-  return ok;
+  return scene_read_pixels(render, server->color_sample_buffer, &server->scene->tree.node,
+    0, 0, false, argb, sizeof(*argb));
 }

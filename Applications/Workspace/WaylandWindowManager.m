@@ -4,6 +4,7 @@
 #import <GNUstepGUI/GSDisplayServer.h>
 #import "WindowManager.h"
 #import "WSShellConnection.h"
+#import "WSScreenshotPanel.h"
 #import "WSNativeMenuConnection.h"
 #import "nextspace-shell-v1-client-protocol.h"
 #import "Session.h"
@@ -244,6 +245,7 @@ static NSString *commandForPID(pid_t pid)
     [NSException raise:NSInternalInconsistencyException format:@"Cannot connect to the session compositor shell interface"];
     return nil;
   }
+  [_connection setScreenshotPresentation:[[[WSScreenshotPanel alloc] initWithConnection:_connection] autorelease]];
   int menuDescriptor = ws_native_menu_descriptor;
   ws_native_menu_descriptor = -1;
   if (menuDescriptor >= 0)

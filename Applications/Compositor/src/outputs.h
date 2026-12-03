@@ -110,6 +110,8 @@ static void outputs_changed(struct nextspace_server *server)
 {
   if (server->output_applying || !server->output_timer) return;
   switcher_cancel(server);
+  screenshot_stop_recording(server);
+  screenshot_cancel(server);
   struct nextspace_output *primary = output_by_id(server, server->primary_output_id);
   if (!primary || !primary->wlr_output->enabled) {
     server->primary_output_id = 0;

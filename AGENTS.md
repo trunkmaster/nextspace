@@ -6,18 +6,19 @@ Whenever the user is asked to review or test work, reuse the established preview
 setup, update workflow and launch entry point. This applies to every NEXTSPACE
 change across all components and features.
 
-- Use the existing `nextspace-gui` Lima VM for all NEXTSPACE integration,
-  regression testing and review. Consolidate changes from every component into
-  its preview package. Do not create, clone or maintain a second test VM for
-  another feature, toolkit, renderer or benchmark.
+- Use the Mac mini’s existing `nextspace-gui` Lima VM for all agent integration
+  and regression testing. The user can review the tested package on the MacBook.
+  Consolidate changes from every component into one preview package. Do not
+  create, clone or maintain a second test VM for another feature, toolkit,
+  renderer or benchmark.
 - Keep the user's commands, public filenames, installation paths and VM identity
   stable across features and revisions.
 - Do not report NEXTSPACE work as done or ready until you personally test the
-  exact delivered build in the user's existing `nextspace-gui` Lima VM. Run
+  exact delivered build in that VM on the Mac mini (`home.local`). Run
   `bash ~/Downloads/Review.command`, confirm the storage check passes and the
   desktop opens, then exercise the requested change. If you cannot access that
   VM or complete any of these checks, report the blocker and leave the result
-  unverified. A successful run on another host does not qualify the user's VM.
+  unverified.
 - The agent owns regression testing before handoff. User review is for judging
   the experience, not finding basic functional failures. Verify ordinary first
   clicks, repeated interactions, focus and cancellation in the complete desktop

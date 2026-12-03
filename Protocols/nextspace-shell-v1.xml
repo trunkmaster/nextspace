@@ -19,7 +19,7 @@
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
     THE SOFTWARE.
   </copyright>
-  <interface name="nextspace_shell_v1" version="23">
+  <interface name="nextspace_shell_v1" version="24">
     <description summary="session-authorized desktop window control">
       Only the Wayland connection supplied by the session supervisor can see or
       bind this global. An application ID, PID or same-user public connection
@@ -402,6 +402,53 @@
         update by the focused application if it owns the bound window.
       </description>
       <arg name="host_pid" type="uint"/><arg name="owner_id" type="uint"/>
+    </request>
+    <enum name="screenshot_action" since="24">
+      <entry name="screen" value="0"/><entry name="window" value="1"/>
+      <entry name="area" value="2"/><entry name="record_screen" value="3"/>
+      <entry name="record_area" value="4"/><entry name="cancel" value="5"/>
+      <entry name="stop" value="6"/><entry name="destination" value="7"/>
+      <entry name="timer" value="8"/><entry name="thumbnail_enabled" value="9" summary="reserved, thumbnails are always shown"/>
+      <entry name="open_thumbnail" value="10"/><entry name="copy_thumbnail" value="11"/>
+      <entry name="track_thumbnail_menu" value="12"/>
+    </enum>
+    <enum name="recording_folder" since="24">
+      <description summary="explicit folder for a recording command">
+        Values zero and one from older panels use the screenshot file destination.
+      </description>
+      <entry name="desktop" value="2"/>
+      <entry name="pictures" value="3"/>
+    </enum>
+    <event name="screenshot_palette" since="24">
+      <description summary="show or hide the Workspace capture or recording panel">
+        Zero serial hides the panel. Coordinates describe the logical work area
+        from the top left. Action stop presents only the recording stop button.
+      </description>
+      <arg name="serial" type="uint"/><arg name="action" type="uint" enum="screenshot_action"/>
+      <arg name="x" type="int"/><arg name="y" type="int"/>
+      <arg name="width" type="int"/><arg name="height" type="int"/>
+      <arg name="destination" type="uint"/><arg name="timer" type="uint"/>
+      <arg name="thumbnail_enabled" type="uint" summary="always one"/>
+    </event>
+    <event name="screenshot_feedback" since="24">
+      <description summary="show a thumbnail or recording status in Workspace">
+        An anonymous descriptor contains the bounded PNG preview when has_image
+        is set. Zero serial hides the feedback. Workspace owns the received
+        descriptor. The compositor retains the original image until disposition.
+      </description>
+      <arg name="serial" type="uint"/><arg name="right" type="int"/><arg name="bottom" type="int"/>
+      <arg name="has_image" type="uint"/><arg name="message" type="string"/><arg name="preview" type="fd"/>
+    </event>
+    <request name="screenshot_command" since="24">
+      <arg name="serial" type="uint"/><arg name="action" type="uint" enum="screenshot_action"/>
+      <arg name="value" type="uint"/>
+    </request>
+    <request name="screenshot_window" since="24">
+      <description summary="identify Workspace's native accessory for focus and capture exclusion">
+        The compositor matches the window number against the supplied PID on
+        its ordinary Wayland connection. This request is private to Workspace.
+      </description>
+      <arg name="serial" type="uint"/><arg name="pid" type="uint"/><arg name="window_number" type="uint"/>
     </request>
   </interface>
   <interface name="nextspace_output_configuration_v1" version="1">

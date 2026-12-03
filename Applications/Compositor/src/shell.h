@@ -346,7 +346,8 @@ static const struct nextspace_shell_v1_interface shell_impl = {
   .set_double_click_time = shell_set_double_click_time,
   .set_title_appearance = shell_set_title_appearance, .lock = shell_lock,
   .set_output_gamma = shell_set_output_gamma, .set_focus_return = shell_set_focus_return,
-  .set_detached_menu_owner = shell_set_detached_menu_owner
+  .set_detached_menu_owner = shell_set_detached_menu_owner,
+  .screenshot_command = shell_screenshot_command, .screenshot_window = shell_screenshot_window,
 };
 
 static void shell_resource_destroy(struct wl_resource *resource)
@@ -354,6 +355,8 @@ static void shell_resource_destroy(struct wl_resource *resource)
   struct nextspace_server *server = wl_resource_get_user_data(resource);
   if (server->shell_resource == resource) {
     server->shell_resource = NULL;
+    screenshot_cancel(server);
+    screenshot_stop_recording(server);
     clipboard_set_detached_menu(server, 0, 0);
     struct nextspace_toplevel *view;
     wl_list_for_each(view, &server->toplevels, link) view->focus_return_id = 0;

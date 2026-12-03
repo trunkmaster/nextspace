@@ -1,5 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
   <defs>
+    <symbol id="record-indicator" viewBox="0 0 48 48">
+      <circle cx="35" cy="30" r="9" fill="#cf282b" stroke="#fff" stroke-width="2"/>
+    </symbol>
     <clipPath id="monitor-glass">
       <path d="M7.3 6.8C17.2 6.1 30.9 6.1 40.5 6.8C41.05 14.5 41.05 24.5 40.5 31.65C30.5 32.45 17.3 32.45 7.3 31.65C6.75 24.4 6.75 14.4 7.3 6.8Z" id="monitor-glass-outline" />
     </clipPath>

@@ -2,6 +2,7 @@
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
+#include <cairo.h>
 #include <errno.h>
 #include <drm_fourcc.h>
 #include <fcntl.h>
@@ -83,6 +84,31 @@ struct nextspace_drag_context;
 struct output_configuration;
 struct nextspace_decoration;
 struct nextspace_switcher;
+enum screenshot_mode { SCREENSHOT_IDLE, SCREENSHOT_TOOLBAR, SCREENSHOT_AREA, SCREENSHOT_WINDOW };
+enum screenshot_action { CAPTURE_SCREEN, CAPTURE_WINDOW, CAPTURE_AREA, RECORD_SCREEN, RECORD_AREA };
+enum screenshot_axis { SCREENSHOT_BOTH_AXES, SCREENSHOT_HORIZONTAL, SCREENSHOT_VERTICAL };
+struct nextspace_screenshot {
+  struct wlr_scene_tree *overlay;
+  struct wlr_scene_rect *outline[4];
+  struct wlr_box area;
+  enum screenshot_mode mode;
+  enum screenshot_action action;
+  struct wl_event_source *delay, *dismiss;
+  struct wl_event_source *record_poll;
+  struct wl_client *record_client;
+  struct wl_listener record_disconnect;
+  pid_t record_pid;
+  char *record_path;
+  uint32_t output_id, window_id, buttons;
+  uint32_t palette_serial, feedback_serial, previous_focus, accessories[2];
+  pid_t workspace_pid;
+  double from_x, from_y, to_x, to_y, drag_x, drag_y;
+  enum screenshot_axis resize_axis;
+  int timer_seconds, location, record_location;
+  bool dragging, moving, shadow, copy, toolbar_selection, thumbnail_control_click;
+  char *thumbnail_path;
+  cairo_surface_t *thumbnail_image;
+};
 enum maximize_axis { MAXIMIZE_HORIZONTAL = 1, MAXIMIZE_VERTICAL = 2, MAXIMIZE_BOTH = 3 };
 
 struct nextspace_server {
@@ -90,6 +116,7 @@ struct nextspace_server {
   struct wlr_screencopy_manager_v1 *screencopy_manager;
   struct wl_client *capture_client;
   struct wl_listener capture_client_destroy;
+  struct nextspace_screenshot screenshot;
   struct wlr_session_lock_manager_v1 *lock_manager;
   struct wlr_session_lock_v1 *session_lock;
   struct wl_client *lock_client;
@@ -380,6 +407,12 @@ static void focus_toplevel(struct nextspace_toplevel *view, struct wlr_surface *
 static void activate_toplevel(struct nextspace_toplevel *view);
 static bool request_application_close(struct nextspace_toplevel *view);
 static void switcher_cancel(struct nextspace_server *server);
+static void screenshot_cancel(struct nextspace_server *server);
+static void screenshot_stop_recording(struct nextspace_server *server);
+static void shell_screenshot_command(struct wl_client *, struct wl_resource *, uint32_t, uint32_t, uint32_t);
+static void shell_screenshot_window(struct wl_client *, struct wl_resource *, uint32_t, uint32_t, uint32_t);
+static struct nextspace_toplevel *desktop_toplevel_at(struct nextspace_server *server,
+  double lx, double ly, struct wlr_surface **surface, double *sx, double *sy);
 static void shell_window_changed(struct nextspace_toplevel *view);
 static void shell_window_closed(struct nextspace_toplevel *view);
 static void shell_focus_changed(struct nextspace_server *server);
@@ -536,6 +569,7 @@ static struct wlr_scene_buffer *view_buffer(struct nextspace_toplevel *view) {
 #include "switcher.h"
 #include "scene-color.h"
 #include "color-pick.h"
+#include "screenshot.h"
 
 static void request_activate(struct wl_listener *listener, void *data)
 {
@@ -592,6 +626,7 @@ static void focus_toplevel_internal(struct nextspace_toplevel *toplevel,
     if (toplevel->lock_panel) session_lock_focus(server, surface);
     return;
   }
+  if (screenshot_accessory(toplevel) == 1) return; /* The thumbnail keeps the document focused. */
 	struct wlr_seat *seat = server->seat;
 	struct nextspace_toplevel *requested = toplevel;
 	if (toplevel->application_window && !toplevel->application_window->accepts_focus) {
@@ -701,6 +736,9 @@ static void keyboard_handle_modifiers(
 	 * wlr_seat handles this transparently.
 	 */
 	wlr_seat_set_keyboard(keyboard->server->seat, keyboard->wlr_keyboard);
+  if (!wlr_input_device_get_virtual_keyboard(&keyboard->wlr_keyboard->base) &&
+      !(wlr_keyboard_get_modifiers(keyboard->wlr_keyboard) & WLR_MODIFIER_SHIFT))
+    keyboard->server->screenshot.resize_axis = SCREENSHOT_BOTH_AXES;
 
   struct nextspace_switcher *sw = keyboard->server->switcher;
   if (sw && sw->keyboard == keyboard && !sw->windows) {
@@ -866,6 +904,14 @@ static void keyboard_handle_key(
     keyboard->consumed_keys[event->keycode];
   if (event->keycode < 768) keyboard->consumed_keys[event->keycode] = false;
 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard->wlr_keyboard);
+  if (event->state == WL_KEYBOARD_KEY_STATE_RELEASED && event->keycode == KEY_SPACE)
+    server->screenshot.moving = false;
+  if (!handled && event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
+    const uint32_t chord_modifiers = WLR_MODIFIER_SHIFT | WLR_MODIFIER_CTRL | WLR_MODIFIER_ALT | WLR_MODIFIER_LOGO;
+    xkb_keysym_t key = event->keycode >= KEY_3 && event->keycode <= KEY_5 ?
+      XKB_KEY_3 + event->keycode - KEY_3 : xkb_state_key_get_one_sym(keyboard->wlr_keyboard->xkb_state, keycode);
+    handled = screenshot_key(keyboard, key, modifiers & chord_modifiers);
+  }
   if ((seat->drag || server->cursor_mode != NEXTSPACE_CURSOR_PASSTHROUGH) &&
       event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
     for (int i = 0; i < nsyms; i++) if (syms[i] == XKB_KEY_Escape) {
@@ -1042,7 +1088,7 @@ static void seat_request_cursor(struct wl_listener *listener, void *data) {
 		server->seat->pointer_state.focused_client;
 	/* This can be sent by any client, so we check to make sure this one is
 	 * actually has pointer focus first. */
-	if (focused_client == event->seat_client && !server->color_pick_window) {
+	if (focused_client == event->seat_client && !server->color_pick_window && server->screenshot.mode <= SCREENSHOT_TOOLBAR) {
     if (server->client_cursor) wl_list_remove(&server->client_cursor_destroy.link);
     server->client_cursor = event->surface;
     server->cursor_hotspot_x = event->hotspot_x;
@@ -1263,6 +1309,7 @@ static void notify_pointer_enter(struct nextspace_server *server, struct nextspa
 static void process_cursor_motion(struct nextspace_server *server, uint32_t time) {
 	if (server->locked) { session_lock_pointer_motion(server, time); return; }
   if (server->color_pick_window) { color_pick_motion(server); return; }
+	if (server->screenshot.mode > SCREENSHOT_TOOLBAR) { screenshot_motion(server); return; }
 	cursor_outputs_changed(server);
   drag_icon_update(server);
 	/* If the mode is non-passthrough, delegate to those functions. */
@@ -1368,6 +1415,10 @@ static void server_cursor_button(struct wl_listener *listener, void *data) {
   if (event->state == WL_POINTER_BUTTON_STATE_PRESSED)
     server->input_serial = wl_display_next_serial(server->wl_display);
   if (color_pick_button(server, event)) return;
+  struct wlr_pointer_button_event forwarded = *event;
+  screenshot_forward_thumbnail_click(server, &forwarded);
+  event = &forwarded;
+  if (screenshot_button(server, event)) return;
   if (server->locked) { session_lock_pointer_button(server, event); return; }
   if (event->button == BTN_LEFT && event->state == WL_POINTER_BUTTON_STATE_RELEASED &&
       server->switcher_click) {
@@ -1452,7 +1503,7 @@ static void server_cursor_axis(struct wl_listener *listener, void *data) {
 	struct nextspace_server *server =
 		wl_container_of(listener, server, cursor_axis);
 	struct wlr_pointer_axis_event *event = data;
-  if (server->color_pick_window) return;
+  if (server->color_pick_window || server->screenshot.mode > SCREENSHOT_TOOLBAR) return;
   if (server->locked) {
     if (session_lock_surface(server, server->seat->pointer_state.focused_surface))
       wlr_seat_pointer_notify_axis(server->seat, event->time_msec, event->orientation,
@@ -1767,6 +1818,7 @@ static void xdg_toplevel_map(struct wl_listener *listener, void *data) {
   contain_native_modal(toplevel);
 	wl_list_insert(&toplevel->server->toplevels, &toplevel->link);
   wlr_scene_node_set_enabled(&toplevel->scene_tree->node, policy_visible(toplevel));
+  screenshot_accessory_focus(toplevel);
   if (toplevel->lock_panel) session_lock_panel_changed(toplevel->server);
 
   /* Mapping a menu or shell icon must not activate its application's document.
@@ -2516,6 +2568,7 @@ int main(int argc, char *argv[]) {
 	status = EXIT_SUCCESS;
 
 shutdown:
+  screenshot_shutdown(&server);
 	/* Once wl_display_run returns, we destroy all clients then shut down the
 	 * server. */
 	if (server.control_source) wl_event_source_remove(server.control_source);

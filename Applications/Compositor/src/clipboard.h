@@ -237,6 +237,47 @@ static void clipboard_cancel_copy(struct nextspace_server *server)
   if (server->clipboard_copy) wlr_data_source_destroy(&server->clipboard_copy->source);
 }
 
+static struct clipboard_snapshot *clipboard_snapshot_create(struct nextspace_server *server)
+{
+  struct clipboard_snapshot *snapshot = calloc(1, sizeof(*snapshot));
+  if (!snapshot) return NULL;
+  wlr_data_source_init(&snapshot->source, &clipboard_impl);
+  snapshot->server = server;
+  snapshot->refs = 1;
+  wl_list_init(&snapshot->items);
+  return snapshot;
+}
+
+static struct clipboard_item *clipboard_add_item(struct clipboard_snapshot *snapshot, const char *mime)
+{
+  struct clipboard_item *item = calloc(1, sizeof(*item));
+  char *name = strdup(mime);
+  char **entry = item && name ? wl_array_add(&snapshot->source.mime_types, sizeof(*entry)) : NULL;
+  if (!entry) { free(name); free(item); return NULL; }
+  *entry = name;
+  item->snapshot = snapshot; item->mime = name; item->fd = -1;
+  wl_list_insert(snapshot->items.prev, &item->link);
+  return item;
+}
+
+static bool clipboard_set_png(struct nextspace_server *server, const void *png, size_t length)
+{
+  if (length > CLIPBOARD_LIMIT - server->clipboard_bytes) return false;
+  struct clipboard_snapshot *snapshot = clipboard_snapshot_create(server);
+  if (!snapshot) return false;
+  struct clipboard_item *item = clipboard_add_item(snapshot, "image/png");
+  if (!item || !(item->bytes = malloc(length))) {
+    wlr_data_source_destroy(&snapshot->source);
+    return false;
+  }
+  memcpy(item->bytes, png, length);
+  item->capacity = item->length = length;
+  server->clipboard_bytes += length;
+  clipboard_cancel_copy(server);
+  wlr_seat_set_selection(server->seat, &snapshot->source, wl_display_next_serial(server->wl_display));
+  return true;
+}
+
 static int clipboard_read_timeout(void *data)
 {
   struct clipboard_snapshot *snapshot = data;
@@ -300,11 +341,9 @@ static void clipboard_changed(struct wl_listener *listener, void *data)
   if (server->clipboard_copy && !source && !server->clipboard_copy->original) return;
   clipboard_cancel_copy(server);
   if (!source || source->mime_types.size == 0 || source->mime_types.size / sizeof(char *) > 64) return;
-  struct clipboard_snapshot *snapshot = calloc(1, sizeof(*snapshot));
+  struct clipboard_snapshot *snapshot = clipboard_snapshot_create(server);
   if (!snapshot) return;
-  wlr_data_source_init(&snapshot->source, &clipboard_impl);
-  snapshot->server = server; snapshot->refs = 1; snapshot->original = source;
-  wl_list_init(&snapshot->items);
+  snapshot->original = source;
   snapshot->original_destroy.notify = clipboard_original_destroy;
   /* Observe destruction before the seat emits its empty-selection update. */
   wl_list_insert(&source->events.destroy.listener_list, &snapshot->original_destroy.link);
@@ -316,14 +355,8 @@ static void clipboard_changed(struct wl_listener *listener, void *data)
   char **mime;
   wl_array_for_each(mime, &source->mime_types) {
     if (strlen(*mime) > 4096) { clipboard_cancel_copy(server); return; }
-    struct clipboard_item *item = calloc(1, sizeof(*item));
-    char **entry = wl_array_add(&snapshot->source.mime_types, sizeof(char *));
-    if (entry) *entry = NULL;
-    if (!item || !entry || !(*entry = strdup(*mime))) {
-      free(item); clipboard_cancel_copy(server); return;
-    }
-    item->snapshot = snapshot; item->mime = *entry; item->fd = -1;
-    wl_list_insert(snapshot->items.prev, &item->link);
+    struct clipboard_item *item = clipboard_add_item(snapshot, *mime);
+    if (!item) { clipboard_cancel_copy(server); return; }
     int fds[2];
     if (pipe(fds) != 0) { clipboard_cancel_copy(server); return; }
     fcntl(fds[0], F_SETFD, FD_CLOEXEC); fcntl(fds[1], F_SETFD, FD_CLOEXEC);

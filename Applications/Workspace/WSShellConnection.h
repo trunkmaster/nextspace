@@ -4,6 +4,13 @@
 #import <SystemKit/OSESessionSettings.h>
 #include <stdint.h>
 
+@protocol WSScreenshotPresentation <NSObject>
+- (void)showPalette:(uint32_t)serial action:(uint32_t)action workArea:(NSRect)area
+        destination:(NSUInteger)destination timer:(NSUInteger)timer;
+- (void)showFeedback:(uint32_t)serial corner:(NSPoint)corner image:(NSData *)image message:(NSString *)message;
+- (void)hide;
+@end
+
 extern NSString *WSShellWindowsDidChangeNotification;
 extern NSString *WSShellConnectionDidCloseNotification;
 extern NSString *WSShellOutputsDidChangeNotification;
@@ -54,6 +61,7 @@ int WSConsumeShellDescriptor(void);
   BOOL _invalidated;
   BOOL _changed;
   uint32_t _global, _pointerWindow;
+  id<WSScreenshotPresentation> _screenshot;
 }
 /* Takes ownership of descriptor, including on failure. Requires shell v7.
    All use, notifications and destruction belong to the creating thread. */
@@ -71,6 +79,9 @@ int WSConsumeShellDescriptor(void);
 - (void)closeWindow:(NSNumber *)identifier;
 - (void)setFocusReturnForWindow:(uint32_t)accessoryID owner:(uint32_t)ownerID;
 - (void)setDetachedMenuHost:(uint32_t)hostPID owner:(uint32_t)ownerID;
+- (void)setScreenshotPresentation:(id<WSScreenshotPresentation>)presentation;
+- (void)screenshotCommand:(uint32_t)action value:(uint32_t)value serial:(uint32_t)serial;
+- (void)identifyScreenshotWindow:(NSInteger)windowNumber serial:(uint32_t)serial;
 - (void)moveWindow:(NSNumber *)identifier toPoint:(NSPoint)point;
 - (void)setWindow:(NSNumber *)identifier minimized:(BOOL)minimized;
 - (void)setWindow:(NSNumber *)identifier shaded:(BOOL)shaded;

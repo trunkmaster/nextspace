@@ -28,6 +28,9 @@ def remove_legacy_preview_defaults():
 
 
 def toolkit_command(stage, argv, env):
+    recorder_bin = stage / 'recorder/bin'
+    if (recorder_bin / 'wf-recorder').is_file():
+        env = dict(env, PATH=str(recorder_bin) + os.pathsep + env.get('PATH', os.defpath))
     adapters = stage / 'toolkit-ui'
     if not adapters.is_dir():
         return argv, env

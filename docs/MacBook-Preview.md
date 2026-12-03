@@ -5,8 +5,9 @@ The paths and commands stay the same across features and revisions. Replace the
 archive at the source path with each qualified update. The historical browser
 wording in its filename does not limit the preview to browser work.
 
-The user-requested automation script is the stable entry point for this process.
-Copy it to the MacBook once:
+The agent tests each update on the Mac mini (`home.local`) in its existing
+`nextspace-gui` VM using `bash ~/Downloads/Review.command`. For optional user
+review on the MacBook, copy the same script there once:
 
 ```sh
 scp home:/Users/felixding/projects/nextspace/Tests/Lima/Review.command ~/Downloads/Review.command
@@ -79,6 +80,22 @@ not change these user-facing paths or commands.
 Use the [app regression checks](App-Regression-Checks.md) for the installed-app smoke test.
 
 GNUstep uses Alt (Option on a Mac keyboard) as the Command modifier.
+
+Use the configured Main Modifier with Shift+3 for the screen, Shift+4 for an
+area, and Shift+5 for the capture toolbar. In area mode, press Space before
+dragging to pick a window, or Escape to cancel. While dragging, hold Space to
+move the selection, Shift to resize along one axis, or the Alternate Modifier
+to resize around the center. Hold the Alternate Modifier when clicking a
+window to remove its shadow. In the Mac preview, Alternate is Command.
+Add Control to Shift+3 or Shift+4, or hold it when finishing an area or window
+capture, to copy the PNG without saving a file. You can also Control-click or
+right-click the floating thumbnail and choose Save to Clipboard. In the toolbar,
+choose the capture target, destination and timer under Options, then click
+Take Screenshot or Record Screen. Window and Clipboard are screenshot-only
+choices. Every screenshot shows a floating
+thumbnail. Find saved files in the NEXTSPACE guest’s Desktop or Pictures
+folder after the thumbnail closes. Clipboard captures create no file. The
+preview bundles the recorder for full-screen and selected-area video.
 
 The agent completes regression testing; the user reviews the experience. For
 each candidate, first use the real preview window through its ordinary launcher.
