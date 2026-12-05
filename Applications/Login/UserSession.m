@@ -27,6 +27,7 @@
 #import <pwd.h>
 #import <grp.h>
 #import <sys/types.h>
+#import <sys/stat.h>
 #import <sys/wait.h>
 
 #import <fcntl.h>
@@ -108,7 +109,20 @@
 #else
 #define NS_SESSION_PREFIX "/usr/NextSpace"
 #endif
+#ifndef __FreeBSD__
   setenv("XDG_RUNTIME_DIR", [[NSString stringWithFormat:@"/run/user/%i", user->pw_uid] cString], 1);
+#else
+  /* Reuse the private directory established above; never export a
+   * Linux runtime path that does not exist on FreeBSD. */
+  NSString *runtime = [NSString stringWithFormat:@"/tmp/GNUstepSecure%u", user->pw_uid];
+  struct stat st;
+  if (lstat([runtime fileSystemRepresentation], &st) != 0 || !S_ISDIR(st.st_mode) ||
+      st.st_uid != user->pw_uid || (st.st_mode & 0777) != 0700) {
+    NSLog(@"Unsafe or unavailable session runtime directory: %@", runtime);
+    return NO;
+  }
+  setenv("XDG_RUNTIME_DIR", [runtime fileSystemRepresentation], 1);
+#endif
   setenv(
       "PATH",
       [[NSString
