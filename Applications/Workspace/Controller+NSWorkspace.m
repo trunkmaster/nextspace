@@ -661,7 +661,11 @@ static NSLock *raceLock = nil;
           if (iconImage == nil) {
             iconImage = [NSImage _standardImageWithName:iconName];
             /* the dictionary retains the image */
-            [folderIconCache setObject:iconImage forKey:iconName];
+            if (iconImage != nil) {
+              [folderIconCache setObject:iconImage forKey:iconName];
+            } else {
+              NSDebugLLog(@"NSWorkspace", @"Failed to load image for icon name: %@ (path: %@)", iconName, fullPath);
+            }
           }
           image = iconImage;
         } else {
