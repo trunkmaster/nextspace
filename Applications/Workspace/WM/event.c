@@ -277,14 +277,13 @@ void WMRunLoop_V1()
   WMLogError("WMRunLoop_V1: Entering WM runloop with X connection: %i", ConnectionNumber(dpy));
 
   // X connection file descriptor
-  xfd = CFFileDescriptorCreate(kCFAllocatorDefault, ConnectionNumber(dpy), true,
+  xfd = CFFileDescriptorCreate(kCFAllocatorDefault, ConnectionNumber(dpy), false,
                                _runLoopHandleEvent, NULL);
-  CFFileDescriptorEnableCallBacks(xfd, kCFFileDescriptorReadCallBack);
-
   xfd_source = CFFileDescriptorCreateRunLoopSource(kCFAllocatorDefault, xfd, 0);
   CFRunLoopAddSource(run_loop, xfd_source, kCFRunLoopDefaultMode);
-  CFRelease(xfd_source);
-  CFRelease(xfd);
+  /* A readable X socket can dispatch immediately. Schedule the source first:
+   * the FreeBSD CF descriptor handler signals source0 and wakes its run loop. */
+  CFFileDescriptorEnableCallBacks(xfd, kCFFileDescriptorReadCallBack);
 
   WMLogError("WMRunLoop_V1: Going into CFRunLoop...");
 
@@ -295,6 +294,9 @@ void WMRunLoop_V1()
   /* Do not call CFFileDescriptorInvalidate(xfd)!
      This FD is a connection of Workspace application to X server. */
 
+  CFFileDescriptorInvalidate(xfd); /* borrowed descriptor: never closes X connection */
+  CFRelease(xfd_source);
+  CFRelease(xfd);
   WMLogError("V1: CFRunLoop finished.");
 }
 
