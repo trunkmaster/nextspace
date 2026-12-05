@@ -146,6 +146,12 @@ int main(int argc, const char **argv)
     exit(1);
   }
 
+  /* The window server is effectively probed twice in quick succession at cold
+   * start (here, then again when _isWindowManagerRunning opens the display).
+   * Those two checks can land within too narrow a time window and misreport,
+   * aborting startup; a brief pause between them settles the race. */
+  usleep(100000);
+
   if (_isWindowManagerRunning() == YES) {
     fprintf(stderr, "[Workspace] Error: other window manager already running. Quitting...\n");
     exit(1);
