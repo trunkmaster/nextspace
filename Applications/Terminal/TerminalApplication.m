@@ -98,6 +98,26 @@
       } // no alternateAsMeta
     } // no NSCommandKeyMask
 
+    if (
+        ([e keyCode] == (unsigned long)[[Defaults shared] superKeyKeycode]) &&
+        [[Defaults shared] swallowSuperKey] &&
+        [[Defaults shared] alternateAsMeta] &&
+        [[e characters] length] == 1)
+    {
+      /* Swallow the super key (used to Super + Tab to change applications)
+       *
+       * This works because we don't pass the event down into the [e window], but
+       * rather let the event bubble /up/ to the desktop layer
+       *
+       */
+      NSDebugLLog(@"key", @"SuperKey Path: Got key flags=%08lx  repeat=%i '%@' '%@' %4i %04x %lu %04x %lu\n",
+                [e modifierFlags], [e isARepeat], [e characters], [e charactersIgnoringModifiers],
+                [e keyCode], [[e characters] characterAtIndex:0], [[e characters] length],
+                [[e charactersIgnoringModifiers] characterAtIndex:0],
+                [[e charactersIgnoringModifiers] length]);
+      NSDebugLLog(@"key", @"Done");
+      return;
+    }
   } // was a keyDown menu equivalent
 
   [super sendEvent:e];

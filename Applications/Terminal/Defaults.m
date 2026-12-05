@@ -901,6 +901,8 @@ NSString *HideOnAutolaunchKey = @"HideOnAutolaunch";
 // ---
 // Keyboard / Readline
 NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
+NSString *SwallowSuperKeyKey = @"SwallowSuperKey";
+NSString *SuperKeyKeycode = @"SuperKeyKeycode";
 // ---
 
 @implementation Defaults (Keyboard)
@@ -911,6 +913,23 @@ NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
     return NO; // default
   }
   return [self boolForKey:PreserveReadlineWordMovementKey];
+}
+
+- (BOOL)swallowSuperKey
+{
+  if ([self objectForKey:SwallowSuperKeyKey] == nil) {
+    return NO; // default
+  }
+  return [self boolForKey:SwallowSuperKeyKey];
+}
+
+- (unsigned short)superKeyKeycode
+{
+    NSNumber *val = [self objectForKey:SuperKeyKeycode];
+    if (val == nil) {
+        return 133; // default
+    }
+    return (unsigned short)[val unsignedIntegerValue];
 }
 
 

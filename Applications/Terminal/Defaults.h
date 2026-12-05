@@ -265,7 +265,11 @@ typedef enum { OnStartDoNothing = 1, OnStartOpenFile = 2, OnStartCreateShell = 3
 @end
 
 extern NSString *PreserveReadlineWordMovementKey;
+extern NSString *SwallowSuperKeyKey;
+extern NSString *SuperKeyKeycode;
 
 @interface Defaults (Keyboard)
+- (BOOL)swallowSuperKey;
 - (BOOL)preserveReadlineWordMovement;
+- (unsigned short)superKeyKeycode;
 @end
