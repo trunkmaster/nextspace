@@ -122,9 +122,16 @@
     NSUInteger modifiers = [e modifierFlags] &
         (NSControlKeyMask | NSShiftKeyMask | NSAlternateKeyMask | NSCommandKeyMask);
     id responder = [[e window] firstResponder];
-    if (modifiers == NSControlKeyMask &&
-        [[[e charactersIgnoringModifiers] lowercaseString] isEqualToString:@"v"] &&
+    if ([[[e charactersIgnoringModifiers] lowercaseString] isEqualToString:@"v"] &&
         [responder isKindOfClass:[TerminalView class]]) {
+      if (modifiers == (NSControlKeyMask | NSShiftKeyMask)) {
+        [responder paste:self];
+        return;
+      }
+      if (modifiers != NSControlKeyMask) {
+        [super sendEvent:e];
+        return;
+      }
       if ([[Defaults shared] boolForKey:SendControlVKey]) {
         NSEvent *literalNext = [NSEvent keyEventWithType:NSKeyDown
             location:[e locationInWindow] modifierFlags:[e modifierFlags]
