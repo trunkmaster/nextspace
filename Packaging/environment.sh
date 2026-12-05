@@ -3,12 +3,6 @@
 ###############################################################################
 # Variables
 ###############################################################################
-#ECHO="/usr/bin/echo -e"
-# print_echo()
-# {
-#   printf "$1 \n"
-# }
-# ECHO='print_echo'
 ECHO="printf %s\n"
 _PWD=`pwd`
 
@@ -122,7 +116,6 @@ else
   printf "RPMs directory:\t$RPMS_DIR\n"
 fi
 
-#. ../functions.sh
 #----------------------------------------
 # Package dependencies
 #----------------------------------------
@@ -186,9 +179,7 @@ if [ ${OS_ID} != "freebsd" ]; then
 fi
 
 # Compiler
-#if [ "$OS_ID" = "fedora" ] || [ "$OS_LIKE" = "rhel" ] || [ "$OS_ID" = "debian" ] || [ "$OS_ID" = "ubuntu" ] || [ "$OS_ID" = "ultramarine" ]; then
 which clang 2>&1 > /dev/null || { echo "No clang compiler found. Please install clang package."; exit 1; }
 C_COMPILER=`which clang`
 which clang++ 2>&1 > /dev/null || { echo "No clang++ compiler found. Please install clang++ package."; exit 1; }
 CXX_COMPILER=`which clang++`
-#fi

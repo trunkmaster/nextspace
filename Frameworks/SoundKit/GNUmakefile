@@ -17,9 +17,8 @@ $(FRAMEWORK_NAME)_DEPLOY_WITH_CURRENT_VERSION = yes
 #   $(FRAMEWORK_NAME)_OBJC_FILES += $(wildcard FreeBSD/*.m)
 # endif
 
-# Linux
-#ifeq ($(findstring gnu, $(GNUSTEP_TARGET_OS)), gnu)
-  $(FRAMEWORK_NAME)_OBJC_FILES += \
+# Shared PulseAudio sources
+$(FRAMEWORK_NAME)_OBJC_FILES += \
 	PACard.m \
 	PASink.m \
 	PASource.m \
@@ -40,7 +39,6 @@ $(FRAMEWORK_NAME)_DEPLOY_WITH_CURRENT_VERSION = yes
 	SNDVirtualStream.m \
 	\
 	NXTSound.m
-#endif
 
 $(FRAMEWORK_NAME)_HEADER_FILES = \
 	SoundKit.h \

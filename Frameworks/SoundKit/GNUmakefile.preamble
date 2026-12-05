@@ -11,9 +11,6 @@ ADDITIONAL_OBJCFLAGS += -W -Wall -Wno-import -Wno-unused -Wno-unused-parameter -
 
 ### Additional flags to pass to C compiler
 ADDITIONAL_CFLAGS +=
-# ifeq ($(findstring freebsd, $(GNUSTEP_TARGET_OS)), freebsd)
-#   ADDITIONAL_CFLAGS += -DFREEBSD
-# endif
 
 ### Additional include directories the compiler should search
 ADDITIONAL_INCLUDE_DIRS += -I./derived_src
