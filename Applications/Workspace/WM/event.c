@@ -259,11 +259,23 @@ static void _runLoopHandleEvent(CFFileDescriptorRef fdref, CFOptionFlags callBac
   CFFileDescriptorEnableCallBacks(fdref, kCFFileDescriptorReadCallBack);
 }
 
+/* Defined in Workspace_main.m. WMRunLoop_V0 is a *warm-up* event loop: it pumps
+ * X events until WMRunLoop_V1 installs the CoreFoundation run loop and publishes
+ * it via `wm_runloop`. main() blocks on `wm_v0_started` so it does not launch V1
+ * until V0 is already draining the X connection. Starting both loops at once
+ * races the single X file descriptor and makes V1's CFRunLoop spin (its
+ * CFFileDescriptor source reports "handled" every pass and the loop never
+ * blocks). */
+volatile int wm_v0_started = 0;
+
 void WMRunLoop_V0()
 {
   XEvent event;
 
   WMLogError("WMRunLoop_V0: handling events while run loop is warming up.");
+  /* Signal the main thread that V0 is now pumping X events. */
+  wm_v0_started = 1;
+  /* Exit as soon as V1 has published its CFRunLoop; V0 is only the warm-up. */
   while (wm_runloop == NULL) {
     WMNextEvent(dpy, &event);
     WMHandleEvent(&event);

@@ -33,6 +33,10 @@
 
 // Global - set in WM/event.c - WMRunLoop()
 CFRunLoopRef wm_runloop = NULL;
+// Set to 1 by WMRunLoop_V0() (WM/event.c) once its warm-up event loop is pumping
+// X events. main() waits on this before starting WMRunLoop_V1(), so the two WM
+// run loops never race the X connection (see the barrier in main()).
+extern volatile int wm_v0_started;
 
 //-----------------------------------------------------------------------------
 // Workspace X Window related utility functions
@@ -188,6 +192,14 @@ int main(int argc, const char **argv)
     dispatch_async(window_manager_q, ^{
       WMRunLoop_V0();
     });
+
+    // V0 must be pumping X events before V1 installs its CFRunLoop source on
+    // the same connection. Otherwise both loops race the X fd and V1's run
+    // loop never blocks (source0 reports handled every pass), pegging a core.
+    while (!wm_v0_started) {
+      usleep(10000);
+    }
+
     dispatch_async(window_manager_q, ^{
       WMRunLoop_V1();
     });
