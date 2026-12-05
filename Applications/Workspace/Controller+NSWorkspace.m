@@ -188,7 +188,10 @@ static NSString *_rootPath = @"/";
     [folderPathIconDict setObject:@"NXFolder" forKey:sysDir];
   }
 
-  [folderPathIconDict setObject:@"NXHomeDirectory" forKey:NSHomeDirectory()];
+  NSString *homeDir = NSHomeDirectory();
+  if (homeDir != nil) {
+    [folderPathIconDict setObject:@"NXHomeDirectory" forKey:homeDir];
+  }
   [folderPathIconDict setObject:@"NXRoot" forKey:_rootPath];
   folderIconCache = [[NSMutableDictionary alloc] init];
 
