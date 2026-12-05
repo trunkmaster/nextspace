@@ -24,6 +24,7 @@
 
 #import "TerminalApplication.h"
 #import "Defaults.h"
+#import "TerminalView.h"
 
 
 @implementation TerminalApplication
@@ -118,23 +119,23 @@
       NSDebugLLog(@"key", @"Done");
       return;
     }
-  } // was a keyDown menu equivalent
-
-    // Frustratingly, GNUstep is issuing Paste on Control+V, but I only want it
-    // on Control + Shift + V (which it does). Swallow Control + V
-    if ([e modifierFlags] & NSControlKeyMask)
-    {
-      unichar c = [[e characters] characterAtIndex:0];
-      NSDebugLLog(@"key", @"Testing unichar %hu", c);
-      if ([[e characters] length] == 1)
-      {
-        if (c == 'v')
-        {
-          NSDebugLLog(@"key", @"Discarding bogus ^v as paste versus acceptable ^V");
-          return;
-        }
+    NSUInteger modifiers = [e modifierFlags] &
+        (NSControlKeyMask | NSShiftKeyMask | NSAlternateKeyMask | NSCommandKeyMask);
+    id responder = [[e window] firstResponder];
+    if (modifiers == NSControlKeyMask &&
+        [[[e charactersIgnoringModifiers] lowercaseString] isEqualToString:@"v"] &&
+        [responder isKindOfClass:[TerminalView class]]) {
+      if ([[Defaults shared] boolForKey:SendControlVKey]) {
+        NSEvent *literalNext = [NSEvent keyEventWithType:NSKeyDown
+            location:[e locationInWindow] modifierFlags:[e modifierFlags]
+            timestamp:[e timestamp] windowNumber:[e windowNumber] context:[e context]
+            characters:@"\026" charactersIgnoringModifiers:@"v"
+            isARepeat:[e isARepeat] keyCode:[e keyCode]];
+        [responder keyDown:literalNext];
       }
+      return;
     }
+  }
 
   [super sendEvent:e];
 }

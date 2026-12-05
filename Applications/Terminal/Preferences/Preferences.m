@@ -29,6 +29,110 @@
 #import "WindowPrefs.h"
 #import "ActivityPrefs.h"
 
+
+@interface KeyboardPrefs : NSObject <PrefsModule>
+{
+  NSView *view;
+  NSButton *swallow;
+  NSTextField *keycode;
+  NSButton *sendControlV;
+}
+@end
+
+@implementation KeyboardPrefs
+
++ (NSString *)name { return @"Keyboard"; }
+
+- (id)init
+{
+  self = [super init];
+  if (!self) return nil;
+
+  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 360, 132)];
+  swallow = [[NSButton alloc] initWithFrame:NSMakeRect(16, 98, 310, 22)];
+  [swallow setButtonType:NSSwitchButton];
+  [swallow setTitle:@"Swallow Super key when Alternate is Meta"];
+  [swallow setTarget:self];
+  [swallow setAction:@selector(saveSwallow:)];
+  [view addSubview:swallow];
+  [swallow release];
+
+  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(36, 67, 105, 22)];
+  [label setStringValue:@"Super keycode"];
+  [label setEditable:NO];
+  [label setSelectable:NO];
+  [label setBordered:NO];
+  [label setDrawsBackground:NO];
+  [view addSubview:label];
+  [label release];
+
+  keycode = [[NSTextField alloc] initWithFrame:NSMakeRect(145, 67, 70, 22)];
+  NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
+  [formatter setAllowsFloats:NO];
+  [formatter setMinimum:@0];
+  [formatter setMaximum:@65535];
+  [keycode setFormatter:formatter];
+  [formatter release];
+  [keycode setTarget:self];
+  [keycode setAction:@selector(saveKeycode:)];
+  [[keycode cell] setSendsActionOnEndEditing:YES];
+  [view addSubview:keycode];
+  [keycode release];
+
+  sendControlV = [[NSButton alloc] initWithFrame:NSMakeRect(16, 30, 310, 22)];
+  [sendControlV setButtonType:NSSwitchButton];
+  [sendControlV setTitle:@"Send Control-V to the shell"];
+  [sendControlV setTarget:self];
+  [sendControlV setAction:@selector(saveControlV:)];
+  [view addSubview:sendControlV];
+  [sendControlV release];
+  return self;
+}
+
+- (void)dealloc
+{
+  [view release];
+  [super dealloc];
+}
+
+- (NSView *)view { return view; }
+
+- (void)showWindow
+{
+  Defaults *defs = [Defaults shared];
+  [swallow setState:[defs swallowSuperKey]];
+  [keycode setEnabled:[defs swallowSuperKey]];
+  [keycode setIntegerValue:[defs superKeyKeycode]];
+  [sendControlV setState:[defs boolForKey:SendControlVKey]];
+}
+
+- (void)saveSwallow:(id)sender
+{
+  Defaults *defs = [Defaults shared];
+  [defs setBool:[sender state] == NSOnState forKey:SwallowSuperKeyKey];
+  [keycode setEnabled:[defs swallowSuperKey]];
+  [defs synchronize];
+}
+
+- (void)saveKeycode:(id)sender
+{
+  Defaults *defs = [Defaults shared];
+  NSNumber *value = [sender objectValue];
+  if (value && [value integerValue] >= 0 && [value integerValue] <= 65535) {
+    [defs setObject:value forKey:SuperKeyKeycode];
+    [defs synchronize];
+  }
+  [keycode setIntegerValue:[defs superKeyKeycode]];
+}
+
+- (void)saveControlV:(id)sender
+{
+  Defaults *defs = [Defaults shared];
+  [defs setBool:[sender state] == NSOnState forKey:SendControlVKey];
+  [defs synchronize];
+}
+@end
+
 // This class manages key/main window state for FontPanel opening
 @implementation PreferencesPanel
 - (BOOL)canBecomeMainWindow
@@ -71,6 +175,7 @@ static Preferences *shared = nil;
     [ActivityPrefs name] : [ActivityPrefs new],
     [ColorsPrefs name] : [ColorsPrefs new],
     [DisplayPrefs name] : [DisplayPrefs new],
+    [KeyboardPrefs name] : [KeyboardPrefs new],
     [LinuxPrefs name] : [LinuxPrefs new],
     [ShellPrefs name] : [ShellPrefs new],
     [StartupPrefs name] : [StartupPrefs new],
@@ -103,6 +208,7 @@ static Preferences *shared = nil;
 - (void)awakeFromNib
 {
   [window setFrameAutosaveName:@"Preferences"];
+  [modeBtn addItemWithTitle:[KeyboardPrefs name]];
   [modeBtn selectItemAtIndex:0];
   [self switchMode:modeBtn];
 }

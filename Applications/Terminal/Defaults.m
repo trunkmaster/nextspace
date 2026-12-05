@@ -902,6 +902,7 @@ NSString *HideOnAutolaunchKey = @"HideOnAutolaunch";
 // Keyboard / Readline
 NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
 NSString *SwallowSuperKeyKey = @"SwallowSuperKey";
+NSString *const SendControlVKey = @"SendControlVToShell";
 NSString *SuperKeyKeycode = @"SuperKeyKeycode";
 // ---
 
