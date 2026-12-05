@@ -1,5 +1,6 @@
 #import <AppKit/AppKit.h>
 #import "TerminalParser_Ghostty.h"
+#import "TerminalParser_Linux.h"
 #include <assert.h>
 #include <string.h>
 
@@ -50,8 +51,11 @@
 - (void)ts_setTitle:(NSString *)value type:(int)type { [title release]; title=[value copy]; }
 @end
 
-static void feed(TerminalParser_Ghostty *parser, const char *s) {
-  [parser processData:(const unsigned char *)s length:strlen(s)];
+static void feed(id<TerminalParser> parser, const char *s) {
+  if ([(id)parser respondsToSelector:@selector(processData:length:)])
+    [parser processData:(const unsigned char *)s length:strlen(s)];
+  else
+    for (; *s; s++) [parser processByte:(unsigned char)*s];
 }
 static NSEvent *up(void) {
   unichar code=NSUpArrowFunctionKey;
@@ -152,6 +156,17 @@ int main(void) {
   for (int i=0; i<241; i++) [parser processData:(unsigned char *)chunk length:sizeof(chunk)];
   assert([screen->history length] == (12050 - 3) * 13);
   [parser release]; [screen release];
+  TestScreen *legacyScreen = [TestScreen new];
+  TerminalParser_Linux *legacy = [[TerminalParser_Linux alloc]
+      initWithTerminalScreen:legacyScreen width:legacyScreen->cols height:legacyScreen->rows];
+  assert(legacy);
+  feed(legacy, "\033[1;31mA\033[38;5;0;48;2;0;7;5mB\033[38;5;0;4mC");
+  assert(legacyScreen->cells[0].color == legacyScreen->cells[1].color);
+  assert(legacyScreen->cells[0].attr == legacyScreen->cells[1].attr);
+  assert(legacyScreen->cells[2].attr == (legacyScreen->cells[1].attr | 4));
+  [legacy release];
+  [legacyScreen release];
+  puts("PASS: legacy extended-color operands preserve surrounding SGR");
   puts("PASS: RGB, all 256 palette colors, OSC defaults/palette, color-only damage, grid, SGR, title, cursor visibility, split UTF-8, wide cells, alternate screen, scrollback including history pruning, DSR, application keys, resize, Latin-1");
   [pool drain];
   return 0;
