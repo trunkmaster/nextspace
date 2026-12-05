@@ -263,3 +263,9 @@ typedef enum { OnStartDoNothing = 1, OnStartOpenFile = 2, OnStartCreateShell = 3
 - (BOOL)hideOnAutolaunch;
 - (void)setHideOnAutolaunch:(BOOL)yn;
 @end
+
+extern NSString *PreserveReadlineWordMovementKey;
+
+@interface Defaults (Keyboard)
+- (BOOL)preserveReadlineWordMovement;
+@end

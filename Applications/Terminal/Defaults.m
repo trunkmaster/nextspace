@@ -894,3 +894,25 @@ NSString *HideOnAutolaunchKey = @"HideOnAutolaunch";
   [self setBool:yn forKey:HideOnAutolaunchKey];
 }
 @end
+//----------------------------------------------------------------------------
+// Keyboard
+// TODO: Not expressed in menu, yet
+//---
+// ---
+// Keyboard / Readline
+NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
+// ---
+
+@implementation Defaults (Keyboard)
+
+- (BOOL)preserveReadlineWordMovement
+{
+  if ([self objectForKey:PreserveReadlineWordMovementKey] == nil) {
+    return NO; // default
+  }
+  return [self boolForKey:PreserveReadlineWordMovementKey];
+}
+
+
+@end
+
