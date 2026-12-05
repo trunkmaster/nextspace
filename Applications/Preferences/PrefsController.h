@@ -44,6 +44,8 @@
 
 - (NSWindow *)window;
 
+- (id<PrefsModule>)moduleWithCaption:(NSString *)caption;
+- (BOOL)selectModuleWithCaption:(NSString *)caption;
 - (void)loadBundles;
 
 @end

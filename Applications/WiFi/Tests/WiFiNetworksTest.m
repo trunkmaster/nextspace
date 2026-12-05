@@ -84,6 +84,7 @@
   if ([operation isEqual:@"status"])
     return current ? [NSString stringWithFormat:@"id=%@\nssid=%@\nwpa_state=COMPLETED",
       current,profiles[current]] : @"wpa_state=SCANNING";
+  if ([operation isEqual:@"signal_poll"]) return @"RSSI=-48\nLINKSPEED=86";
   if ([operation isEqual:@"get_network"]) {
     if ([arguments[2] isEqual:@"key_mgmt"]) return keys[identifier] ?: @"FAIL";
     if ([arguments[2] isEqual:@"id_str"]) return labels[identifier] ?: @"FAIL";
@@ -154,6 +155,11 @@ int main(void)
 {
   NSAutoreleasePool *pool = [NSAutoreleasePool new];
   Fixture *fixture = [[Fixture alloc] initWithSettings:@{@"Interface":@"wlan0", @"WPACli":@"/usr/sbin/wpa_cli"}];
+  NSDictionary *link = [fixture linkStatus];
+  check([link[@"available"] boolValue] && [link[@"associated"] boolValue] &&
+    [link[@"current"] isEqual:@"Home"] && [link[@"address"] isEqual:@"192.0.2.50"] &&
+    [link[@"signal"] isEqual:@"-48"] && fixture->scans == 0 && fixture->renewals == 0,
+    "Dock status observes the link without scanning or renewing DHCP");
   NSDictionary *result = [fixture perform:@"scan" network:nil];
   NSDictionary *open = findRow(result, @"_Free JFK WiFi", @"Open");
   NSDictionary *office = findRow(result, @"Office", @"Enterprise");

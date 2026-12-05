@@ -1,55 +1,49 @@
-# Wi-Fi Dock widget
+# Wi-Fi in NextSpace Preferences
 
-Click the running Wi-Fi tile to open the picker beside the Dock. Opening the
-panel or choosing **Rescan** discovers nearby networks without switching away
-from the current connection. Saved profiles appear first, including ones
-currently out of range. **Open only** filters the list. Signal strength is in
-dBm and each nearby group shows the strongest scanned access point.
+Open **Network** in Preferences to see nearby Wi-Fi and saved profiles,
+including profiles that are out of range. **Rescan** discovers networks
+without switching away from the current connection. **Open only** filters the
+list. Signal strength is in dBm and each nearby group shows the strongest
+scanned access point.
 
-Select a saved profile and click **Connect**, or select a public hotspot
-marked **Open** and click **Join Once**. The latter adds a temporary profile
-to the running supplicant. When you switch away, the picker removes its
-temporary profile. Use **Return to Previous** if a switch fails and **Resume
-Automatic Selection** to restore the saved profiles' prior enabled states.
-On normal quit the picker restores automatic selection and removes its
-temporary profiles. A restart of the supplicant clears its runtime changes.
+Select a saved profile and click **Connect**, or select a network marked
+**Open** and click **Join Once**. A one-time connection creates a temporary
+profile in the running supplicant. Switching away removes it. Use **Return
+to Previous** if a switch fails and **Resume Automatic Selection** to
+restore the saved profiles' prior enabled states. Quitting Preferences also
+tries to restore those states and remove temporary profiles. A restart of the
+supplicant clears its runtime changes.
 
-After association the widget runs the existing FreeBSD per-interface DHCP
-service for a new connection. A status line distinguishes association
-failure, DHCP failure, and missing default route. Once Wi-Fi has an address
-and default route, **Open Login Page** opens the configured plain HTTP page
-in LibreWolf when installed, or through Workspace’s URL handler. The venue
-can redirect it to its own portal. **Check
-DNS** performs an explicit lookup for example.com. Successful Wi-Fi
-association and a lease establish local connectivity.
+After association, Preferences uses the FreeBSD per-interface DHCP service.
+The status line distinguishes association failure, DHCP failure, and a missing
+default route. When the Wi-Fi interface has an address and default route,
+**Open Login Page** opens the configured plain HTTP page for captive portals.
+**Check DNS** resolves example.com.
+
+The Wi-Fi Dock tile shows the current signal when available. Its tooltip
+displays the network and IPv4 address. Click the running tile to open Network
+Preferences. The tile reads status without scanning or changing associations.
+The Network pane manages profiles on a configured interface. Radio power and
+interface administration stay with FreeBSD.
 
 ## Build and setup
 
-From this directory on FreeBSD:
+Build and install both Preferences and WiFi with the FreeBSD Packaging
+application stage. For an existing development install, build the two
+applications individually with GNUstep Make and install their bundles together.
 
-```sh
-. /Developer/Makefiles/GNUstep.sh
-gmake CC=clang
-doas cp -R WiFi.app /Applications/
-```
+Launch WiFi and drag its tile into an empty Dock slot. With Dock AutoLaunch
+enabled, the tile starts monitoring the link without opening Preferences.
 
-Launch `/Applications/WiFi.app/WiFi` and drag the tile into an empty Dock
-slot. A running tile opens the picker on one click with the Workspace
-Dock action hook used by Sleep and Controls. A stopped tile uses the normal
-Workspace launch gesture. If you enable Dock AutoLaunch, the picker starts
-with the panel closed.
+The bundled `WiFiWidget.plist` sets `wlan0`, `/usr/sbin/wpa_cli`,
+`/usr/local/bin/librewolf`, and `http://example.com/`. Copy it to
+`~/Library/Preferences/WiFiWidget.plist` for overrides, then relaunch WiFi and
+Preferences. An empty `BrowserPath` uses Workspace’s URL handler.
 
-The bundled `WiFiWidget.plist` sets `wlan0`, `/usr/sbin/wpa_cli`, `/usr/local/bin/librewolf`,
-and `http://example.com/`. Set `BrowserPath` to an executable path or an empty
-string to use Workspace’s URL handler. Copy it to
-`~/Library/Preferences/WiFiWidget.plist` for overrides, then relaunch the app.
-The widget uses the existing interface-specific socket at
-`/var/run/wpa_supplicant`. A standard `wlanN` interface, a running supplicant
-and FreeBSD interface-managed DHCP are expected. On homebsd the desktop
-user already has access to the socket. For changing networks, homebsd's
-existing noninteractive doas authorization runs the narrowly scoped
-`/usr/sbin/service dhclient restart wlan0`. A missing authorization appears
-as a DHCP failure. Start testing network switches from the local console.
+A running supplicant and access to its interface-specific socket are required.
+The existing noninteractive doas authorization for
+`/usr/sbin/service dhclient restart wlan0` allows DHCP renewal. Preferences
+reports failed authorization as a DHCP failure.
 
 ## Isolated checks
 
@@ -60,16 +54,6 @@ clang $(gnustep-config --objc-flags) Tests/WiFiNetworksTest.m WiFiNetworks.m \
 /tmp/nextspace-wifi-networks-test
 ```
 
-The simulated supplicant covers scan safety, exact SSID bytes, strongest
-signal, shared names with different security, saved profiles, one-time
-connection and cleanup, stale IDs, DHCP failure, and recovery.
-
-## Verification on homebsd
-
-The installed bundle built with Clang on FreeBSD 15.2-RC1. A single click on
-the running Dock tile opened the picker beside the Dock. Live scan and rescan
-checks retained the selected profile. The DNS button resolved example.com,
-and Open Login Page opened Example Domain in LibreWolf. The switch, rollback,
-transient cleanup and DHCP error paths were exercised against the simulated
-supplicant. A real open hotspot was unavailable for this test, so DHCP
-renewal on a different live Wi-Fi network and a venue portal remain unverified.
+The simulated supplicant covers read-only tile status, scan safety, exact SSID
+bytes, strongest signal, shared names with different security, saved profiles,
+one-time connection and cleanup, stale IDs, DHCP failure, and recovery.

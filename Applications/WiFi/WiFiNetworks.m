@@ -119,6 +119,20 @@ static BOOL numericID(NSString *identifier)
     [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location == NSNotFound;
 }
 
+NSDictionary *WiFiLoadSettings(NSBundle *bundle)
+{
+  NSString *path = [bundle pathForResource:@"WiFiWidget" ofType:@"plist"];
+  NSDictionary *defaults = path ? [NSDictionary dictionaryWithContentsOfFile:path] : nil;
+  NSMutableDictionary *settings = [NSMutableDictionary dictionaryWithDictionary:defaults ?: @{}];
+  NSString *userPath = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Preferences/WiFiWidget.plist"];
+  if ([[NSFileManager defaultManager] fileExistsAtPath:userPath]) {
+    NSDictionary *user = [NSDictionary dictionaryWithContentsOfFile:userPath];
+    if (!user) return nil;
+    [settings addEntriesFromDictionary:user];
+  }
+  return settings;
+}
+
 @implementation WiFiNetworks
 - (instancetype)initWithSettings:(NSDictionary *)settings
 {
@@ -325,6 +339,22 @@ static BOOL numericID(NSString *identifier)
   return NO;
 }
 - (NSDictionary *)state { return propertyLines([self wpa:@[@"status"]]); }
+// The Dock tile only observes the link. Profile state and recovery live in Preferences.
+- (NSDictionary *)linkStatus
+{
+  NSDictionary *status = [self state];
+  NSString *state = status[@"wpa_state"];
+  if (![state isEqual:@"COMPLETED"]) return @{@"available":@([state length] > 0)};
+
+  NSDictionary *signal = propertyLines([self wpa:@[@"signal_poll"]]);
+  NSString *rssi = signal[@"RSSI"];
+  NSScanner *scanner = rssi ? [NSScanner scannerWithString:rssi] : nil;
+  int dbm;
+  NSString *level = [scanner scanInt:&dbm] && [scanner isAtEnd] && dbm <= 0 && dbm >= -127
+    ? [NSString stringWithFormat:@"%d", dbm] : @"";
+  return @{@"available":@(YES), @"associated":@(YES), @"current":displaySSID(status[@"ssid"]) ?: @"",
+           @"address":[self address] ?: @"", @"signal":level};
+}
 - (NSString *)renew
 {
   [[NSNotificationCenter defaultCenter] postNotificationName:@"WiFiAcquiringAddress" object:self];

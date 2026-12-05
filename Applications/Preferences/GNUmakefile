@@ -28,6 +28,8 @@ SUBPROJECTS = \
 	Modules/Power
 ifeq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
 SUBPROJECTS += Modules/Sound
+else
+SUBPROJECTS += Modules/Network
 endif
 
 #
@@ -45,6 +47,8 @@ $(APP_NAME)_RESOURCE_FILES = \
 	Modules/Expert/Expert.preferences
 ifeq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
 $(APP_NAME)_RESOURCE_FILES += Modules/Sound/Sound.preferences
+else
+$(APP_NAME)_RESOURCE_FILES += Modules/Network/Network.preferences
 endif
 #	Modules/Menu/Menu.preferences \
 #	Modules/Password/Password.preferences \

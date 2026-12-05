@@ -242,13 +242,45 @@ static void SizePreferencesView(NSView *view, CGFloat scale, NSFont *font)
   return YES;
 }
 
+- (id<PrefsModule>)moduleWithCaption:(NSString *)caption
+{
+  return [prefsViews objectForKey:caption];
+}
+
+- (BOOL)selectModuleWithCaption:(NSString *)caption
+{
+  NSInteger column = 0;
+  for (NSButtonCell *cell in [iconList cells]) {
+    if ([[cell title] isEqualToString:caption]) {
+      [iconList selectCellAtRow:0 column:column];
+      [self buttonClicked:iconList];
+      return YES;
+    }
+    column++;
+  }
+  return NO;
+}
+
 - (void)loadBundles
 {
-  NSDictionary *bRegistry;
-  NSArray      *modules;
-
-  bRegistry = [[NXTBundle shared] registerBundlesOfType:@"preferences"
-                                                atPath:nil];
+  NXTBundle *bundles = [NXTBundle shared];
+  NSDictionary *bRegistry = [bundles registerBundlesOfType:@"preferences" atPath:nil];
+#ifdef __FreeBSD__
+  // The Dock opens this app's own Network bundle, including when the app
+  // itself is reached through a symlink outside the bundle search paths.
+  NSString *networkPath = [[NSBundle mainBundle] pathForResource:@"Network" ofType:@"preferences"];
+  if (networkPath && !bRegistry[networkPath]) {
+    NSString *registryPath = [NSBundle pathForResource:@"bundle" ofType:@"registry"
+                                           inDirectory:networkPath];
+    NSDictionary *entry = registryPath ? [NSDictionary dictionaryWithContentsOfFile:registryPath] : nil;
+    if (entry) {
+      NSMutableDictionary *registry = [NSMutableDictionary dictionaryWithDictionary:bRegistry];
+      registry[networkPath] = entry;
+      bRegistry = registry;
+    }
+  }
+#endif
+  NSArray *modules;
   modules = [[NXTBundle shared] loadRegisteredBundles:bRegistry
                                                 type:@"Preferences"
                                             protocol:@protocol(PrefsModule)];

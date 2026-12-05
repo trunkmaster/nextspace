@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+NSDictionary *WiFiLoadSettings(NSBundle *bundle);
+
 @interface WiFiNetworks : NSObject
 {
   NSString *interface;
@@ -10,5 +12,6 @@
   BOOL refreshLease;
 }
 - (instancetype)initWithSettings:(NSDictionary *)settings;
+- (NSDictionary *)linkStatus;
 - (NSDictionary *)perform:(NSString *)operation network:(NSDictionary *)network;
 @end

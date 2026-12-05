@@ -1,5 +1,5 @@
 {
-  ApplicationDescription = "NextSpace wireless network picker";
+  ApplicationDescription = "NextSpace wireless status Dock tile";
   ApplicationRelease = "0.1";
   NSExecutable = WiFi;
   NSPrincipalClass = NSApplication;
