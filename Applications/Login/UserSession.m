@@ -103,22 +103,26 @@
   setenv("LC_CTYPE", "en_US.UTF-8", 1);
   setenv("DISPLAY", ":0", 1);
 
+#ifdef __FreeBSD__
+#define NS_SESSION_PREFIX "/usr/local/NextSpace"
+#else
+#define NS_SESSION_PREFIX "/usr/NextSpace"
+#endif
   setenv("XDG_RUNTIME_DIR", [[NSString stringWithFormat:@"/run/user/%i", user->pw_uid] cString], 1);
   setenv(
       "PATH",
       [[NSString
-          stringWithFormat:@"/usr/NextSpace/bin:/Library/bin:/usr/NextSpace/sbin:/Library/sbin:%s",
-                           getenv("PATH")] cString],
+          stringWithFormat:@"%s/bin:/Library/bin:%s/sbin:/Library/sbin:%s",
+                           NS_SESSION_PREFIX, NS_SESSION_PREFIX, getenv("PATH")] cString],
       1);
   setenv("LD_LIBRARY_PATH",
          [[NSString stringWithFormat:@"%s/Library/Libraries", user->pw_dir] cString], 1);
   setenv("GNUSTEP_PATHLIST",
-         [[NSString stringWithFormat:@"%s:/:/usr/NextSpace:/Network", user->pw_dir] cString], 1);
+         [[NSString stringWithFormat:@"%s:/:%s:/Network", user->pw_dir, NS_SESSION_PREFIX] cString], 1);
 
   setenv("INFOPATH",
-         [[NSString stringWithFormat:@"%s/Library/Documentation/info:/Library/Documentation/info:/"
-                                     @"usr/NextSpace/Documentation/info",
-                                     user->pw_dir] cString],
+         [[NSString stringWithFormat:@"%s/Library/Documentation/info:/Library/Documentation/info:%s/Documentation/info",
+                                     user->pw_dir, NS_SESSION_PREFIX] cString],
          1);
   // setenv("FREETYPE_PROPERTIES", "truetype:interpreter-version=35", 1);
 
@@ -126,7 +130,7 @@
   setenv("GNUSTEP_MAKEFILES", "/Developer/Makefiles", 1);
 
   // For CoreFoundation dynamic loading of CFNetwork
-  setenv("CFNETWORK_LIBRARY_PATH", "/usr/NextSpace/lib/libCFNetwork.so", 1);
+  setenv("CFNETWORK_LIBRARY_PATH", NS_SESSION_PREFIX "/lib/libCFNetwork.so", 1);
 
   // [self _setupSessionLog];
   setenv("NS_LOGFILE", [_sessionLog cString], 1);
