@@ -25,6 +25,9 @@
 #include <X11/Xlib.h>
 #include <X11/Xlocale.h>
 #include <X11/Xatom.h>
+#ifdef __FreeBSD__
+#include <X11/XKBlib.h>
+#endif
 
 #include <wraster.h>
 #include <core/util.h>
@@ -351,7 +354,12 @@ void WSRingBell(WWindow *wwin)
   if (beepType && [beepType isEqualToString:@"Visual"]) {
     wShakeWindow(wwin);
   } else {
+#ifdef __FreeBSD__
+    // This path handles XkbBellNotify. A normal bell would generate another one.
+    XkbForceBell(dpy, 0);
+#else
     [[NSApp delegate] ringBell];
+#endif
   }
 }
 
