@@ -1,0 +1,6 @@
+{
+  ApplicationDescription = "NextSpace wireless network picker";
+  ApplicationRelease = "0.1";
+  NSExecutable = WiFi;
+  NSPrincipalClass = NSApplication;
+}
