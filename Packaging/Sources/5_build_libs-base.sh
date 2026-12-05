@@ -30,6 +30,11 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	curl -L https://github.com/gnustep/libs-base/archive/base-${gnustep_base_version}.tar.gz -o ${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz
 	cd ${BUILD_ROOT}
 	tar zxf ${GIT_PKG_NAME}.tar.gz || exit 1
+	if [ ${OS_ID} = "freebsd" ]; then
+		cd ${GIT_PKG_NAME}
+		patch -N -p0 < ${PROJECT_DIR}/Libraries/gnustep/libs-base_NSRunLoop-mainqueue-freebsd.patch || exit 1
+		cd ..
+	fi
 	cd ..
 fi
 
