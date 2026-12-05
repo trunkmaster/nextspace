@@ -103,7 +103,7 @@
  	DISPATCH_WORKLOOP_SYNC_END,
  };
  
-+#if 0
++#if DISPATCH_USE_KEVENT_WORKLOOP && DISPATCH_WLH_DEBUG
  static char const * const _dispatch_workloop_actions[] = {
  	[DISPATCH_WORKLOOP_ASYNC]                       = "async",
  	[DISPATCH_WORKLOOP_ASYNC_FROM_SYNC]             = "async (from sync)",
