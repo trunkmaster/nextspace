@@ -102,9 +102,6 @@ NSMutableDictionary *_pathFDList = nil;
   while ((pathString = [e nextObject]) != nil) {
     path_fd = [[[_pathFDList objectForKey:pathString] objectForKey:@"Descriptor"] intValue];
 
-    //      fprintf(stderr, "Adding [%i]%s (FD:%i) (LC:%i)\n", i, [pathString cString], path_fd,
-    //	      [[[_pathFDList objectForKey:pathString] objectForKey:@"LinkCount"] intValue]);
-
     EV_SET(&events[i], path_fd, EVFILT_VNODE, EV_ADD | EV_ENABLE | EV_CLEAR,
            NOTE_DELETE | NOTE_WRITE | NOTE_EXTEND | NOTE_ATTRIB | NOTE_LINK | NOTE_RENAME |
                NOTE_REVOKE,
@@ -213,10 +210,6 @@ NSMutableDictionary *_pathFDList = nil;
     NSLog(@"%s: ERROR: kevent structure not found for %@!", __func__, absolutePath);
     return;
   }
-
-  // NSLog(@"OSEFileSystem(thread): removeEventMonitorPath:"
-  //       @" %@(FD:%i, %i) -- %@",
-  //       absolutePath, path_fd, i, _pathFDList);
 
   // Decrement LinkCount
   link_count = [[pathDict objectForKey:@"LinkCount"] intValue];
@@ -335,37 +328,19 @@ char *flags_to_string(int flags)
       [operations addObject:@"Rename"];
     else if ([event isEqualToString:@"NOTE_ATTRIB"])
       [operations addObject:@"Attributes"];
-    //      else if ([event isEqualToString:@"NOTE_LINK"])
-    //	[operations addObject:@"Link"];
-    //      else if ([event isEqualToString:@"NOTE_EXTEND"])
-    //	[operations addObject:@"Extend"];
-    //      else if ([event isEqualToString:@"NOTE_REVOKE"])
-    //	[operations addObject:@"Revoke"];
   }
 
   return operations;
 }
 
-// struct kevent {
-//   uintptr_t ident; /* identifier for this event */
-//   short filter;    /* filter for event */
-//   u_short flags;   /* action flags for kqueue */
-//   u_int fflags;    /* filter flag value */
-//   int64_t data;    /* filter data value */
-//   void *udata;     /* opaque user data identifier */
-//   uint64_t ext[4]; /* extensions */
-// };
 - (void)checkForEvents
 {
   struct timespec timeout;
   int event_count, i;
 
-  // Set the timeout to wake us every half second.
-  timeout.tv_sec = 0;  // 0 seconds
-  //  timeout.tv_nsec = 500000000;  // 500 microseconds
-  timeout.tv_nsec = 0;  // 0 microseconds
-
-  //  event_count = kevent(kq_fd, &events, 1, &event_data, 1, &timeout);
+  // Poll for pending events without waiting.
+  timeout.tv_sec = 0;
+  timeout.tv_nsec = 0;
   event_count =
       kevent(kq_fd, events, [_pathFDList count], event_data, [_pathFDList count], &timeout);
 
@@ -373,7 +348,7 @@ char *flags_to_string(int flags)
     return;
   }
 
-  if ((event_count < 0) /*|| (event_data.flags == EV_ERROR)*/) {
+  if (event_count < 0) {
     // An error occurred.
     NSLog(@"%s: An error occurred (event count %d). The error was %i: %s.\n", __func__, event_count,
           errno, strerror(errno));
@@ -394,8 +369,6 @@ char *flags_to_string(int flags)
       }
 
       flagsString = [NSString stringWithCString:flags_to_string(event_data[i].fflags)];
-      //	  NSLog(@"[OSEFileSystem -checkFSEvents] event flags %@ on ident %i", flagsString,
-      //event_data[i].ident);
 
       pathString = (NSString *)event_data[i].udata;
       // Check for path specified in event data
@@ -413,14 +386,8 @@ char *flags_to_string(int flags)
             __func__, event_data[i].ident, event_data[i].filter, event_data[i].flags,
             [flagsString cString], event_data[i].data, [pathString cString], opsList);
 
-      // eventList
-      // 3 = // file descriptor
-      // {
-      //   Operations = (Rename);
-      //   ChangedPath = "/Users/me";
-      //   ChangedFile = "111.txt";
-      //   ChangedPathTo = "222.txt"; // only for rename
-      // };
+      // Key events by their watch descriptor. Each payload carries the operation
+      // names and the watched path and its last component when available.
       NSMutableDictionary *eventList = [[NSMutableDictionary alloc] init];
       NSMutableDictionary *eventInfo = nil;
       NSString *path = (NSString *)event_data[i].udata;
@@ -438,26 +405,18 @@ char *flags_to_string(int flags)
         operations = [NSArray arrayWithObjects:@"Write", @"Create", nil];
         [eventInfo setObject:path forKey:@"ChangedPath"];
         [eventInfo setObject:file forKey:@"ChangedFile"];
-
-        // fprintf(stderr, ">>> The %s was created.\n", event->name);
       } else if (event_data[i].flags & NOTE_DELETE) {
         operations = [NSArray arrayWithObjects:@"Write", @"Delete", nil];
         [eventInfo setObject:path forKey:@"ChangedPath"];
         [eventInfo setObject:file forKey:@"ChangedFile"];
-
-        // fprintf(stderr, ">>> The %s was deleted.\n", event->name);
       } else if (event_data[i].flags & NOTE_ATTRIB) {
         operations = [NSArray arrayWithObjects:@"Attributes", nil];
         [eventInfo setObject:path forKey:@"ChangedPath"];
         [eventInfo setObject:file forKey:@"ChangedFile"];
-
-        // fprintf(stderr, ">>> The %s attributes was modified.\n", event->name);
       } else if (event_data[i].flags & NOTE_RENAME) {
         operations = [NSArray arrayWithObjects:@"Rename", nil];
         [eventInfo setObject:path forKey:@"ChangedPath"];
         [eventInfo setObject:file forKey:@"ChangedFile"];
-
-        // fprintf(stderr, ">>> The %s was moved from.\n", event->name);
       }
 
       if (existingOperations) {
@@ -469,7 +428,6 @@ char *flags_to_string(int flags)
       // Now we have an eventList dictionary which contains information about
       // all read file system events
       if (eventList && [[eventList allKeys] count] > 0) {
-        // NSDebugLLog(@"OSEFileSystemMonitor", @"[NXFSM_Linux] send eventList: %@", eventList);
         for (NSString *wd in [eventList allKeys]) {
           [monitorOwner handleEvent:[eventList objectForKey:wd]];
         }
