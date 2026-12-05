@@ -79,6 +79,7 @@
 #include "shutdown.h"
 #include "misc.h"
 #include "event.h"
+#include "child_events.h"
 #include "winmenu.h"
 #include "switchmenu.h"
 #include "iconyard.h"
@@ -141,6 +142,12 @@ typedef struct ExitHandler {
 } AppExitHandler;
 
 static CFMutableArrayRef appExitHandlers = NULL;
+
+void wRegisterChildProcess(pid_t pid)
+{
+  if (!wChildEventsRegister(pid))
+    WMLogWarning("unable to track child pid %d", (int)pid);
+}
 
 WMagicNumber wAddExitHandler(pid_t pid, WExitHandler *callback, void *cdata)
 {
@@ -233,6 +240,13 @@ static void _handleApplicationProcess(void)
 
 #pragma mark - Run loop
 
+static void _runLoopHandleChildren(CFFileDescriptorRef fd, CFOptionFlags types, void *info)
+{
+  /* Process queued child exits and exit/reload flags in normal WM context. */
+  DispatchEvent(NULL);
+  CFFileDescriptorEnableCallBacks(fd, kCFFileDescriptorReadCallBack);
+}
+
 static void _runLoopHandleEvent(CFFileDescriptorRef fdref, CFOptionFlags callBackTypes, void *info)
 {
   XEvent event;
@@ -274,6 +288,8 @@ void WMRunLoop_V1()
   CFRunLoopRef run_loop = CFRunLoopGetCurrent();
   CFFileDescriptorRef xfd;
   CFRunLoopSourceRef xfd_source;
+  CFFileDescriptorRef childfd = NULL;
+  CFRunLoopSourceRef child_source = NULL;
 
   WMLogError("WMRunLoop_V1: Entering WM runloop with X connection: %i", ConnectionNumber(dpy));
 
@@ -286,6 +302,18 @@ void WMRunLoop_V1()
   CFRunLoopAddSource(run_loop, xfd_source, kCFRunLoopDefaultMode);
   CFRelease(xfd_source);
   CFRelease(xfd);
+  int child_read_fd = wChildEventsInit();
+  if (child_read_fd >= 0) {
+    childfd = CFFileDescriptorCreate(kCFAllocatorDefault, child_read_fd, false,
+                                    _runLoopHandleChildren, NULL);
+    if (childfd) {
+      child_source = CFFileDescriptorCreateRunLoopSource(kCFAllocatorDefault, childfd, 0);
+      if (child_source) {
+        CFRunLoopAddSource(run_loop, child_source, kCFRunLoopDefaultMode);
+        CFFileDescriptorEnableCallBacks(childfd, kCFFileDescriptorReadCallBack);
+      }
+    }
+  }
 
   WMLogError("WMRunLoop_V1: Going into CFRunLoop...");
 
@@ -296,6 +324,14 @@ void WMRunLoop_V1()
   /* Do not call CFFileDescriptorInvalidate(xfd)!
      This FD is a connection of Workspace application to X server. */
 
+  if (child_source) {
+    CFRunLoopRemoveSource(run_loop, child_source, kCFRunLoopDefaultMode);
+    CFRelease(child_source);
+  }
+  if (childfd) {
+    CFFileDescriptorInvalidate(childfd);
+    CFRelease(childfd);
+  }
   WMLogError("V1: CFRunLoop finished.");
 }
 
@@ -303,6 +339,7 @@ void WMRunLoop_V1()
 
 void DispatchEvent(XEvent *event)
 {
+  wChildEventsDrain(wNotifyProcessExit);
   if (appExitHandlers)
     _handleApplicationProcess();
 
