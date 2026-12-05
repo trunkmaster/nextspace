@@ -130,6 +130,14 @@ int WSApplicationMain(int argc, const char **argv)
 
 int main(int argc, const char **argv)
 {
+  /* Xlib requires thread support before the first Xlib call. The backend's
+   * later XInitThreads() is too late for display probes and WM connections
+   * opened here before the concurrent WM/AppKit loops start. */
+  if (!XInitThreads()) {
+    fprintf(stderr, "[Workspace] Cannot initialize Xlib thread support.\n");
+    return 1;
+  }
+
   OSEDefaults *defs;
 
   if (_isWindowServerReady() == NO) {
