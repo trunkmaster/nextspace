@@ -22,6 +22,12 @@ $(BUNDLE_NAME)_LANGUAGES = \
 	English
 $(BUNDLE_NAME)_LOCALIZED_RESOURCE_FILES= Display.gorm
 
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+Display_OBJC_FILES += ControlsDevice.m
+Display_RESOURCE_FILES += ../../../Controls/ControlsWidget.plist
+vpath ControlsDevice.m ../../../Controls
+endif
+
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/bundle.make
 -include GNUmakefile.postamble

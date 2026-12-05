@@ -41,6 +41,10 @@
 
 #import "AppController.h"
 #import "Display.h"
+#ifdef __FreeBSD__
+#import <AppKit/NSTextField.h>
+#import "ControlsDevice.h"
+#endif
 
 @implementation DisplayPrefs
 
@@ -71,6 +75,9 @@
   [[NSNotificationCenter defaultCenter] removeObserver:self];
   [[NSDistributedNotificationCenter notificationCenterForType:GSPublicNotificationCenterType] removeObserver:self];
 
+#ifdef __FreeBSD__
+  [backlightSettings release];
+#endif
   [image release];
 
   [view release];
@@ -82,10 +89,67 @@
   [super dealloc];
 }
 
+#ifdef __FreeBSD__
+- (void)refreshBacklight
+{
+  ControlsReading reading = ControlsRead(backlightSettings, ControlsBrightness);
+  [backlightSlider setEnabled:reading.percent >= 0];
+  if (reading.percent >= 0) {
+    [backlightSlider setIntegerValue:reading.percent];
+    [backlightLevel setStringValue:[NSString stringWithFormat:@"%ld%%", (long)reading.percent]];
+  } else {
+    [backlightLevel setStringValue:@"Unavailable"];
+  }
+}
+
+- (void)changeBacklight:(NSSlider *)sender
+{
+  NSInteger percent = ControlsClampBrightness(backlightSettings, [sender integerValue]);
+  BOOL changed = ControlsWrite(backlightSettings, ControlsBrightness, percent);
+  [self refreshBacklight];
+  if (!changed) [backlightLevel setStringValue:@"Change failed"];
+}
+
+- (void)addBacklightControls
+{
+  const CGFloat rowHeight = 54;
+  NSView *displayControls = view;
+  NSSize size = [displayControls frame].size;
+  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height + rowHeight)];
+  [displayControls setFrameOrigin:NSMakePoint(0, rowHeight)];
+  [view addSubview:displayControls];
+  [displayControls release];
+
+  NSTextField *label = [[[NSTextField alloc] initWithFrame:NSMakeRect(14, 29, 190, 20)] autorelease];
+  [label setEditable:NO];
+  [label setBezeled:NO];
+  [label setDrawsBackground:NO];
+  [label setStringValue:@"Hardware backlight"];
+  [view addSubview:label];
+
+  backlightSlider = [[[NSSlider alloc] initWithFrame:NSMakeRect(14, 6, 200, 22)] autorelease];
+  [backlightSlider setMaxValue:100];
+  [backlightSlider setContinuous:NO];
+  [backlightSlider setToolTip:@"Hardware backlight"];
+  [backlightSlider setTarget:self];
+  [backlightSlider setAction:@selector(changeBacklight:)];
+  [view addSubview:backlightSlider];
+
+  backlightLevel = [[[NSTextField alloc] initWithFrame:NSMakeRect(224, 6, 130, 22)] autorelease];
+  [backlightLevel setEditable:NO];
+  [backlightLevel setBezeled:NO];
+  [backlightLevel setDrawsBackground:NO];
+  [view addSubview:backlightLevel];
+}
+#endif
+
 - (void)awakeFromNib
 {
   [view retain];
   [window release];
+#ifdef __FreeBSD__
+  [self addBacklightControls];
+#endif
 
   systemScreen = [OSEScreen sharedScreen];
   [systemScreen retain];
@@ -135,6 +199,11 @@
     }
   }
 
+#ifdef __FreeBSD__
+  [backlightSettings release];
+  backlightSettings = [ControlsLoadSettings([NSBundle bundleForClass:[self class]]) copy];
+  [self refreshBacklight];
+#endif
   return view;
 }
 

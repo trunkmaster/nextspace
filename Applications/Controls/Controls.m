@@ -3,8 +3,7 @@
 #import <X11/Xlib.h>
 #import <X11/Xatom.h>
 #include <time.h>
-#include <math.h>
-#include <stdlib.h>
+#import "ControlsDevice.h"
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
@@ -19,46 +18,6 @@ static NSImage *iconImage(NSString *name)
 {
   NSString *path = [[NSBundle mainBundle] pathForResource:name ofType:@"png"];
   return [[[NSImage alloc] initWithContentsOfFile:path] autorelease];
-}
-
-static NSString *runCommand(id command, NSString *value)
-{
-  if (![command isKindOfClass:[NSArray class]] || ![command count]) return nil;
-  for (id part in command)
-    if (![part isKindOfClass:[NSString class]]) return nil;
-  if (![[command objectAtIndex:0] isAbsolutePath]) return nil;
-  NSMutableArray *args = [NSMutableArray arrayWithObjects:@"-k", @"1", @"1", nil];
-  for (NSString *part in command)
-    [args addObject:[part stringByReplacingOccurrencesOfString:@"%value%" withString:value ?: @""]];
-
-  // An already-unlinked file keeps output private and cannot fill a pipe.
-  char path[] = "/tmp/Controls.XXXXXX";
-  int fd = mkstemp(path);
-  if (fd < 0) return nil;
-  unlink(path);
-  NSFileHandle *output = [[NSFileHandle alloc] initWithFileDescriptor:fd closeOnDealloc:YES];
-  NSFileHandle *null = [NSFileHandle fileHandleWithNullDevice];
-  NSTask *task = [NSTask new];
-  NSString *result = nil;
-  @try {
-    [task setLaunchPath:@"/bin/timeout"];
-    [task setArguments:args];
-    [task setStandardInput:null];
-    [task setStandardError:null];
-    [task setStandardOutput:output];
-    [task launch];
-    [task waitUntilExit];
-    if ([task terminationStatus] == 0) {
-      [output seekToFileOffset:0];
-      NSData *data = [output readDataOfLength:4096];
-      result = [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] autorelease];
-    }
-  } @catch (NSException *error) {
-    NSLog(@"Controls: %@", [error reason]);
-  }
-  [task release];
-  [output release];
-  return result;
 }
 
 @interface ControlSlider : NSSlider
@@ -158,33 +117,9 @@ static NSString *runCommand(id command, NSString *value)
 }
 - (void)readRow:(NSInteger)row
 {
-  NSString *key = row == 0 ? @"BrightnessRead" : @"VolumeRead";
-  NSString *output = runCommand([settings objectForKey:key], nil);
-  NSInteger percent = -1;
-  BOOL muted = NO;
-  if (row == 0 && output) {
-    NSScanner *scanner = [NSScanner scannerWithString:output];
-    NSInteger brightness;
-    if ([scanner scanInteger:&brightness] && [scanner isAtEnd]) percent = brightness;
-  }
-  if (row == 1 && output) {
-    BOOL hasMute = NO;
-    for (NSString *line in [output componentsSeparatedByCharactersInSet:[NSCharacterSet newlineCharacterSet]]) {
-      if ([line hasPrefix:@"vol.volume="]) {
-        NSScanner *scanner = [NSScanner scannerWithString:[line substringFromIndex:11]];
-        double left, right;
-        if ([scanner scanDouble:&left] && [scanner scanString:@":" intoString:NULL] &&
-            [scanner scanDouble:&right] && [scanner isAtEnd] &&
-            left >= 0 && left <= 1 && right >= 0 && right <= 1)
-          percent = lround((left + right) * 50);
-      }
-      if ([line isEqualToString:@"vol.mute=on"] || [line isEqualToString:@"vol.mute=off"]) {
-        hasMute = YES;
-        muted = [line isEqualToString:@"vol.mute=on"];
-      }
-    }
-    if (!hasMute) percent = -1;
-  }
+  ControlsReading reading = ControlsRead(settings, row);
+  NSInteger percent = reading.percent;
+  BOOL muted = reading.muted;
   BOOL available = percent >= 0 && percent <= 100;
   [sliders[row] setEnabled:available];
   if (available) [sliders[row] setIntegerValue:percent];
@@ -209,17 +144,11 @@ static NSString *runCommand(id command, NSString *value)
   BOOL tracking = [sender isTracking];
   if (tracking && now - lastWrite[row] < 0.15) return;
   NSInteger value = [sender integerValue];
-  if (row == 0) {
-    id configured = [settings objectForKey:@"MinimumBrightness"];
-    NSInteger floor = [configured respondsToSelector:@selector(integerValue)] ? [configured integerValue] : 5;
-    value = MAX(value, floor >= 1 && floor <= 100 ? floor : 5);
-  }
+  if (row == ControlsBrightness) value = ControlsClampBrightness(settings, value);
   BOOL ok = YES;
   if (value != lastValue[row]) {
-    NSString *key = row == 0 ? @"BrightnessSet" : @"VolumeSet";
     lastWrite[row] = now;
-    ok = runCommand([settings objectForKey:key],
-      [NSString stringWithFormat:@"%ld", (long)value]) != nil;
+    ok = ControlsWrite(settings, row, value);
     if (ok) lastValue[row] = value;
   }
   if (!tracking || !ok) [self readRow:row];
@@ -227,24 +156,15 @@ static NSString *runCommand(id command, NSString *value)
 }
 - (void)mute:(id)sender
 {
-  BOOL ok = runCommand([settings objectForKey:@"MuteToggle"], nil) != nil;
+  BOOL ok = ControlsToggleMute(settings);
   [self readRow:1];
   if (!ok) [readouts[1] setStringValue:@"Mute change failed"];
 }
 - (void)show:(id)sender
 {
   if (!panel) [self buildPanel];
-  NSString *path = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Preferences/ControlsWidget.plist"];
-  NSDictionary *defaults = [NSDictionary dictionaryWithContentsOfFile:
-    [[NSBundle mainBundle] pathForResource:@"ControlsWidget" ofType:@"plist"]];
-  NSMutableDictionary *merged = [NSMutableDictionary dictionaryWithDictionary:defaults ?: @{}];
-  if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
-    NSDictionary *user = [NSDictionary dictionaryWithContentsOfFile:path];
-    if (user) [merged addEntriesFromDictionary:user];
-    else [merged removeAllObjects];
-  }
   [settings release];
-  settings = [merged copy];
+  settings = [ControlsLoadSettings([NSBundle mainBundle]) copy];
   // Display an existing level below the floor accurately. Only writes are clamped.
   [self readRow:0];
   [self readRow:1];
