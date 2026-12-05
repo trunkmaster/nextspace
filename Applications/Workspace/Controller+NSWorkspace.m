@@ -659,7 +659,11 @@ static NSLock *raceLock = nil;
 
           iconImage = [folderIconCache objectForKey:iconName];
           if (iconImage == nil) {
+            // Try standard image first, then fall back to imageNamed which searches more paths
             iconImage = [NSImage _standardImageWithName:iconName];
+            if (iconImage == nil) {
+              iconImage = [NSImage imageNamed:iconName];
+            }
             /* the dictionary retains the image */
             if (iconImage != nil) {
               [folderIconCache setObject:iconImage forKey:iconName];
