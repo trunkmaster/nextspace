@@ -31,6 +31,7 @@
 #include <strings.h>
 #include <time.h>
 #include <errno.h>
+#include <sys/wait.h>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -192,6 +193,7 @@ static void _deleteExitHandler(WMagicNumber id)
 
 void wNotifyProcessExit(pid_t pid, int status)
 {
+  wWindowDeleteSavedStatesForPID(pid);
   AppExitHandler *tmp;
 
   // CFLog(kCFLogLevelInfo, CFSTR("%s: PID == %i, exit status == %i"), __func__, pid,
@@ -203,7 +205,7 @@ void wNotifyProcessExit(pid_t pid, int status)
   for (int i = CFArrayGetCount(appExitHandlers) - 1; i >= 0; i--) {
     tmp = (AppExitHandler *)CFArrayGetValueAtIndex(appExitHandlers, i);
     if (tmp && tmp->pid == pid) {
-      (*tmp->callback)(tmp->pid, WEXITSTATUS(status), tmp->client_data);
+      (*tmp->callback)(tmp->pid, (WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status)), tmp->client_data);
       _deleteExitHandler(tmp);
     }
   }
@@ -221,7 +223,7 @@ static void _handleApplicationProcess(void)
   for (int i = CFArrayGetCount(appExitHandlers) - 1; i >= 0; i--) {
     tmp = (AppExitHandler *)CFArrayGetValueAtIndex(appExitHandlers, i);
     // CFLog(kCFLogLevelInfo, CFSTR("%s: check if process %i exists."), __func__, tmp->pid);
-    if (tmp && (kill(tmp->pid, 0) != 0)) {
+    if (tmp && (kill(tmp->pid, 0) != 0) && errno == ESRCH) {
       (*tmp->callback)(tmp->pid, 0, tmp->client_data);
       _deleteExitHandler(tmp);
     }
