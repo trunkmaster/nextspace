@@ -7,7 +7,7 @@
 ${ECHO} ">>> Installing ${OS_ID} packages for CoreFoundation library build"
 if [ ${OS_ID} = "freebsd" ]; then
 	${ECHO} "FreeBSD: calling 'pkg install'..."
-	sudo pkg install --yes --quiet ${CORE_SYSTEM_DEPS}
+	ns_as_root pkg install --yes --quiet ${CORE_SYSTEM_DEPS} || exit 1
 elif [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
 	sudo apt-get install -y ${RUNTIME_DEPS} || exit 1
@@ -161,7 +161,7 @@ if [ ${OS_ID} = "freebsd" ]; then
     # a dangling self-referential alias when Versions/ is removed.
     for framework_alias in Headers Modules libCoreFoundation.so; do
         if [ -L "${CF_DIR}/${framework_alias}" ]; then
-            sudo rm "${CF_DIR}/${framework_alias}" || exit 1
+            $RM_CMD "${CF_DIR}/${framework_alias}" || exit 1
         fi
     done
 fi
@@ -175,24 +175,26 @@ if [ ${OS_ID} = "freebsd" ]; then
 	# libCoreFoundation.so.5 / .so.${ver}, so lay out the versioned framework
 	# ourselves. Idempotent: rebuild Versions/ from scratch on re-install.
 	VDIR=${CF_DIR}/Versions/${ver}
-	sudo rm -rf ${CF_DIR}/Versions
-	sudo mkdir -p ${VDIR}
-	sudo mv ${CF_DIR}/Headers ${VDIR}/Headers
-	[ -d ${CF_DIR}/Modules ] && sudo mv ${CF_DIR}/Modules ${VDIR}/Modules
-	sudo mv ${CF_DIR}/libCoreFoundation.so ${VDIR}/libCoreFoundation.so.${ver}
-	( cd ${CF_DIR}/Versions && sudo ln -sf ${ver} Current )
-	( cd ${VDIR} && \
-		sudo ln -sf libCoreFoundation.so.${ver} libCoreFoundation.so.5 && \
-		sudo ln -sf libCoreFoundation.so.${ver} libCoreFoundation.so )
-	( cd ${CF_DIR} && \
-		sudo ln -sf Versions/Current/Headers Headers && \
-		{ [ -d ${VDIR}/Modules ] && sudo ln -sf Versions/Current/Modules Modules; true; } && \
-		sudo ln -sf Versions/Current/libCoreFoundation.so.${ver} libCoreFoundation.so && \
-		sudo ln -sf Versions/Current/libCoreFoundation.so.${ver} CoreFoundation )
-	cd ${DEST_DIR}${NEXTSPACE_PREFIX}/lib
-	sudo rm -f libCoreFoundation.so libCoreFoundation.so.5 libCoreFoundation.so.${ver}
+	$RM_CMD -rf "${CF_DIR}/Versions" || exit 1
+	$MKDIR_CMD "${VDIR}" || exit 1
+	$MV_CMD "${CF_DIR}/Headers" "${VDIR}/Headers" || exit 1
+	if [ -d ${CF_DIR}/Modules ]; then
+		$MV_CMD "${CF_DIR}/Modules" "${VDIR}/Modules" || exit 1
+	fi
+	$MV_CMD "${CF_DIR}/libCoreFoundation.so" "${VDIR}/libCoreFoundation.so.${ver}" || exit 1
+	( cd "${CF_DIR}/Versions" && $LN_CMD ${ver} Current ) || exit 1
+	( cd "${VDIR}" && \
+		$LN_CMD libCoreFoundation.so.${ver} libCoreFoundation.so.5 && \
+		$LN_CMD libCoreFoundation.so.${ver} libCoreFoundation.so ) || exit 1
+	( cd "${CF_DIR}" && \
+		$LN_CMD Versions/Current/Headers Headers && \
+		{ [ ! -d "${VDIR}/Modules" ] || $LN_CMD Versions/Current/Modules Modules; } && \
+		$LN_CMD Versions/Current/libCoreFoundation.so.${ver} libCoreFoundation.so && \
+		$LN_CMD Versions/Current/libCoreFoundation.so.${ver} CoreFoundation ) || exit 1
+	cd "${DEST_DIR}${NEXTSPACE_PREFIX}/lib" || exit 1
+	$RM_CMD -f libCoreFoundation.so libCoreFoundation.so.5 libCoreFoundation.so.${ver} || exit 1
 	for n in libCoreFoundation.so.${ver} libCoreFoundation.so.5 libCoreFoundation.so; do
-		sudo ln -sf ../Frameworks/CoreFoundation.framework/Versions/${ver}/libCoreFoundation.so.${ver} $n
+		$LN_CMD ../Frameworks/CoreFoundation.framework/Versions/${ver}/libCoreFoundation.so.${ver} $n || exit 1
 	done
 else
 	$MKDIR_CMD ${CF_DIR}/Versions/${libcorefoundation_version}
@@ -239,5 +241,5 @@ if [ ${OS_ID} != "freebsd" ]; then
 fi
 
 if [ "$DEST_DIR" = "" ]; then
-	sudo ldconfig
+	ns_refresh_linker_cache || exit 1
 fi

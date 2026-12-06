@@ -29,5 +29,11 @@ cmake -S "$work" -B "$work/_build" \
     -DCMAKE_INSTALL_PREFIX="$prefix" \
     -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_MANDIR=Documentation/man
 cmake --build "$work/_build" -j 2
-DESTDIR="$dest_dir" cmake --install "$work/_build"
+if [ -n "$dest_dir" ]; then
+    DESTDIR="$dest_dir" cmake --install "$work/_build"
+else
+    . "$project_dir/Packaging/privilege.sh"
+    ns_select_freebsd_privilege
+    ns_as_root /usr/bin/env -u DESTDIR cmake --install "$work/_build"
+fi
 [ -f "$dest_dir$prefix/lib/libdispatch.so.1.3" ]

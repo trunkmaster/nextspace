@@ -11,7 +11,7 @@ if [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
 	sudo apt-get install -y ${BACK_ART_DEPS}
 elif [ ${OS_ID} = "freebsd" ]; then
 	${ECHO} "FreeBSD: calling 'pkg install'..."
-	sudo pkg install --yes --quiet ${BACK_ART_DEPS}
+	ns_as_root pkg install --yes --quiet ${BACK_ART_DEPS} || exit 1
 fi
 
 #----------------------------------------
@@ -56,5 +56,5 @@ $INSTALL_CMD fonts=no || exit 1
 # Post install
 #----------------------------------------
 if [ "$DEST_DIR" = "" ]; then
-	sudo ldconfig
+	ns_refresh_linker_cache || exit 1
 fi

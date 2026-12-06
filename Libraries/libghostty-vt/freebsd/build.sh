@@ -3,9 +3,11 @@
 set -eu
 source_dir=${1:?usage: build.sh SOURCE_DIR PREFIX}
 prefix=${2:?usage: build.sh SOURCE_DIR PREFIX}
+. "$(dirname "$0")/../../../Packaging/privilege.sh"
+ns_select_freebsd_privilege
 revision=74d0c72fd9318ad3ab95bfb56f6c2d995e267e2e
 if ! command -v zig >/dev/null 2>&1; then
-    pkg install -y zig015
+    ns_as_root pkg install -y zig015
 fi
 test "$(zig version)" = 0.15.2 || {
     echo 'libghostty-vt requires Zig 0.15.2 for this pinned revision' >&2
@@ -22,7 +24,11 @@ test "$(git -C "$source_dir" rev-parse HEAD)" = "$revision" || {
     exit 1
 }
 cd "$source_dir"
+install_prefix=$(mktemp -d)
+trap 'rm -rf "$install_prefix"' EXIT
 zig build -Demit-lib-vt=true -Demit-exe=false -Doptimize=ReleaseFast \
-    -Dsimd=false --prefix "$prefix"
-test -f "$prefix/lib/libghostty-vt.so.0"
-test -f "$prefix/include/ghostty/vt/terminal.h"
+    -Dsimd=false --prefix "$install_prefix"
+test -f "$install_prefix/lib/libghostty-vt.so.0"
+test -f "$install_prefix/include/ghostty/vt/terminal.h"
+ns_as_root mkdir -p "$prefix"
+ns_as_root cp -R "$install_prefix/." "$prefix/"

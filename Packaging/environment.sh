@@ -1,4 +1,5 @@
 . ../functions.sh
+. ../privilege.sh
 
 ###############################################################################
 # Variables
@@ -119,11 +120,13 @@ fi
 #----------------------------------------
 # Package dependencies
 #----------------------------------------
+ns_privilege=sudo
 if [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
   . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
 elif [ ${OS_ID} = "freebsd" ]; then
   . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
-  prepare_freebsd_environment
+  ns_select_freebsd_privilege || exit 1
+  prepare_freebsd_environment || exit 1
 else
     prepare_redhat_environment
 fi
@@ -141,6 +144,24 @@ fi
 #
 if [ "$1" != "" ];then
   INSTALL_CMD="${MAKE_CMD} install DESTDIR=${1}"
+elif [ "${OS_ID}" = "freebsd" ]; then
+  ns_make_install()
+  {
+    # Install targets can invoke build rules, including Workspace's CMake
+    # configuration. Carry their settings across the privilege boundary.
+    ns_as_root /usr/bin/env \
+      "PATH=$NEXTSPACE_PREFIX/bin:/Library/bin:/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin" \
+      ${CC:+"CC=$CC"} \
+      ${CXX:+"CXX=$CXX"} \
+      ${CMAKE:+"CMAKE=$CMAKE"} \
+      ${CFLAGS:+"CFLAGS=$CFLAGS"} \
+      ${CXXFLAGS:+"CXXFLAGS=$CXXFLAGS"} \
+      ${PKG_CONFIG_PATH:+"PKG_CONFIG_PATH=$PKG_CONFIG_PATH"} \
+      ${GNUSTEP_MAKEFILES:+"GNUSTEP_MAKEFILES=$GNUSTEP_MAKEFILES"} \
+      ${GNUSTEP_INSTALLATION_DOMAIN:+"GNUSTEP_INSTALLATION_DOMAIN=$GNUSTEP_INSTALLATION_DOMAIN"} \
+      "$MAKE_CMD" install "$@"
+  }
+  INSTALL_CMD=ns_make_install
 else
   INSTALL_CMD="sudo -E ${MAKE_CMD} install"
 fi
@@ -153,11 +174,11 @@ if [ "$1" != "" ];then
   CP_CMD="cp -R"
   MKDIR_CMD="mkdir -p"
 else
-  RM_CMD="sudo rm"
-  LN_CMD="sudo ln -sf"
-  MV_CMD="sudo mv -v"
-  CP_CMD="sudo cp -R"
-  MKDIR_CMD="sudo mkdir -p"
+  RM_CMD="ns_as_root rm"
+  LN_CMD="ns_as_root ln -sf"
+  MV_CMD="ns_as_root mv -v"
+  CP_CMD="ns_as_root cp -R"
+  MKDIR_CMD="ns_as_root mkdir -p"
 fi
 
 # Linker

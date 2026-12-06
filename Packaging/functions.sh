@@ -166,12 +166,16 @@ prepare_redhat_environment()
 
 prepare_freebsd_environment()
 {
-    pkg info --quiet sudo
-	if [ $? = 1 ];then
-		print_ERR "There's no 'sudo' package installed. Please run 'pkg install sudo' command as root."
-		exit 1
-	fi
-    sudo pkg install --yes --quiet ${BUILD_TOOLS}
+    ns_as_root pkg install --yes --quiet ${BUILD_TOOLS}
+}
+
+ns_refresh_linker_cache()
+{
+    if [ "$OS_ID" = "freebsd" ] && [ -f /etc/ld-elf.so.conf ]; then
+        ns_as_root ldconfig -m /etc/ld-elf.so.conf
+    else
+        ns_as_root ldconfig
+    fi
 }
 
 error_exit() {

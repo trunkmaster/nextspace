@@ -67,14 +67,14 @@ $MAKE_CMD
 # Install
 #----------------------------------------
 if [ -f $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h ]; then
-	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libdispatch.h
+	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libdispatch.h || exit 1
 fi
 $INSTALL_CMD || exit 1
 if [ -f $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libdispatch.h ]; then
-	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libobjc.h
-	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libdispatch.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h
+	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libobjc.h || exit 1
+	$MV_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block-libdispatch.h $DEST_DIR${NEXTSPACE_PREFIX}/include/Block.h || exit 1
 fi
 
 if [ "$DEST_DIR" = "" ]; then
-	sudo ldconfig
+	ns_refresh_linker_cache || exit 1
 fi
