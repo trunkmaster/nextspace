@@ -46,6 +46,9 @@
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
 #import "Controller.h"
+#ifdef __FreeBSD__
+#include "FreeBSD/WorkspaceBell.h"
+#endif
 
 #import "Finder.h"
 #import "Launcher.h"
@@ -1505,12 +1508,31 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 - (void)ringBell
 {
 #ifdef __FreeBSD__
-  /* Audio is not yet supported on FreeBSD: SoundKit is a PulseAudio client and
-   * the sound stack differs substantially from Linux. Rather than attempt a
-   * sound-server connection from the WM event path, no-op the bell here until
-   * SoundKit works on FreeBSD. bellSound stays nil, so -dealloc cleanup is a
-   * safe no-op as well. */
-  return;
+  static dispatch_once_t once;
+  static dispatch_semaphore_t playbackAvailable;
+  dispatch_once(&once, ^{
+    playbackAvailable = dispatch_semaphore_create(1);
+  });
+  if (dispatch_semaphore_wait(playbackAvailable, DISPATCH_TIME_NOW) != 0)
+    return;
+
+  id configured = [[OSEDefaults globalUserDefaults] objectForKey:@"NXSystemBeep"];
+  NSString *configuredPath = [configured isKindOfClass:[NSString class]]
+                                 ? [[configured copy] autorelease] : nil;
+
+  // Keep device access off the window manager's event queue and coalesce repeats.
+  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+    @autoreleasepool {
+      if (!WorkspacePlayBell([configuredPath fileSystemRepresentation])) {
+        NSArray *libraries = NSSearchPathForDirectoriesInDomains(
+            NSLibraryDirectory, NSSystemDomainMask, YES);
+        NSString *defaultPath = [[libraries firstObject]
+            stringByAppendingPathComponent:@"Sounds/SystemBeep.snd"];
+        WorkspacePlayBell([defaultPath fileSystemRepresentation]);
+      }
+    }
+    dispatch_semaphore_signal(playbackAvailable);
+  });
 #else
   if (bellSound == nil) {
     OSEDefaults *defs = [OSEDefaults globalUserDefaults];

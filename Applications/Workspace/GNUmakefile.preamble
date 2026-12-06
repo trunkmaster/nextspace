@@ -27,6 +27,12 @@ ADDITIONAL_LIB_DIRS +=
 
 ADDITIONAL_GUI_LIBS += -lSystemKit -lDesktopKit -lSoundKit -lX11 -lCoreFoundation
 
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+$(APP_NAME)_C_FILES += FreeBSD/WorkspaceBell.c
+ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags sndfile`
+ADDITIONAL_GUI_LIBS += `pkg-config --libs sndfile`
+endif
+
 
 #
 # Window manager addons
