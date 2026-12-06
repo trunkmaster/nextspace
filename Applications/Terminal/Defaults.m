@@ -817,6 +817,9 @@ NSString *LoginShellKey = @"LoginShell";
 {
   NSString *shell = [self stringForKey:ShellKey];
 
+  if (shell == nil && [defaults isKindOfClass:[NSDictionary class]])
+    return [[Defaults shared] shell];
+
   if (!shell && getenv("SHELL")) {
     shell = [NSString stringWithCString:getenv("SHELL")];
   }
@@ -831,7 +834,15 @@ NSString *LoginShellKey = @"LoginShell";
 }
 - (BOOL)loginShell
 {
-  return [self boolForKey:LoginShellKey];
+  if ([self objectForKey:LoginShellKey] != nil ||
+      ![defaults isKindOfClass:[NSDictionary class]])
+    return [self boolForKey:LoginShellKey];
+
+  // Older sessions can omit the flag. Inherit it for the configured shell,
+  // while keeping a saved custom command's ordinary invocation.
+  Defaults *applicationDefaults = [Defaults shared];
+  return [[self shell] isEqualToString:[applicationDefaults shell]] &&
+         [applicationDefaults loginShell];
 }
 - (void)setLoginShell:(BOOL)yn
 {

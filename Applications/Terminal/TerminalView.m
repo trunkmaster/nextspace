@@ -2158,7 +2158,7 @@ static void setRGB(NSGraphicsContext *context, uint32_t rgb)
   }
 
   if ([defaults loginShell]) {
-    arg0 = [@"-" stringByAppendingString:path];
+    arg0 = [@"-" stringByAppendingString:[path lastPathComponent]];
   } else {
     arg0 = path;
   }
