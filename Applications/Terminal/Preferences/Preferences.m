@@ -36,6 +36,7 @@
   NSButton *swallow;
   NSTextField *keycode;
   NSButton *sendControlV;
+  NSButton *audibleBell;
 }
 @end
 
@@ -48,8 +49,8 @@
   self = [super init];
   if (!self) return nil;
 
-  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 360, 132)];
-  swallow = [[NSButton alloc] initWithFrame:NSMakeRect(16, 98, 310, 22)];
+  view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 360, 155)];
+  swallow = [[NSButton alloc] initWithFrame:NSMakeRect(16, 121, 310, 22)];
   [swallow setButtonType:NSSwitchButton];
   [swallow setTitle:@"Swallow Super key when Alternate is Meta"];
   [swallow setTarget:self];
@@ -57,7 +58,7 @@
   [view addSubview:swallow];
   [swallow release];
 
-  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(36, 67, 105, 22)];
+  NSTextField *label = [[NSTextField alloc] initWithFrame:NSMakeRect(36, 90, 105, 22)];
   [label setStringValue:@"Super keycode"];
   [label setEditable:NO];
   [label setSelectable:NO];
@@ -66,7 +67,7 @@
   [view addSubview:label];
   [label release];
 
-  keycode = [[NSTextField alloc] initWithFrame:NSMakeRect(145, 67, 70, 22)];
+  keycode = [[NSTextField alloc] initWithFrame:NSMakeRect(145, 90, 70, 22)];
   NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
   [formatter setAllowsFloats:NO];
   [formatter setMinimum:@0];
@@ -79,13 +80,21 @@
   [view addSubview:keycode];
   [keycode release];
 
-  sendControlV = [[NSButton alloc] initWithFrame:NSMakeRect(16, 30, 310, 22)];
+  sendControlV = [[NSButton alloc] initWithFrame:NSMakeRect(16, 53, 310, 22)];
   [sendControlV setButtonType:NSSwitchButton];
   [sendControlV setTitle:@"Send Control-V to the shell"];
   [sendControlV setTarget:self];
   [sendControlV setAction:@selector(saveControlV:)];
   [view addSubview:sendControlV];
   [sendControlV release];
+
+  audibleBell = [[NSButton alloc] initWithFrame:NSMakeRect(16, 22, 310, 22)];
+  [audibleBell setButtonType:NSSwitchButton];
+  [audibleBell setTitle:@"Audible terminal bell"];
+  [audibleBell setTarget:self];
+  [audibleBell setAction:@selector(saveAudibleBell:)];
+  [view addSubview:audibleBell];
+  [audibleBell release];
   return self;
 }
 
@@ -104,6 +113,7 @@
   [keycode setEnabled:[defs swallowSuperKey]];
   [keycode setIntegerValue:[defs superKeyKeycode]];
   [sendControlV setState:[defs boolForKey:SendControlVKey]];
+  [audibleBell setState:[defs audibleTerminalBell]];
 }
 
 - (void)saveSwallow:(id)sender
@@ -123,6 +133,13 @@
     [defs synchronize];
   }
   [keycode setIntegerValue:[defs superKeyKeycode]];
+}
+
+- (void)saveAudibleBell:(id)sender
+{
+  Defaults *defs = [Defaults shared];
+  [defs setBool:[sender state] == NSOnState forKey:AudibleTerminalBellKey];
+  [defs synchronize];
 }
 
 - (void)saveControlV:(id)sender

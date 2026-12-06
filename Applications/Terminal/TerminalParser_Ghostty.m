@@ -1,6 +1,7 @@
 /* GPL-2.0-or-later, like Terminal.app. */
 #import <AppKit/AppKit.h>
 #import "TerminalParser_Ghostty.h"
+#import "Defaults.h"
 #include <limits.h>
 #include <errno.h>
 
@@ -21,7 +22,11 @@ static void titleChanged(GhosttyTerminal terminal, void *userdata)
   }
 }
 
-static void bell(GhosttyTerminal terminal, void *userdata) { NSBeep(); }
+static void bell(GhosttyTerminal terminal, void *userdata)
+{
+  if ([[Defaults shared] audibleTerminalBell])
+    NSBeep();
+}
 
 // Preserve the effective Ghostty palette instead of quantizing to legacy slots.
 static uint32_t fullColor(GhosttyStyleColor color, const GhosttyColorRgb *palette,

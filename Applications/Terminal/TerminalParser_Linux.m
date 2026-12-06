@@ -655,7 +655,8 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
 
         return;
       }
-      NSBeep();
+      if ([[Defaults shared] audibleTerminalBell])
+        NSBeep();
       return;
     case 8:
       if (x > 0) {

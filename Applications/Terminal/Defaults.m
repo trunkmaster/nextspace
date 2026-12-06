@@ -903,6 +903,7 @@ NSString *HideOnAutolaunchKey = @"HideOnAutolaunch";
 NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
 NSString *SwallowSuperKeyKey = @"SwallowSuperKey";
 NSString *const SendControlVKey = @"SendControlVToShell";
+NSString *const AudibleTerminalBellKey = @"AudibleTerminalBell";
 NSString *SuperKeyKeycode = @"SuperKeyKeycode";
 // ---
 
@@ -914,6 +915,12 @@ NSString *SuperKeyKeycode = @"SuperKeyKeycode";
     return NO; // default
   }
   return [self boolForKey:PreserveReadlineWordMovementKey];
+}
+
+- (BOOL)audibleTerminalBell
+{
+  return [self objectForKey:AudibleTerminalBellKey] == nil ||
+         [self boolForKey:AudibleTerminalBellKey];
 }
 
 - (BOOL)swallowSuperKey
