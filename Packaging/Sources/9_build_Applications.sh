@@ -15,7 +15,7 @@ if [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
 	sudo apt-get install -y ${APPS_RUN_DEPS}
 elif [ ${OS_ID} = "freebsd" ]; then
 	${ECHO} "FreeBSD: calling 'pkg install'..."
-	sudo pkg install --yes --quiet ${APPLICATIONS_DEPS}
+	ns_as_root pkg install --yes --quiet ${APPLICATIONS_DEPS} || exit 1
 else
 	${ECHO} "RedHat-based Linux distribution: calling 'yum -y install'."
 	SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/nextspace-applications.spec
@@ -34,19 +34,19 @@ GORM_BUILD_DIR=${BUILD_ROOT}/gorm-${gorm_version}
 PC_BUILD_DIR=${BUILD_ROOT}/projectcenter-${projectcenter_version}
 
 if [ -d ${APP_BUILD_DIR} ]; then
-	sudo rm -rf ${APP_BUILD_DIR}
+	ns_as_root rm -rf "$APP_BUILD_DIR" || exit 1
 fi
 cp -R ${SOURCES_DIR}/Applications ${BUILD_ROOT}
 
 # GORM
 if [ -d ${GORM_BUILD_DIR} ]; then
-	sudo rm -rf ${GORM_BUILD_DIR}
+	ns_as_root rm -rf "$GORM_BUILD_DIR" || exit 1
 fi
 git_remote_archive https://github.com/gnustep/apps-gorm ${GORM_BUILD_DIR} gorm-${gorm_version}
 
 # ProjectCenter
 if [ -d ${PC_BUILD_DIR} ]; then
-	sudo rm -rf ${PC_BUILD_DIR}
+	ns_as_root rm -rf "$PC_BUILD_DIR" || exit 1
 fi
 git_remote_archive https://github.com/gnustep/apps-projectcenter ${PC_BUILD_DIR} projectcenter-${projectcenter_version}
 
@@ -75,7 +75,9 @@ patch -p1 < ${SOURCES_DIR}/Libraries/gnustep/pc.patch
 $MAKE_CMD
 $INSTALL_CMD || exit
 
-sudo ldconfig
+if [ "${OS_ID}" != "freebsd" ] || [ -z "$DEST_DIR" ]; then
+    ns_refresh_linker_cache || exit 1
+fi
 
 #----------------------------------------
 # Post install

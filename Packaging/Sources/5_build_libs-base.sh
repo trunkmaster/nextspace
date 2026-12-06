@@ -10,7 +10,7 @@
 ${ECHO} ">>> Installing ${OS_ID} packages for GNUstep Base (Foundation) build"
 if [ ${OS_ID} = "freebsd" ]; then
 	${ECHO} "FreeBSD: calling 'pkg install'..."
-	sudo pkg install --yes --quiet ${GNUSTEP_BASE_DEPS}
+	ns_as_root pkg install --yes --quiet ${GNUSTEP_BASE_DEPS} || exit 1
 elif [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
 	sudo apt-get install -y ${GNUSTEP_BASE_DEPS} || exit 1
@@ -46,15 +46,15 @@ $MAKE_CMD || exit 1
 #----------------------------------------
 # Install
 #----------------------------------------
-$INSTALL_CMD
+$INSTALL_CMD || exit 1
 cd ${_PWD}
 
 #----------------------------------------
 # Install services
 #----------------------------------------
 SOURCES_DIR=${PROJECT_DIR}/Libraries/gnustep
-$MKDIR_CMD $DEST_DIR${NEXTSPACE_PREFIX}/etc
-$CP_CMD ${SOURCES_DIR}/gdomap.interfaces $DEST_DIR${NEXTSPACE_PREFIX}/etc/
+$MKDIR_CMD $DEST_DIR${NEXTSPACE_PREFIX}/etc || exit 1
+$CP_CMD ${SOURCES_DIR}/gdomap.interfaces $DEST_DIR${NEXTSPACE_PREFIX}/etc/ || exit 1
 
 if [ "${OS_ID}" != "freebsd" ]; then
 	$MKDIR_CMD $DEST_DIR${NEXTSPACE_PREFIX}/lib/systemd

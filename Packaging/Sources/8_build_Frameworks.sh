@@ -13,7 +13,7 @@ if [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
 	sudo apt-get install -y ${FRAMEWORKS_RUN_DEPS}
 elif [ ${OS_ID} = "freebsd" ]; then
 	${ECHO} "FreeBSD: calling 'pkg install'..."
-	sudo pkg install --yes --quiet ${FRAMEWORKS_DEPS}
+	ns_as_root pkg install --yes --quiet ${FRAMEWORKS_DEPS} || exit 1
 else
 	${ECHO} "RedHat-based Linux distribution: calling 'yum -y install'."
 	SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/nextspace-frameworks.spec
@@ -46,12 +46,12 @@ $MAKE_CMD || exit 1
 #----------------------------------------
 # Install
 #----------------------------------------
-$INSTALL_CMD
+$INSTALL_CMD || exit 1
 if [ "$DEST_DIR" = "" ]; then
-	sudo ldconfig
+	ns_refresh_linker_cache || exit 1
 	if [ ${OS_ID} = "freebsd" ]; then
-		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /usr/local/etc/fonts/conf.d/25-nextspace-fonts.conf
+		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /usr/local/etc/fonts/conf.d/25-nextspace-fonts.conf || exit 1
 	else
-		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /etc/fonts/conf.d/25-nextspace-fonts.conf
+		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /etc/fonts/conf.d/25-nextspace-fonts.conf || exit 1
 	fi
 fi
