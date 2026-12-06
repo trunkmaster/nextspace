@@ -41,10 +41,14 @@
 
 #include "CoreFoundationBridge.h"
 #import "Workspace+WM.h"
+#include "WM/event.h"
 
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
 #import "Controller.h"
+#ifdef __FreeBSD__
+#include "FreeBSD/WorkspaceBell.h"
+#endif
 
 #import "Finder.h"
 #import "Launcher.h"
@@ -563,6 +567,9 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
     args[argc] = NULL;
     execvp(argv[0], args);
     exit(111);
+  }
+  if (pid > 0) {
+    wRegisterChildProcess(pid);
   }
   while (argc > 0) {
     wfree(argv[--argc]);
@@ -1500,6 +1507,33 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 // static NSTimer  *soundTimer = nil;
 - (void)ringBell
 {
+#ifdef __FreeBSD__
+  static dispatch_once_t once;
+  static dispatch_semaphore_t playbackAvailable;
+  dispatch_once(&once, ^{
+    playbackAvailable = dispatch_semaphore_create(1);
+  });
+  if (dispatch_semaphore_wait(playbackAvailable, DISPATCH_TIME_NOW) != 0)
+    return;
+
+  id configured = [[OSEDefaults globalUserDefaults] objectForKey:@"NXSystemBeep"];
+  NSString *configuredPath = [configured isKindOfClass:[NSString class]]
+                                 ? [[configured copy] autorelease] : nil;
+
+  // Keep device access off the window manager's event queue and coalesce repeats.
+  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+    @autoreleasepool {
+      if (!WorkspacePlayBell([configuredPath fileSystemRepresentation])) {
+        NSArray *libraries = NSSearchPathForDirectoriesInDomains(
+            NSLibraryDirectory, NSSystemDomainMask, YES);
+        NSString *defaultPath = [[libraries firstObject]
+            stringByAppendingPathComponent:@"Sounds/SystemBeep.snd"];
+        WorkspacePlayBell([defaultPath fileSystemRepresentation]);
+      }
+    }
+    dispatch_semaphore_signal(playbackAvailable);
+  });
+#else
   if (bellSound == nil) {
     OSEDefaults *defs = [OSEDefaults globalUserDefaults];
     NSString *bellPath = [defs objectForKey:@"NXSystemBeep"];
@@ -1512,6 +1546,7 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   }
 
   [bellSound play];
+#endif
 }
 
 @end

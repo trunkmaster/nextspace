@@ -38,11 +38,14 @@
 
   id			currentModule;
   NSMutableDictionary	*prefsViews;
+  NSMutableDictionary *viewScales;
   NSMutableDictionary   *loadedBundles;
 }
 
 - (NSWindow *)window;
 
+- (id<PrefsModule>)moduleWithCaption:(NSString *)caption;
+- (BOOL)selectModuleWithCaption:(NSString *)caption;
 - (void)loadBundles;
 
 @end

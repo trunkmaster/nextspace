@@ -817,6 +817,9 @@ NSString *LoginShellKey = @"LoginShell";
 {
   NSString *shell = [self stringForKey:ShellKey];
 
+  if (shell == nil && [defaults isKindOfClass:[NSDictionary class]])
+    return [[Defaults shared] shell];
+
   if (!shell && getenv("SHELL")) {
     shell = [NSString stringWithCString:getenv("SHELL")];
   }
@@ -831,7 +834,15 @@ NSString *LoginShellKey = @"LoginShell";
 }
 - (BOOL)loginShell
 {
-  return [self boolForKey:LoginShellKey];
+  if ([self objectForKey:LoginShellKey] != nil ||
+      ![defaults isKindOfClass:[NSDictionary class]])
+    return [self boolForKey:LoginShellKey];
+
+  // Older sessions can omit the flag. Inherit it for the configured shell,
+  // while keeping a saved custom command's ordinary invocation.
+  Defaults *applicationDefaults = [Defaults shared];
+  return [[self shell] isEqualToString:[applicationDefaults shell]] &&
+         [applicationDefaults loginShell];
 }
 - (void)setLoginShell:(BOOL)yn
 {
@@ -894,3 +905,52 @@ NSString *HideOnAutolaunchKey = @"HideOnAutolaunch";
   [self setBool:yn forKey:HideOnAutolaunchKey];
 }
 @end
+//----------------------------------------------------------------------------
+// Keyboard
+// TODO: Not expressed in menu, yet
+//---
+// ---
+// Keyboard / Readline
+NSString *PreserveReadlineWordMovementKey = @"PreserveReadlineWordMovement";
+NSString *SwallowSuperKeyKey = @"SwallowSuperKey";
+NSString *const SendControlVKey = @"SendControlVToShell";
+NSString *const AudibleTerminalBellKey = @"AudibleTerminalBell";
+NSString *SuperKeyKeycode = @"SuperKeyKeycode";
+// ---
+
+@implementation Defaults (Keyboard)
+
+- (BOOL)preserveReadlineWordMovement
+{
+  if ([self objectForKey:PreserveReadlineWordMovementKey] == nil) {
+    return NO; // default
+  }
+  return [self boolForKey:PreserveReadlineWordMovementKey];
+}
+
+- (BOOL)audibleTerminalBell
+{
+  return [self objectForKey:AudibleTerminalBellKey] == nil ||
+         [self boolForKey:AudibleTerminalBellKey];
+}
+
+- (BOOL)swallowSuperKey
+{
+  if ([self objectForKey:SwallowSuperKeyKey] == nil) {
+    return NO; // default
+  }
+  return [self boolForKey:SwallowSuperKeyKey];
+}
+
+- (unsigned short)superKeyKeycode
+{
+    NSNumber *val = [self objectForKey:SuperKeyKeycode];
+    if (val == nil) {
+        return 133; // default
+    }
+    return (unsigned short)[val unsignedIntegerValue];
+}
+
+
+@end
+

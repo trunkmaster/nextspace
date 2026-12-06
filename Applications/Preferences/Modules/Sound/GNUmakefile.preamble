@@ -1,4 +1,8 @@
 # -*- mode: makefile-gmake -*-
 
 ADDITIONAL_INCLUDE_DIRS += -I../..
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+ADDITIONAL_INCLUDE_DIRS += -I../../../Controls
+else
 ADDITIONAL_GUI_LIBS += -lDesktopKit -lSoundKit
+endif

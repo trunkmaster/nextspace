@@ -2,3 +2,7 @@
 
 ADDITIONAL_INCLUDE_DIRS += -I../..
 ADDITIONAL_GUI_LIBS += -lDesktopKit -lSystemKit -ldispatch
+
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+ADDITIONAL_INCLUDE_DIRS += -I../../../Controls
+endif

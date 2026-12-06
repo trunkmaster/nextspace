@@ -812,29 +812,15 @@
 // Add window to 'windows' array.
 - (TerminalWindowController *)newWindowWithPreferences:(id)defs startupFile:(NSString *)path
 {
-  TerminalWindowController *twc;
-  NSString *shell;
-  NSArray *args;
-  int pid;
+  TerminalWindowController *twc = [[TerminalWindowController alloc] initWithPreferences:defs
+                                                                            startupFile:path];
+  if (twc == nil)
+    return nil;
 
-  twc = [[TerminalWindowController alloc] initWithPreferences:defs startupFile:path];
   [self setupTerminalWindow:twc];
 
-  args = [[[twc preferences] shell] componentsSeparatedByString:@" "];
-  shell = [[args objectAtIndex:0] copy];
-  if ([args count] > 1) {
-    args = [args subarrayWithRange:NSMakeRange(1, [args count] - 1)];
-  } else {
-    args = nil;
-  }
-  pid = [[twc terminalView] runProgram:shell
-                         withArguments:args
-                           inDirectory:nil
-                          initialInput:nil
-                                  arg0:shell];
+  int pid = [[twc terminalView] runShell];
   [windows setObject:twc forKey:[NSString stringWithFormat:@"%i", pid]];
-
-  [shell release];
 
   return twc;
 }

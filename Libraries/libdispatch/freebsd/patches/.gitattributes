@@ -1,0 +1,2 @@
+# Unified diff context can contain a single space or a space before a tab.
+patch-swift-corelibs-libdispatch_src_shims_lock.c whitespace=-blank-at-eol,-space-before-tab

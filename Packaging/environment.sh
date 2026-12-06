@@ -1,7 +1,10 @@
+. ../functions.sh
+. ../privilege.sh
+
 ###############################################################################
 # Variables
 ###############################################################################
-ECHO="/usr/bin/echo -e"
+ECHO="printf %s\n"
 _PWD=`pwd`
 
 #----------------------------------------
@@ -22,24 +25,43 @@ projectcenter_version=0_7_0
 #----------------------------------------
 # Operating system
 #----------------------------------------
-. /etc/os-release
-# OS type like "rhel"
-OS_LIKE=`echo ${ID_LIKE} | awk '{print $1}'`
-# OS name like "fedora"
-OS_ID=$ID
-_ID=`echo ${ID} | awk -F\" '{print $2}'`
-if [ -n "${_ID}" ] && [ "${_ID}" != " " ]; then
-  OS_ID=${_ID}
+OS_TYPE=`uname -s`
+if [ ${OS_TYPE} = "FreeBSD" ]; then
+  OS_ID="freebsd"
+  BSD_RELEASE=`uname -r`
+  OS_VERSION=`echo ${BSD_RELEASE} | awk -F. '{print $1}'`
+else
+  . /etc/os-release
+  # OS type like "rhel"
+  OS_LIKE=`echo ${ID_LIKE} | awk '{print $1}'`
+  # OS name like "fedora"
+  OS_ID=$ID
+  _ID=`echo ${ID} | awk -F\" '{print $2}'`
+  if [ -n "${_ID}" ] && [ "${_ID}" != " " ]; then
+    OS_ID=${_ID}
+  fi
+  # OS version like "39"
+  OS_VERSION=$VERSION_ID
+  _VER=`echo ${VERSION_ID} | awk -F\. '{print $1}'`
+  if [ -n "${_VER}" ] && [ "${_VER}" != " " ]; then
+    OS_VERSION=$_VER
+  fi
+  # Name like "Fedora Linux"
+  OS_NAME=$NAME
 fi
-# OS version like "39"
-OS_VERSION=$VERSION_ID
-_VER=`echo ${VERSION_ID} | awk -F\. '{print $1}'`
-if [ -n "${_VER}" ] && [ "${_VER}" != " " ]; then
-  OS_VERSION=$_VER
+printf "OS:\t\t${OS_ID}-${OS_VERSION}\n"
+
+#----------------------------------------
+# Install prefix
+#----------------------------------------
+# FreeBSD convention places add-on software under /usr/local; other
+# platforms' packaging already targets /usr/NextSpace.
+if [ ${OS_ID} = "freebsd" ]; then
+  NEXTSPACE_PREFIX=/usr/local/NextSpace
+else
+  NEXTSPACE_PREFIX=/usr/NextSpace
 fi
-# Name like "Fedora Linux"
-OS_NAME=$NAME
-${ECHO} "OS:\t\t${OS_ID}-${OS_VERSION}"
+printf "NextSpace prefix:\t${NEXTSPACE_PREFIX}\n"
 
 #---------------------------------------
 # Machine
@@ -63,7 +85,7 @@ fi
 # Directory where nextspace GitHub repo resides
 cd ../..
 PROJECT_DIR=`pwd`
-${ECHO} "NextSpace repo:\t${PROJECT_DIR}"
+printf "NextSpace repo:\t${PROJECT_DIR}\n"
 cd ${_PWD}
 
 if [ -z $BUILD_RPM ]; then
@@ -71,11 +93,11 @@ if [ -z $BUILD_RPM ]; then
   if [ ! -d ${BUILD_ROOT} ]; then
     mkdir ${BUILD_ROOT}
   fi
-  ${ECHO} "Build in:\t${BUILD_ROOT}"
+  printf "Build in:\t${BUILD_ROOT}\n"
 
   if [ "$1" != "" ];then
     DEST_DIR=${1}
-    ${ECHO} "Install in:\t${1}"
+    printf "Install in:\t${1}\n"
   else
     DEST_DIR=""
   fi
@@ -92,15 +114,19 @@ else
   mkdir -p $RPM_SOURCES_DIR
   mkdir -p $RPM_SPECS_DIR
 
-  ${ECHO} "RPMs directory:\t$RPMS_DIR"
+  printf "RPMs directory:\t$RPMS_DIR\n"
 fi
 
-. ../functions.sh
 #----------------------------------------
 # Package dependencies
 #----------------------------------------
+ns_privilege=sudo
 if [ ${OS_ID} = "debian" ] || [ ${OS_ID} = "ubuntu" ]; then
-    . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
+  . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
+elif [ ${OS_ID} = "freebsd" ]; then
+  . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
+  ns_select_freebsd_privilege || exit 1
+  prepare_freebsd_environment || exit 1
 else
     prepare_redhat_environment
 fi
@@ -118,6 +144,24 @@ fi
 #
 if [ "$1" != "" ];then
   INSTALL_CMD="${MAKE_CMD} install DESTDIR=${1}"
+elif [ "${OS_ID}" = "freebsd" ]; then
+  ns_make_install()
+  {
+    # Install targets can invoke build rules, including Workspace's CMake
+    # configuration. Carry their settings across the privilege boundary.
+    ns_as_root /usr/bin/env \
+      "PATH=$NEXTSPACE_PREFIX/bin:/Library/bin:/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin" \
+      ${CC:+"CC=$CC"} \
+      ${CXX:+"CXX=$CXX"} \
+      ${CMAKE:+"CMAKE=$CMAKE"} \
+      ${CFLAGS:+"CFLAGS=$CFLAGS"} \
+      ${CXXFLAGS:+"CXXFLAGS=$CXXFLAGS"} \
+      ${PKG_CONFIG_PATH:+"PKG_CONFIG_PATH=$PKG_CONFIG_PATH"} \
+      ${GNUSTEP_MAKEFILES:+"GNUSTEP_MAKEFILES=$GNUSTEP_MAKEFILES"} \
+      ${GNUSTEP_INSTALLATION_DOMAIN:+"GNUSTEP_INSTALLATION_DOMAIN=$GNUSTEP_INSTALLATION_DOMAIN"} \
+      "$MAKE_CMD" install "$@"
+  }
+  INSTALL_CMD=ns_make_install
 else
   INSTALL_CMD="sudo -E ${MAKE_CMD} install"
 fi
@@ -130,32 +174,33 @@ if [ "$1" != "" ];then
   CP_CMD="cp -R"
   MKDIR_CMD="mkdir -p"
 else
-  RM_CMD="sudo rm"
-  LN_CMD="sudo ln -sf"
-  MV_CMD="sudo mv -v"
-  CP_CMD="sudo cp -R"
-  MKDIR_CMD="sudo mkdir -p"
+  RM_CMD="ns_as_root rm"
+  LN_CMD="ns_as_root ln -sf"
+  MV_CMD="ns_as_root mv -v"
+  CP_CMD="ns_as_root cp -R"
+  MKDIR_CMD="ns_as_root mkdir -p"
 fi
 
 # Linker
-ld -v | grep "gold" 2>&1 > /dev/null
-if [ "$?" = "1" ]; then
-  ${ECHO} "Setting up Gold linker..."
-  sudo update-alternatives --install /usr/bin/ld ld /usr/bin/ld.gold 100
-  sudo update-alternatives --install /usr/bin/ld ld /usr/bin/ld.bfd 10
-  sudo update-alternatives --auto ld
+if [ ${OS_ID} != "freebsd" ]; then
   ld -v | grep "gold" 2>&1 > /dev/null
   if [ "$?" = "1" ]; then
-    ${ECHO} "Failed to setup Gold linker"
-    exit 1
+    ${ECHO} "Setting up Gold linker..."
+    sudo update-alternatives --install /usr/bin/ld ld /usr/bin/ld.gold 100
+    sudo update-alternatives --install /usr/bin/ld ld /usr/bin/ld.bfd 10
+    sudo update-alternatives --auto ld
+    ld -v | grep "gold" 2>&1 > /dev/null
+    if [ "$?" = "1" ]; then
+      ${ECHO} "Failed to setup Gold linker"
+      exit 1
+    fi
+  else
+    ${ECHO} "Using linker:\tGold"
   fi
-else
-  ${ECHO} "Using linker:\tGold"
 fi
+
 # Compiler
-if [ "$OS_ID" = "fedora" ] || [ "$OS_LIKE" = "rhel" ] || [ "$OS_ID" = "debian" ] || [ "$OS_ID" = "ubuntu" ] || [ "$OS_ID" = "ultramarine" ]; then
-  which clang 2>&1 > /dev/null || { echo "No clang compiler found. Please install clang package."; exit 1; }
-  C_COMPILER=`which clang`
-  which clang++ 2>&1 > /dev/null || { echo "No clang++ compiler found. Please install clang++ package."; exit 1; }
-  CXX_COMPILER=`which clang++`
-fi
+which clang 2>&1 > /dev/null || { echo "No clang compiler found. Please install clang package."; exit 1; }
+C_COMPILER=`which clang`
+which clang++ 2>&1 > /dev/null || { echo "No clang++ compiler found. Please install clang++ package."; exit 1; }
+CXX_COMPILER=`which clang++`

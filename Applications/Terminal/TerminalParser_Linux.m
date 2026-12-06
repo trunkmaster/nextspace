@@ -333,9 +333,15 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
       case 27:  // reverse video off
         reverse = 0;
         break;
-      case 38:  // set underscore on, set default foreground color
-        color = (def_color & 0x0f) | foreground;
-        underline = 1;
+      case 38:
+      case 48:
+        // Skip unsupported extended colors without interpreting their operands as SGR.
+        if (i + 1 <= npar && par[i + 1] == 5 && i + 2 <= npar)
+          i += 2;
+        else if (i + 1 <= npar && par[i + 1] == 2 && i + 4 <= npar)
+          i += 4;
+        else
+          i = npar;
         break;
       case 39:  // set underscore off, set default foreground color
         color = (def_color & 0x0f) | background;
@@ -649,7 +655,8 @@ static unsigned char color_table[] = {0, 4, 2, 6, 1, 5, 3, 7, 8, 12, 10, 14, 9, 
 
         return;
       }
-      NSBeep();
+      if ([[Defaults shared] audibleTerminalBell])
+        NSBeep();
       return;
     case 8:
       if (x > 0) {

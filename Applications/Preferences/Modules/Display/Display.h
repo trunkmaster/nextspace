@@ -52,6 +52,11 @@
   // "Display output name" = {<Resolution disctonary>}
   NSMutableDictionary *lastGoodResolution;
   NSTimer *saveConfigTimer;
+#ifdef __FreeBSD__
+  NSSlider *backlightSlider;
+  NSTextField *backlightLevel;
+  NSDictionary *backlightSettings;
+#endif
 }
 
 //

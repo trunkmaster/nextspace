@@ -27,6 +27,10 @@
 
 #import "AppController.h"
 
+@protocol NetworkPreferencesTermination <PrefsModule>
+- (NSApplicationTerminateReply)prepareToTerminate;
+@end
+
 @implementation AppController
 
 - (id)init
@@ -102,7 +106,12 @@
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
-  return YES;
+#ifdef __FreeBSD__
+  id<NetworkPreferencesTermination> network = (id)[prefsController moduleWithCaption:@"Network"];
+  if ([network respondsToSelector:@selector(prepareToTerminate)])
+    return [network prepareToTerminate];
+#endif
+  return NSTerminateNow;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)aNotif
@@ -119,6 +128,13 @@
 
 - (BOOL)application:(NSApplication *)application openFile:(NSString *)fileName
 {
+#ifdef __FreeBSD__
+  NSString *pane = [[NSBundle mainBundle] pathForResource:@"Network" ofType:@"preferences"];
+  if (pane && [[fileName stringByResolvingSymlinksInPath] isEqualToString:[pane stringByResolvingSymlinksInPath]]) {
+    [self showPreferencesWindow];
+    return [prefsController selectModuleWithCaption:@"Network"];
+  }
+#endif
   return YES;
 }
 
