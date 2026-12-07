@@ -7,15 +7,17 @@
 # Install package dependecies
 #----------------------------------------
 ${ECHO} ">>> Installing ${OS_ID} packages for WRaster library build"
-if is_debian_like; then
+if [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	$SUDO_CMD pkg install --yes --quiet ${WRASTER_DEPS} || exit 1
+elif is_debian_like; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
-	install_apt_packages ${WRASTER_DEPS}
+	install_apt_packages ${WRASTER_DEPS} || exit 1
 else
 	${ECHO} "RedHat-based Linux distribution: calling 'sudo ${RPM_PACKAGE_MANAGER} -y install'."
 	SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/libwraster.spec
-	install_rpm_spec_buildrequires "${SPEC_FILE}" "nextspace-core-devel"
+	install_rpm_spec_buildrequires "${SPEC_FILE}" "nextspace-core-devel" || exit 1
 fi
-
 
 #----------------------------------------
 # Download
