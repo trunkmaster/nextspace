@@ -5,11 +5,46 @@ ECHO="printf %b\n"
 ECHO_N="printf %b"
 _PWD=`pwd`
 
+
+#----------------------------------------
+# Operating system
+#----------------------------------------
+OS_TYPE=`uname -s`
+if [ ${OS_TYPE} = "FreeBSD" ]; then
+  OS_ID="freebsd"
+  _RELEASE=`uname -r`
+  OS_VERSION=`echo ${_RELEASE} | awk -F. '{print $1}'`
+  OS_NAME="FreeBSD"
+else
+  . /etc/os-release
+  # OS type like "rhel"
+  OS_LIKE=`echo "${ID_LIKE}" | awk '{print $1}'`
+  # OS name like "fedora"
+  OS_ID="$ID"
+  _ID=`echo "${ID}" | awk -F\" '{print $2}'`
+  if [ -n "${_ID}" ] && [ "${_ID}" != " " ]; then
+    OS_ID=${_ID}
+  fi
+  # OS version like "39"
+  OS_VERSION="$VERSION_ID"
+  _VER=`echo "${VERSION_ID}" | awk -F\. '{print $1}'`
+  if [ -n "${_VER}" ] && [ "${_VER}" != " " ]; then
+    OS_VERSION=$_VER
+  fi
+  # Name like "Fedora Linux"
+  OS_NAME=$NAME
+  ${ECHO} "OS:\t\t${OS_ID}-${OS_VERSION}"
+fi
+
 #----------------------------------------
 # Libraries and applications
 #----------------------------------------
 # Apple
-libdispatch_version=6.0.2
+if [ ${OS_ID} = "freebsd" ]; then
+  libdispatch_version=5.10.1
+else
+  libdispatch_version=6.0.2
+fi
 libcorefoundation_version=5.9.2
 libcfnetwork_version=129.20
 # GNUstep
@@ -19,28 +54,6 @@ gnustep_base_version=1_31_1
 gnustep_gui_version=0_32_0
 gorm_version=1_5_0
 projectcenter_version=0_7_0
-
-#----------------------------------------
-# Operating system
-#----------------------------------------
-. /etc/os-release
-# OS type like "rhel"
-OS_LIKE=`echo "${ID_LIKE}" | awk '{print $1}'`
-# OS name like "fedora"
-OS_ID="$ID"
-_ID=`echo "${ID}" | awk -F\" '{print $2}'`
-if [ -n "${_ID}" ] && [ "${_ID}" != " " ]; then
-  OS_ID=${_ID}
-fi
-# OS version like "39"
-OS_VERSION="$VERSION_ID"
-_VER=`echo "${VERSION_ID}" | awk -F\. '{print $1}'`
-if [ -n "${_VER}" ] && [ "${_VER}" != " " ]; then
-  OS_VERSION=$_VER
-fi
-# Name like "Fedora Linux"
-OS_NAME=$NAME
-${ECHO} "OS:\t\t${OS_ID}-${OS_VERSION}"
 
 #---------------------------------------
 # Machine
@@ -59,9 +72,19 @@ else
 fi
 
 #----------------------------------------
-# Paths
+# Install prefix
+#----------------------------------------
+# FreeBSD convention places add-on software under /usr/local; other
+# platforms' packaging already targets /usr/NextSpace.
+if [ ${OS_ID} = "freebsd" ]; then
+  NEXTSPACE_PREFIX=/usr/local/NextSpace
+else
+  NEXTSPACE_PREFIX=/usr/NextSpace
+fi
+
 #----------------------------------------
 # Directory where nextspace GitHub repo resides
+#----------------------------------------
 cd ../..
 PROJECT_DIR=`pwd`
 ${ECHO} "NextSpace repo:\t${PROJECT_DIR}"
@@ -100,22 +123,27 @@ fi
 #----------------------------------------
 # Package dependencies
 #----------------------------------------
+SUDO_CMD=sudo
 if [ "${OS_ID}" = "debian" ] || [ "${OS_ID}" = "ubuntu" ]; then
-    DEPS_FILE="./${OS_ID}-${OS_VERSION}.deps.sh"
-    if [ ! -f "${DEPS_FILE}" ]; then
-      echo "Unsupported ${OS_ID}-${OS_VERSION}: missing ${DEPS_FILE}"
-      exit 1
-    fi
-    . "${DEPS_FILE}" || exit 1
+  DEPS_FILE="./${OS_ID}-${OS_VERSION}.deps.sh"
+  if [ ! -f "${DEPS_FILE}" ]; then
+    echo "Unsupported ${OS_ID}-${OS_VERSION}: missing ${DEPS_FILE}"
+    exit 1
+  fi
+  . "${DEPS_FILE}" || exit 1
+elif [ ${OS_ID} = "freebsd" ]; then
+  . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
+  SUDO_CMD=doas
+  prepare_freebsd_environment || exit 1
 else
-    prepare_redhat_environment
+  prepare_redhat_environment || exit 1
 fi
 
 #----------------------------------------
 # Tools
 #----------------------------------------
 # Make
-  CMAKE_CMD=cmake
+CMAKE_CMD=cmake
 if type "gmake" 2>/dev/null >/dev/null ;then
   MAKE_CMD=gmake
 else
@@ -128,20 +156,6 @@ else
   INSTALL_CMD="sudo -E ${MAKE_CMD} install"
 fi
 
-run_install()
-{
-  _install_log="${BUILD_ROOT}/install-$RANDOM.log"
-  if [ "$DEST_DIR" != "" ];then
-    ${MAKE_CMD} install DESTDIR=${DEST_DIR} "$@" > "${_install_log}" 2>&1
-  else
-    sudo -E ${MAKE_CMD} install "$@" > "${_install_log}" 2>&1
-  fi
-  _install_status=$?
-  sed "/Nothing to be done for 'install'\./d" "${_install_log}"
-  rm -f "${_install_log}"
-  return ${_install_status}
-}
-
 # Utilities
 if [ "$1" != "" ];then
   RM_CMD="rm"
@@ -150,11 +164,11 @@ if [ "$1" != "" ];then
   CP_CMD="cp -R"
   MKDIR_CMD="mkdir -p"
 else
-  RM_CMD="sudo rm"
-  LN_CMD="sudo ln -sf"
-  MV_CMD="sudo mv -v"
-  CP_CMD="sudo cp -R"
-  MKDIR_CMD="sudo mkdir -p"
+  RM_CMD="${SUDO_CMD} rm"
+  LN_CMD="${SUDO_CMD} ln -sf"
+  MV_CMD="${SUDO_CMD} mv -v"
+  CP_CMD="${SUDO_CMD} cp -R"
+  MKDIR_CMD="${SUDO_CMD} mkdir -p"
 fi
 
 # Linker
@@ -174,7 +188,7 @@ else
 fi
 
 # Compiler
-if [ "$OS_ID" = "fedora" ] || [ "$OS_LIKE" = "rhel" ] || [ "$OS_ID" = "debian" ] || [ "$OS_ID" = "ubuntu" ] || [ "$OS_ID" = "ultramarine" ]; then
+if [ "$OS_ID" = "fedora" ] || [ "$OS_LIKE" = "rhel" ] || [ "$OS_ID" = "debian" ] || [ "$OS_ID" = "ubuntu" ] || [ "$OS_ID" = "ultramarine" ] || [ "$OS_ID" = "freebsd" ]; then
   if [ -n "${CC:-}" ]; then
     C_COMPILER="${CC}"
   elif command -v clang >/dev/null 2>&1; then

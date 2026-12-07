@@ -9,6 +9,9 @@ ${ECHO} ">>> Installing ${OS_ID} packages for Grand Central Dispatch build"
 if is_debian_like; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
 	install_apt_packages ${BUILD_TOOLS} ${RUNTIME_DEPS}
+elif [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	${SUDO_CMD} pkg install --yes ${BUILD_TOOLS} ${CORE_SYSTEM_DEPS}
 else
 	if [ "${OS_ID}" = "fedora" ] || [ "$OS_ID" = "ultramarine" ]; then
 		${ECHO} "No need to build - installing 'libdispatch-devel' from Fedora repository..."
@@ -42,6 +45,16 @@ if [ "${OS_ID}" = "debian" ] && [ "${OS_VERSION}" = "13" ]; then
 		-e 's/-Werror=cast-function-type-mismatch//g' \
 		-e 's/-Werror //g' \
 		-e 's/ -Werror//g'
+elif [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "Patching libdispatch for FreeBSD..."
+	SOURCES_DIR=${PROJECT_DIR}/Libraries/libdispatch/freebsd/patches
+	for patch_file in ${PROJECT_DIR}/Libraries/libdispatch/freebsd/*.patch; do
+    patch -p1 < ${patch_file}
+	done
+	# Match dispatch's public ABI major (project VERSION 1.3), including existing
+	# FreeBSD consumers linked against libdispatch.so.1. Never rename a symlink
+	# over its missing target as the old postinstall did.
+	printf '\nset_target_properties(dispatch PROPERTIES VERSION 1.3 SOVERSION 1)\n' >> "/src/CMakeLists.txt"
 fi
 rm -rf _build 2>/dev/null
 mkdir -p _build
@@ -70,7 +83,6 @@ $MAKE_CMD
 #----------------------------------------
 # Install
 #----------------------------------------
-#sudo $MAKE_CMD install
 run_install
 
 #----------------------------------------
