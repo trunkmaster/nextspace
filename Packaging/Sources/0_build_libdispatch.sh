@@ -66,9 +66,9 @@ $CMAKE_CMD .. \
 	-DCMAKE_CXX_COMPILER="${CXX_COMPILER}" \
 	-DCMAKE_C_FLAGS="${C_FLAGS}" \
 	-DCMAKE_CXX_FLAGS="${C_FLAGS}" \
-	-DCMAKE_INSTALL_PREFIX=/usr/NextSpace \
-	-DCMAKE_INSTALL_LIBDIR=/usr/NextSpace/lib \
-	-DCMAKE_INSTALL_MANDIR=/usr/NextSpace/Documentation/man \
+	-DCMAKE_INSTALL_PREFIX=${NEXTSPACE_PREFIX} \
+	-DCMAKE_INSTALL_LIBDIR=${NEXTSPACE_PREFIX}/lib \
+	-DCMAKE_INSTALL_MANDIR=${NEXTSPACE_PREFIX}/Documentation/man \
 	-DINSTALL_PRIVATE_HEADERS=YES \
 	-DBUILD_TESTING=OFF \
 	\
@@ -88,10 +88,10 @@ run_install
 #----------------------------------------
 # Postinstall
 #----------------------------------------
-$RM_CMD $DEST_DIR/usr/NextSpace/include/Block_private.h
+$RM_CMD $DEST_DIR${NEXTSPACE_PREFIX}/include/Block_private.h
 SHORT_VER=`echo ${libdispatch_version} | awk -F. '{print $1}'`
 
-cd ${DEST_DIR}/usr/NextSpace/lib
+cd ${DEST_DIR}${NEXTSPACE_PREFIX}/lib
 
 $ECHO "-- Creating link for libBlocksRuntime.so.${libdispatch_version}"
 $MV_CMD libBlocksRuntime.so libBlocksRuntime.so.${libdispatch_version}

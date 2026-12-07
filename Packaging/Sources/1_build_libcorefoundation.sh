@@ -62,16 +62,16 @@ cd ${BUILD_ROOT}/${CF_PKG_NAME} || exit 1
 rm -rf .build 2>/dev/null
 mkdir -p .build
 cd .build
-C_FLAGS="-I/usr/NextSpace/include -I/usr/local/include -Wno-switch -Wno-enum-conversion"
+C_FLAGS="-I${NEXTSPACE_PREFIX}/include -I/usr/local/include -Wno-switch -Wno-enum-conversion"
 $CMAKE_CMD .. \
 	-DCMAKE_C_COMPILER=${C_COMPILER} \
 	-DCMAKE_C_FLAGS="${C_FLAGS}" \
-	-DCMAKE_SHARED_LINKER_FLAGS="-L/usr/NextSpace/lib -L/usr/local/lib -luuid" \
+	-DCMAKE_SHARED_LINKER_FLAGS="-L${NEXTSPACE_PREFIX}/lib -L/usr/local/lib -luuid" \
 	-DCF_DEPLOYMENT_SWIFT=NO \
 	-DBUILD_SHARED_LIBS=YES \
-	-DCMAKE_INSTALL_PREFIX=/usr/NextSpace \
-	-DCMAKE_INSTALL_LIBDIR=/usr/NextSpace/lib \
-	-DCMAKE_LIBRARY_PATH=/usr/NextSpace/lib \
+	-DCMAKE_INSTALL_PREFIX=${NEXTSPACE_PREFIX} \
+	-DCMAKE_INSTALL_LIBDIR=${NEXTSPACE_PREFIX}/lib \
+	-DCMAKE_LIBRARY_PATH=${NEXTSPACE_PREFIX}/lib \
 	\
 	-DCMAKE_SKIP_RPATH=ON \
 	-DCMAKE_BUILD_TYPE=Debug \
@@ -90,16 +90,16 @@ if [ -n  "$libcfnetwork_version" ]; then
 	rm -rf .build 2>/dev/null
 	mkdir -p .build
 	cd .build
-	CFN_CFLAGS="-F../../${CF_PKG_NAME}/.build -I/usr/NextSpace/include"
-	CFN_LD_FLAGS="-L../../${CF_PKG_NAME}/.build/CoreFoundation.framework -L/usr/NextSpace/lib"
+	CFN_CFLAGS="-F../../${CF_PKG_NAME}/.build -I${NEXTSPACE_PREFIX}/include"
+	CFN_LD_FLAGS="-L../../${CF_PKG_NAME}/.build/CoreFoundation.framework -L${NEXTSPACE_PREFIX}/lib"
 	cmake .. \
 		-DCMAKE_C_COMPILER=${C_COMPILER} \
 		-DCMAKE_CXX_COMPILER=${CXX_COMPILER} \
 		-DCFNETWORK_CFLAGS="${CFN_CFLAGS}" \
 		-DCFNETWORK_LDLAGS="${CFN_LD_FLAGS}" \
 		-DBUILD_SHARED_LIBS=YES \
-		-DCMAKE_INSTALL_PREFIX=/usr/NextSpace \
-		-DCMAKE_INSTALL_LIBDIR=/usr/NextSpace/lib \
+		-DCMAKE_INSTALL_PREFIX=${NEXTSPACE_PREFIX} \
+		-DCMAKE_INSTALL_LIBDIR=${NEXTSPACE_PREFIX}/lib \
 		\
 		-DCMAKE_SKIP_RPATH=ON \
 		-DCMAKE_BUILD_TYPE=Debug
@@ -114,7 +114,7 @@ fi
 cd ${BUILD_ROOT}/${CF_PKG_NAME}/.build || exit 1
 run_install
 
-CF_DIR=${DEST_DIR}/usr/NextSpace/Frameworks/CoreFoundation.framework
+CF_DIR=${DEST_DIR}${NEXTSPACE_PREFIX}/Frameworks/CoreFoundation.framework
 
 $MKDIR_CMD ${CF_DIR}/Versions/${libcorefoundation_version}
 cd $CF_DIR
@@ -137,7 +137,7 @@ if [ -n  "$libcfnetwork_version" ]; then
 	cd ${BUILD_ROOT}/${CFNET_PKG_NAME}/.build || exit 1
 	run_install
 
-	CFNET_DIR=${DEST_DIR}/usr/NextSpace/Frameworks/CFNetwork.framework
+	CFNET_DIR=${DEST_DIR}${NEXTSPACE_PREFIX}/Frameworks/CFNetwork.framework
 
 	$MKDIR_CMD $CFNET_DIR/Versions/${libcfnetwork_version}
 	cd $CFNET_DIR
