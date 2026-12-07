@@ -401,24 +401,6 @@ prepare_freebsd_environment()
   ${SUDO_CMD} pkg install --yes --quiet ${BUILD_TOOLS}
 }
 
-run_install()
-{
-  _install_log="${BUILD_ROOT}/install-$RANDOM.log"
-  if [ "$DEST_DIR" != "" ];then
-    ${MAKE_CMD} install DESTDIR=${DEST_DIR} "$@" > "${_install_log}" 2>&1
-  else
-    if [ "$OS_ID" = "freebsd" ]; then
-      doas ${MAKE_CMD} install "$@" > "${_install_log}" 2>&1
-    else
-      sudo -E ${MAKE_CMD} install "$@" > "${_install_log}" 2>&1
-    fi
-  fi
-  _install_status=$?
-  sed "/Nothing to be done for 'install'\./d" "${_install_log}"
-  rm -f "${_install_log}"
-  return ${_install_status}
-}
-
 freebsd_make_install()
 {
   # Install targets can invoke build rules, including Workspace's CMake
@@ -435,3 +417,21 @@ freebsd_make_install()
     ${GNUSTEP_INSTALLATION_DOMAIN:+"GNUSTEP_INSTALLATION_DOMAIN=$GNUSTEP_INSTALLATION_DOMAIN"} \
     "$MAKE_CMD" install "$@"
 }
+
+run_install()
+{
+  _install_log="${BUILD_ROOT}/install-$RANDOM.log"
+
+  if [ "$OS_ID" = "freebsd" ]; then
+    freebsd_make_install > "${_install_log}" 2>&1
+  elif [ "$DEST_DIR" != "" ];then
+    ${MAKE_CMD} install DESTDIR=${DEST_DIR} "$@" > "${_install_log}" 2>&1
+  else
+    sudo -E ${MAKE_CMD} install "$@" > "${_install_log}" 2>&1
+  fi
+  _install_status=$?
+  sed "/Nothing to be done for 'install'\./d" "${_install_log}"
+  rm -f "${_install_log}"
+  return ${_install_status}
+}
+
