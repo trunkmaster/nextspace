@@ -1,7 +1,9 @@
 #!/bin/sh
 
 . ../environment.sh
-. /etc/profile.d/nextspace.sh
+if [ "$OS_ID" != "freebsd" ]; then
+	. /etc/profile.d/nextspace.sh
+fi
 
 _PWD=`pwd`
 
