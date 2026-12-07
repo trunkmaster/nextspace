@@ -7,7 +7,6 @@ BUILD_TOOLS="
 
 # CoreFoundation
 CORE_SYSTEM_DEPS="
-    libdispatch
     libxml2
     icu
     curl

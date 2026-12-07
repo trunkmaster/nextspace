@@ -21,6 +21,19 @@ Build scripts were tested on:
 - Fedora 35, 39
 - Rocky Linux 9, Alma Linux 9 and CentOS Stream 9
 
+## Install from source on FreeBSD 15
+
+Install Git with `pkg install git`, clone the repository, and run this
+command from the checkout:
+
+```sh
+./Packaging/Sources/install-freebsd.sh
+```
+
+The installer downloads the build dependencies and sources and runs the
+eleven stages below in order. NextSpace uses `/usr/local/NextSpace` on FreeBSD.
+The installed GNUstep domains include `/Library` and `/Developer`.
+
 ## Build and install each dependency
 
 Dependencies have to be built and installed in predetermined order like this:
@@ -54,7 +67,6 @@ Before you can run NEXTSPACE, you need to make sure you install various scripts 
 $ sudo ./setup_user_home.sh
 $ ./setup_user_home.sh
 ```
-On FreeBSD, use the same configured privilege tool for the root invocation above.
 
 Note that this is "minimal" startup configuration, which uses xinitrc script to start everything up (usually invoked as part of startx). If you want to use Login.app or start Workspace in any other way, you may have to create your own configuration.
 
