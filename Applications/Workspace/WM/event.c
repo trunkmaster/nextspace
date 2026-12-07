@@ -31,6 +31,7 @@
 #include <strings.h>
 #include <time.h>
 #include <errno.h>
+#include <sys/wait.h>
 
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>

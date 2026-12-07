@@ -16,7 +16,8 @@ $(FRAMEWORK_NAME)_OBJC_FILES = $(wildcard *.m)
 # OS specific code
 # FreeBSD
 ifeq ($(findstring freebsd, $(GNUSTEP_TARGET_OS)), freebsd)
-  $(FRAMEWORK_NAME)_OBJC_FILES += $(wildcard FreeBSD/*.m)
+  # The legacy OSEFileSystem source uses an API that SystemKit no longer exports.
+  $(FRAMEWORK_NAME)_OBJC_FILES += $(filter-out FreeBSD/OSEFileSystem_FreeBSD.m,$(wildcard FreeBSD/*.m))
 endif
 
 # Linux

@@ -8,19 +8,38 @@ Each script preform the following actions:
 - download or copy sorces into build directory (BUILD_ROOT);
 - runs build and install of component;
 
-Scripts assume that you preform run inside this directory as user. Scripts use `sudo` to install build resultsa and ask you for the password when it's needed.
+Run the scripts from this directory as your regular user. On FreeBSD they
+use `doas` when available and otherwise use `sudo`. Set
+`NEXTSPACE_PRIVILEGE=doas` or `NEXTSPACE_PRIVILEGE=sudo` to select a
+configured tool explicitly. The selected tool may prompt for a password.
+An authorization failure stops the stage. When already running as root,
+the FreeBSD scripts run administrative commands directly. Linux uses `sudo`.
 
 Build scripts were tested on:
+- FreeBSD 15
 - Debian 12, Ubuntu 22.04
 - Fedora 35, 39
 - Rocky Linux 9, Alma Linux 9 and CentOS Stream 9
+
+## Install from source on FreeBSD 15
+
+Install Git with `pkg install git`, clone the repository, and run this
+command from the checkout:
+
+```sh
+./Packaging/Sources/install-freebsd.sh
+```
+
+The installer downloads the build dependencies and sources and runs the
+eleven stages below in order. NextSpace uses `/usr/local/NextSpace` on FreeBSD.
+The installed GNUstep domains include `/Library` and `/Developer`.
 
 ## Build and install each dependency
 
 Dependencies have to be built and installed in predetermined order like this:
 ```
 $ ./0_build_libdispatch.sh
-$ ./1_build_licorefoundation.sh
+$ ./1_build_libcorefoundation.sh
 $ ./2_build_libobjc2.sh
 $ ./3_build_core.sh
 $ ./3_build_tools-make.sh
@@ -48,6 +67,7 @@ Before you can run NEXTSPACE, you need to make sure you install various scripts 
 $ sudo ./setup_user_home.sh
 $ ./setup_user_home.sh
 ```
+
 Note that this is "minimal" startup configuration, which uses xinitrc script to start everything up (usually invoked as part of startx). If you want to use Login.app or start Workspace in any other way, you may have to create your own configuration.
 
 User home directory profile consists of the following components:

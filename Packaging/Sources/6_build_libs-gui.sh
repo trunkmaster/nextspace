@@ -2,7 +2,9 @@
 
 . ../environment.sh
 . /Developer/Makefiles/GNUstep.sh
-. /etc/profile.d/nextspace.sh
+if [ "$OS_ID" != "freebsd" ]; then
+	. /etc/profile.d/nextspace.sh
+fi
 
 #----------------------------------------
 # Install package dependecies
@@ -84,10 +86,12 @@ $CP_CMD ${SOURCES_DIR}/GlobalDefaults.plist $DEST_DIR/Library/Preferences || exi
 #----------------------------------------
 # Install services
 #----------------------------------------
-$CP_CMD ${SOURCES_DIR}/gpbs.service $DEST_DIR/usr/NextSpace/lib/systemd || exit 1
-
-if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ]; then
-	sudo ldconfig
-	sudo systemctl daemon-reload || exit 1
-	systemctl status gpbs || sudo systemctl enable /usr/NextSpace/lib/systemd/gpbs.service;
+if [ ${OS_ID} != "freebsd" ]; then
+	$CP_CMD ${SOURCES_DIR}/gpbs.service $DEST_DIR${NEXTSPACE_PREFIX}/lib/systemd || exit 1
+	if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ]; then
+		sudo ldconfig
+		sudo systemctl daemon-reload || exit 1
+		systemctl status gpbs || sudo systemctl enable ${NEXTSPACE_PREFIX}/lib/systemd/gpbs.service;
+	fi
 fi
+
