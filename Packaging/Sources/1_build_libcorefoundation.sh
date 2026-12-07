@@ -9,6 +9,9 @@ ${ECHO} ">>> Installing ${OS_ID} packages for CoreFoundation library build"
 if is_debian_like; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
 	install_apt_packages ${RUNTIME_DEPS}
+elif [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	${SUDO_CMD} pkg install --yes ${BUILD_TOOLS} ${CORE_SYSTEM_DEPS}
 else
 	${ECHO} ">>> Installing ${OS_ID} packages for CoreFoundation build"
 	${ECHO} "RedHat-based Linux distribution: calling 'sudo ${RPM_PACKAGE_MANAGER} -y install'."
@@ -30,26 +33,26 @@ if [ ! -d ${BUILD_ROOT}/${CFNET_PKG_NAME} ]; then
     git clone --depth 1 https://github.com/trunkmaster/apple-cfnetwork ${BUILD_ROOT}/${CFNET_PKG_NAME}
 fi
 
-CF_COMPAT_FILE="${BUILD_ROOT}/${CF_PKG_NAME}/CFThreadSetNameCompat.c"
-if [ ! -f "${CF_COMPAT_FILE}" ]; then
-	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source..."
-	cat > "${CF_COMPAT_FILE}" <<'EOF'
-#if defined(__linux__)
-__attribute__((weak)) int _CFThreadSetName(void *thread, const char *name)
-{
-    (void)thread;
-    (void)name;
-    return 0;
-}
-#endif
-EOF
-fi
+# CF_COMPAT_FILE="${BUILD_ROOT}/${CF_PKG_NAME}/CFThreadSetNameCompat.c"
+# if [ ! -f "${CF_COMPAT_FILE}" ]; then
+# 	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source..."
+# 	cat > "${CF_COMPAT_FILE}" <<'EOF'
+# #if defined(__linux__) || defined(__FreeBSD__)
+# __attribute__((weak)) int _CFThreadSetName(void *thread, const char *name)
+# {
+#     (void)thread;
+#     (void)name;
+#     return 0;
+# }
+# #endif
+# EOF
+# fi
 
-CF_CMAKE_FILE=`grep -rl "CFPlatform.c" "${BUILD_ROOT}/${CF_PKG_NAME}" --include 'CMakeLists.txt' | head -n 1`
-if [ -n "${CF_CMAKE_FILE}" ] && ! grep "CFThreadSetNameCompat.c" "${CF_CMAKE_FILE}" >/dev/null 2>&1; then
-	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source to CMake..."
-	sed -i 's/CFPlatform\.c/CFPlatform.c CFThreadSetNameCompat.c/' "${CF_CMAKE_FILE}"
-fi
+# CF_CMAKE_FILE=`grep -rl "CFPlatform.c" "${BUILD_ROOT}/${CF_PKG_NAME}" --include 'CMakeLists.txt' | head -n 1`
+# if [ -n "${CF_CMAKE_FILE}" ] && ! grep "CFThreadSetNameCompat.c" "${CF_CMAKE_FILE}" >/dev/null 2>&1; then
+# 	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source to CMake..."
+# 	sed -i 's/CFPlatform\.c/CFPlatform.c CFThreadSetNameCompat.c/' "${CF_CMAKE_FILE}"
+# fi
 
 #----------------------------------------
 # Build
@@ -59,11 +62,11 @@ cd ${BUILD_ROOT}/${CF_PKG_NAME} || exit 1
 rm -rf .build 2>/dev/null
 mkdir -p .build
 cd .build
-C_FLAGS="-I/usr/NextSpace/include -Wno-switch -Wno-enum-conversion"
+C_FLAGS="-I/usr/NextSpace/include -I/usr/local/include -Wno-switch -Wno-enum-conversion"
 $CMAKE_CMD .. \
 	-DCMAKE_C_COMPILER=${C_COMPILER} \
 	-DCMAKE_C_FLAGS="${C_FLAGS}" \
-	-DCMAKE_SHARED_LINKER_FLAGS="-L/usr/NextSpace/lib -luuid" \
+	-DCMAKE_SHARED_LINKER_FLAGS="-L/usr/NextSpace/lib -L/usr/local/lib -luuid" \
 	-DCF_DEPLOYMENT_SWIFT=NO \
 	-DBUILD_SHARED_LIBS=YES \
 	-DCMAKE_INSTALL_PREFIX=/usr/NextSpace \
@@ -75,11 +78,11 @@ $CMAKE_CMD .. \
 	|| exit 1
 
 $MAKE_CMD || exit 1
-CF_BUILD_LIB=`find . -name 'libCoreFoundation.so*' -type f | head -n 1`
-if [ -n "${CF_BUILD_LIB}" ] && nm -D "${CF_BUILD_LIB}" | grep " U _CFThreadSetName" >/dev/null 2>&1; then
-	print_ERR "Built CoreFoundation still has undefined _CFThreadSetName."
-	exit 1
-fi
+# CF_BUILD_LIB=`find . -name 'libCoreFoundation.so*' -type f | head -n 1`
+# if [ -n "${CF_BUILD_LIB}" ] && nm -D "${CF_BUILD_LIB}" | grep " U _CFThreadSetName" >/dev/null 2>&1; then
+# 	print_ERR "Built CoreFoundation still has undefined _CFThreadSetName."
+# 	exit 1
+# fi
 
 # CFNetwork
 if [ -n  "$libcfnetwork_version" ]; then

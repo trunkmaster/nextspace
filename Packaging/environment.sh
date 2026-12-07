@@ -44,9 +44,9 @@ if [ ${OS_ID} = "freebsd" ]; then
   libdispatch_version=5.10.1
 else
   libdispatch_version=6.0.2
+  libcfnetwork_version=129.20
 fi
 libcorefoundation_version=5.9.2
-libcfnetwork_version=129.20
 # GNUstep
 libobjc2_version=2.2.1
 gnustep_make_version=2_9_2
