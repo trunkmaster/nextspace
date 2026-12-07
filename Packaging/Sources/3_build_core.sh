@@ -5,11 +5,13 @@
 #----------------------------------------
 # Install package dependecies
 #----------------------------------------
-if is_debian_like; then
-	install_apt_packages ${RUNTIME_RUN_DEPS} ${GNUSTEP_MAKE_DEPS}
-else
-	SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/nextspace-core.spec
-	install_rpm_spec_requires "${SPEC_FILE}" "libobjc2" "libdispatch" "nextspace-core" "git" "clang"
+if [ ${OS_ID} != "freebsd" ]; then
+	if is_debian_like; then
+		install_apt_packages ${RUNTIME_RUN_DEPS} ${GNUSTEP_MAKE_DEPS}
+	else
+		SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/nextspace-core.spec
+		install_rpm_spec_requires "${SPEC_FILE}" "libobjc2" "libdispatch" "nextspace-core" "git" "clang"
+	fi
 fi
 
 #----------------------------------------
@@ -41,6 +43,8 @@ if [ -f "${CORE_SOURCES}/etc/ld.so.conf.d/nextspace.conf" ]; then
 		$MKDIR_CMD -v $DEST_DIR/etc/ld.so.conf.d
 	fi
 	$CP_CMD -v "${CORE_SOURCES}/etc/ld.so.conf.d/nextspace.conf" $DEST_DIR/etc/ld.so.conf.d/
+	$MKDIR_CMD /Library/Libraries
+	$MKDIR_CMD /Developer/Libraries
 	refresh_ldconfig
 fi
 
@@ -115,4 +119,6 @@ if [ -d "${CORE_SOURCES}/usr/share" ]; then
 fi
 
 # Set the NEXTSPACE theme as the default for Plymouth on live systems.
-configure_plymouth_theme nextspace || exit 1
+if [ ${OS_ID} != "freebsd" ]; then
+	configure_plymouth_theme nextspace || exit 1
+fi
