@@ -172,7 +172,7 @@ else
 fi
 
 # Linker
-if is_debian_like || [ ${OS_ID} != "freebsd" ]; then
+if is_debian_like || [ ${OS_ID} = "freebsd" ]; then
   LD_GOLD_FLAG=""
   if [ -x /usr/bin/ld.gold ]; then
     LD_GOLD_FLAG="-fuse-ld=/usr/bin/ld.gold"
