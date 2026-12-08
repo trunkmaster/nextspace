@@ -106,7 +106,7 @@ if [ -n  "$libcfnetwork_version" ]; then
 		-DCMAKE_BUILD_TYPE=Debug
 	$MAKE_CMD || exit 1
 fi
-return
+
 #----------------------------------------
 # Install
 #----------------------------------------
