@@ -6,9 +6,12 @@
 #----------------------------------------
 # Install package dependecies
 #----------------------------------------
-if is_debian_like; then
-	${ECHO} ">>> Installing packages for GNUstep GUI Backend build"
-	install_apt_packages ${BACK_ART_DEPS}
+${ECHO} ">>> Installing ${OS_ID} packages for GNUstep GUI Backend build"
+if [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	$SUDO_CMD pkg install --yes --quiet ${BACK_ART_DEPS} || exit 1
+elif is_debian_like; then
+	install_apt_packages ${BACK_ART_DEPS} || exit 1
 fi
 
 #----------------------------------------

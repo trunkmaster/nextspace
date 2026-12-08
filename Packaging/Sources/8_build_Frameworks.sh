@@ -7,7 +7,10 @@
 # Install package dependecies
 #----------------------------------------
 ${ECHO} ">>> Installing ${OS_ID} packages for NextSpace frameworks build"
-if is_debian_like; then
+if [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	$SUDO_CMD pkg install --yes --quiet ${FRAMEWORKS_DEPS} || exit 1
+elif is_debian_like; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
 	install_apt_packages ${FRAMEWORKS_BUILD_DEPS}
 	install_apt_packages ${FRAMEWORKS_RUN_DEPS}
@@ -38,8 +41,12 @@ $MAKE_CMD || exit 1
 #----------------------------------------
 # Install
 #----------------------------------------
-run_install
+run_install || exit 1
 if [ "$DEST_DIR" = "" ]; then
 	refresh_ldconfig
-	$LN_CMD /usr/NextSpace/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /etc/fonts/conf.d/25-nextspace-fonts.conf
+	if [ ${OS_ID} = "freebsd" ]; then
+		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /usr/local/etc/fonts/conf.d/25-nextspace-fonts.conf || exit 1
+	else
+		$LN_CMD ${NEXTSPACE_PREFIX}/Frameworks/DesktopKit.framework/Resources/25-nextspace-fonts.conf /etc/fonts/conf.d/25-nextspace-fonts.conf || exit 1
+	fi
 fi

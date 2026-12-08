@@ -7,9 +7,12 @@
 #----------------------------------------
 # Install package dependecies
 #----------------------------------------
-if is_debian_like; then
-  	${ECHO} ">>> Installing packages for GNUstep GUI (AppKit) build"
-	install_apt_packages ${GNUSTEP_GUI_DEPS}
+${ECHO} ">>> Installing ${OS_ID} packages for GNUstep GUI (AppKit) build"
+if [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	$SUDO_CMD pkg install --yes --quiet ${GNUSTEP_GUI_DEPS} || exit 1
+elif is_debian_like; then
+	install_apt_packages ${GNUSTEP_GUI_DEPS} || exit 1
 fi
 
 #----------------------------------------
@@ -82,10 +85,12 @@ $CP_CMD ${SOURCES_DIR}/GlobalDefaults.plist $DEST_DIR/Library/Preferences || exi
 #----------------------------------------
 # Install services
 #----------------------------------------
-$CP_CMD ${SOURCES_DIR}/gpbs.service $DEST_DIR/usr/NextSpace/lib/systemd || exit 1
+if [ ${OS_ID} != "freebsd" ]; then
+	$CP_CMD ${SOURCES_DIR}/gpbs.service $DEST_DIR/usr/NextSpace/lib/systemd || exit 1
 
-if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
-	refresh_ldconfig
-	reload_systemd_if_live
-	enable_service_once gpbs /usr/NextSpace/lib/systemd/gpbs.service
+	if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
+		refresh_ldconfig
+		reload_systemd_if_live
+		enable_service_once gpbs /usr/NextSpace/lib/systemd/gpbs.service
+	fi
 fi

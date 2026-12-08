@@ -90,7 +90,7 @@ static void _stream_resumed(pa_stream *stream, int success, void *sndStream)
 {
   pa_sample_spec sample_spec;
   pa_proplist    *proplist;
-  char           *stream_media_role;
+  char           *stream_media_role = NULL;
 
   if ((self = [super init]) == nil)
     return nil;
