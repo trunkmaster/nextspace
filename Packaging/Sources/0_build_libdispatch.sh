@@ -54,7 +54,10 @@ elif [ ${OS_ID} = "freebsd" ]; then
 	# Match dispatch's public ABI major (project VERSION 1.3), including existing
 	# FreeBSD consumers linked against libdispatch.so.1. Never rename a symlink
 	# over its missing target as the old postinstall did.
-	printf '\nset_target_properties(dispatch PROPERTIES VERSION 1.3 SOVERSION 1)\n' >> "/src/CMakeLists.txt"
+	dispatch_abi="set_target_properties(dispatch PROPERTIES VERSION 1.3 SOVERSION 1)"
+	if ! grep -Fqx "$dispatch_abi" src/CMakeLists.txt; then
+		printf '\n%s\n' "$dispatch_abi" >> src/CMakeLists.txt || exit 1
+	fi
 fi
 rm -rf _build 2>/dev/null
 mkdir -p _build
