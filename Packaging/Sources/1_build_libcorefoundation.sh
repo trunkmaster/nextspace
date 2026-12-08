@@ -33,26 +33,27 @@ if [ ! -d ${BUILD_ROOT}/${CFNET_PKG_NAME} ]; then
     git clone --depth 1 https://github.com/trunkmaster/apple-cfnetwork ${BUILD_ROOT}/${CFNET_PKG_NAME}
 fi
 
-# CF_COMPAT_FILE="${BUILD_ROOT}/${CF_PKG_NAME}/CFThreadSetNameCompat.c"
-# if [ ! -f "${CF_COMPAT_FILE}" ]; then
-# 	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source..."
-# 	cat > "${CF_COMPAT_FILE}" <<'EOF'
-# #if defined(__linux__) || defined(__FreeBSD__)
-# __attribute__((weak)) int _CFThreadSetName(void *thread, const char *name)
-# {
-#     (void)thread;
-#     (void)name;
-#     return 0;
-# }
-# #endif
-# EOF
-# fi
+# _CFThreadSetName workaround
+CF_COMPAT_FILE="${BUILD_ROOT}/${CF_PKG_NAME}/CFThreadSetNameCompat.c"
+if [ ! -f "${CF_COMPAT_FILE}" ]; then
+	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source..."
+	cat > "${CF_COMPAT_FILE}" <<'EOF'
+#if defined(__linux__) || defined(__FreeBSD__)
+__attribute__((weak)) int _CFThreadSetName(void *thread, const char *name)
+{
+    (void)thread;
+    (void)name;
+    return 0;
+}
+#endif
+EOF
+fi
 
-# CF_CMAKE_FILE=`grep -rl "CFPlatform.c" "${BUILD_ROOT}/${CF_PKG_NAME}" --include 'CMakeLists.txt' | head -n 1`
-# if [ -n "${CF_CMAKE_FILE}" ] && ! grep "CFThreadSetNameCompat.c" "${CF_CMAKE_FILE}" >/dev/null 2>&1; then
-# 	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source to CMake..."
-# 	sed -i 's/CFPlatform\.c/CFPlatform.c CFThreadSetNameCompat.c/' "${CF_CMAKE_FILE}"
-# fi
+CF_CMAKE_FILE=`grep -rl "CFPlatform.c" "${BUILD_ROOT}/${CF_PKG_NAME}" --include 'CMakeLists.txt' | head -n 1`
+if [ -n "${CF_CMAKE_FILE}" ] && ! grep "CFThreadSetNameCompat.c" "${CF_CMAKE_FILE}" >/dev/null 2>&1; then
+	${ECHO} "Adding CoreFoundation _CFThreadSetName compatibility source to CMake..."
+	sed -i 's/CFPlatform\.c/CFPlatform.c CFThreadSetNameCompat.c/' "${CF_CMAKE_FILE}"
+fi
 
 #----------------------------------------
 # Build
@@ -105,7 +106,7 @@ if [ -n  "$libcfnetwork_version" ]; then
 		-DCMAKE_BUILD_TYPE=Debug
 	$MAKE_CMD || exit 1
 fi
-
+return
 #----------------------------------------
 # Install
 #----------------------------------------
