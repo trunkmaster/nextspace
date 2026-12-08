@@ -9,15 +9,18 @@ _PWD=`pwd`
 # Install package dependecies
 #----------------------------------------
 ${ECHO} ">>> Installing ${OS_ID} packages for NextSpace applications build"
-if is_debian_like; then
+if [ ${OS_ID} = "freebsd" ]; then
+	${ECHO} "FreeBSD: calling 'pkg install'..."
+	$SUDO_CMD pkg install --yes --quiet ${APPLICATIONS_DEPS} || exit 1
+elif is_debian_like; then
 	${ECHO} "Debian-based Linux distribution: calling 'apt-get install'."
-	install_apt_packages ${APPS_BUILD_DEPS}
-	install_apt_packages ${APPS_RUN_DEPS}
+	install_apt_packages ${APPS_BUILD_DEPS} || exit 1
+	install_apt_packages ${APPS_RUN_DEPS} || exit 1
 else
 	${ECHO} "RedHat-based Linux distribution: calling 'sudo ${RPM_PACKAGE_MANAGER} -y install'."
 	SPEC_FILE=${PROJECT_DIR}/Packaging/RedHat/SPECS/nextspace-applications.spec
-	install_rpm_spec_buildrequires "${SPEC_FILE}" "nextspace" "corefoundation"
-	install_rpm_spec_requires "${SPEC_FILE}" "corefoundation" "nextspace"
+	install_rpm_spec_buildrequires "${SPEC_FILE}" "nextspace" "corefoundation" || exit 1
+	install_rpm_spec_requires "${SPEC_FILE}" "corefoundation" "nextspace" || exit 1
 fi
 
 #----------------------------------------
@@ -55,20 +58,20 @@ cd ${GORM_BUILD_DIR}
 tar zxf ${SOURCES_DIR}/Libraries/gnustep/gorm-images.tar.gz
 patch -p1 < ${SOURCES_DIR}/Libraries/gnustep/gorm.patch
 $MAKE_CMD
-run_install || exit
+run_install || exit 1
 
 cd ${PC_BUILD_DIR}
 tar zxf ${SOURCES_DIR}/Libraries/gnustep/projectcenter-images.tar.gz
 patch -p1 < ${SOURCES_DIR}/Libraries/gnustep/pc.patch
 $MAKE_CMD
-run_install || exit
+run_install || exit 1
 
 refresh_ldconfig
 
 #----------------------------------------
 # Post install
 #----------------------------------------
-if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
+if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" && [ ${OS_ID} != "freebsd"] ]; then
 	# Login
 	systemctl --quiet is-active loginwindow.service
 	if [ $? -eq 0 ];then
@@ -91,7 +94,7 @@ if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" 
 				sudo systemctl disable display-manager.service
 			fi
 			${ECHO} "Setting up Login window service..."
-			sudo systemctl enable /usr/NextSpace/lib/systemd/loginwindow.service
+			sudo systemctl enable ${NEXTSPACE_PREFIX}/lib/systemd/loginwindow.service
 			sudo systemctl set-default graphical.target
 		fi
 	fi
