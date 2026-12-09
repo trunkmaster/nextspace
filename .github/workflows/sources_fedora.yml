@@ -1,4 +1,4 @@
-name: Fedora 43
+name: Fedora 44
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    container: amd64/fedora:43
+    container: amd64/fedora:44
 
     steps:
     - uses: actions/checkout@v3
