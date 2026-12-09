@@ -31,14 +31,14 @@ APP_BUILD_DIR=${BUILD_ROOT}/Applications
 GORM_BUILD_DIR=${BUILD_ROOT}/gorm-${gorm_version}
 PC_BUILD_DIR=${BUILD_ROOT}/projectcenter-${projectcenter_version}
 
-copy_clean_build_tree "${SOURCES_DIR}/Applications" "${APP_BUILD_DIR}"
+copy_clean_build_tree "${SOURCES_DIR}/Applications" "${APP_BUILD_DIR}" || exit 1
 
 # GORM
-rm -rf "${GORM_BUILD_DIR}" 2>/dev/null
+${SUDO_CMD} ${RM_CMD} -rf "${GORM_BUILD_DIR}" 2>/dev/null
 git_remote_archive https://github.com/gnustep/apps-gorm ${GORM_BUILD_DIR} gorm-${gorm_version}
 
 # ProjectCenter
-rm -rf "${PC_BUILD_DIR}" 2>/dev/null
+${SUDO_CMD} ${RM_CMD} rm -rf "${PC_BUILD_DIR}" 2>/dev/null
 git_remote_archive https://github.com/gnustep/apps-projectcenter ${PC_BUILD_DIR} projectcenter-${projectcenter_version}
 
 #----------------------------------------
@@ -71,7 +71,7 @@ refresh_ldconfig
 #----------------------------------------
 # Post install
 #----------------------------------------
-if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" && [ ${OS_ID} != "freebsd"] ]; then
+if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ] && [ ${OS_ID} != "freebsd" ]; then
 	# Login
 	systemctl --quiet is-active loginwindow.service
 	if [ $? -eq 0 ];then
