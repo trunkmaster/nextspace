@@ -121,7 +121,7 @@ copy_clean_build_tree()
   build_dir=$2
 
   if [ -d "${build_dir}" ]; then
-    rm -rf "${build_dir}" || exit 1
+    ${SUDO_CMD} rm -rf "${build_dir}" || exit 1
   fi
   cp -R "${source_dir}" "${BUILD_ROOT}" || exit 1
 }
