@@ -1,4 +1,4 @@
-﻿{
+{
   type = Preferences;
   mode = Display;
   class = DisplayPrefs;
