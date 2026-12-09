@@ -26,16 +26,20 @@ fi
 GIT_PKG_NAME=libs-base-base-${gnustep_base_version}
 
 if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
-	download_tarball_once \
-		"https://github.com/gnustep/libs-base/archive/base-${gnustep_base_version}.tar.gz" \
-		"${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz" \
-		"${BUILD_ROOT}/${GIT_PKG_NAME}"
+	# download_tarball_once \
+	# 	"https://github.com/gnustep/libs-base/archive/base-${gnustep_base_version}.tar.gz" \
+	# 	"${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz" \
+	# 	"${BUILD_ROOT}/${GIT_PKG_NAME}"
+		git_remote_archive https://github.com/gnustep/libs-base ${BUILD_ROOT}/${GIT_PKG_NAME} ${GIT_PKG_NAME}
 fi
 
 #----------------------------------------
 # Build
 #----------------------------------------
 cd ${BUILD_ROOT}/${GIT_PKG_NAME} || exit 1
+git checkout base-1_31_1
+# https://github.com/gnustep/libs-base/issues/589
+git cherry-pick bace6f54fd5fb882cb3adc79c87cc82d5c6d9c70
 if [ -d obj ]; then
 	$MAKE_CMD clean || exit 1
 fi

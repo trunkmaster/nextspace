@@ -172,19 +172,35 @@ else
 fi
 
 # Linker
-LD_GOLD_FLAG=""
-if [ -x /usr/bin/ld.gold ]; then
-  LD_GOLD_FLAG="-fuse-ld=/usr/bin/ld.gold"
-fi
-
-if command -v ld >/dev/null 2>&1; then
-  if ld -v 2>/dev/null | grep "gold" >/dev/null 2>&1; then
-    ${ECHO} "Using linker:\tGold"
+if is_debian_like || [ ${OS_ID} = "freebsd" ]; then
+  LD_GOLD_FLAG=""
+  if [ -x /usr/bin/ld.gold ]; then
+    LD_GOLD_FLAG="-fuse-ld=/usr/bin/ld.gold"
+  fi
+  if command -v ld >/dev/null 2>&1; then
+    if ld -v 2>/dev/null | grep "gold" >/dev/null 2>&1; then
+      ${ECHO} "Using linker:\tGold"
+    else
+      ${ECHO} "Using linker:\t`ld -v 2>&1 | head -n 1`"
+    fi
   else
-    ${ECHO} "Using linker:\t`ld -v 2>&1 | head -n 1`"
+    ${ECHO} "Linker not found yet; build scripts will install binutils via BUILD_TOOLS."
   fi
 else
-  ${ECHO} "Linker not found yet; build scripts will install binutils via BUILD_TOOLS."
+  ld -v | grep "gold" 2>&1 > /dev/null
+  if [ "$?" = "1" ]; then
+    ${ECHO} "Setting up Gold linker..."
+    ${SUDO_CMD} update-alternatives --install /usr/bin/ld ld /usr/bin/ld.gold 100
+    ${SUDO_CMD} update-alternatives --install /usr/bin/ld ld /usr/bin/ld.bfd 10
+    ${SUDO_CMD} update-alternatives --auto ld
+    ld -v | grep "gold" 2>&1 > /dev/null
+    if [ "$?" = "1" ]; then
+      ${ECHO} "Failed to setup Gold linker"
+      exit 1
+    fi
+  else
+    ${ECHO} "Using linker:\tGold"
+  fi
 fi
 
 # Compiler
