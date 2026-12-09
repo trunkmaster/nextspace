@@ -43,8 +43,8 @@ int la_read(unsigned long long *times)
 int la_read(unsigned long long *times)
 {
   const char *name = "kern.cp_time";
-  int cpu_states[CPUSTATES];
-  size_t nlen = sizeof cpu_states, len = nlen;
+  long cpu_states[CPUSTATES];
+  size_t nlen = sizeof(cpu_states), len = nlen;
   int err;
 
   err = sysctlbyname(name, &cpu_states, &nlen, NULL, 0);
@@ -66,7 +66,7 @@ int la_read(unsigned long long *times)
   return LA_NOERR;
 }
 
-#elif  defined( __NetBSD__ ) || defined ( __OpenBSD__)
+#elif  defined( __NetBSD__ ) || defined ( __OpenBSD__) || defined(__FreeBSD__)
 
 #include <sys/types.h>
 #include <errno.h>
