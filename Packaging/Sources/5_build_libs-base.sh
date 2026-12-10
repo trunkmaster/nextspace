@@ -57,9 +57,9 @@ cd ${_PWD}
 #----------------------------------------
 SOURCES_DIR=${PROJECT_DIR}/Libraries/gnustep
 
+$MKDIR_CMD ${DEST_DIR}${NEXTSPACE_PREFIX}/etc
+$CP_CMD ${SOURCES_DIR}/gdomap.interfaces ${DEST_DIR}${NEXTSPACE_PREFIX}/etc/
 if [ "${OS_ID}" != "freebsd" ]; then
-	$MKDIR_CMD ${DEST_DIR}/usr/NextSpace/etc
-	$CP_CMD ${SOURCES_DIR}/gdomap.interfaces ${DEST_DIR}/usr/NextSpace/etc/
 	$MKDIR_CMD ${DEST_DIR}/usr/NextSpace/lib/systemd
 	$CP_CMD ${SOURCES_DIR}/gdomap.service ${DEST_DIR}/usr/NextSpace/lib/systemd
 	$CP_CMD ${SOURCES_DIR}/gdnc.service ${DEST_DIR}/usr/NextSpace/lib/systemd
