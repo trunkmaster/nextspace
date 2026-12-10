@@ -85,26 +85,57 @@ fi
 #----------------------------------------
 
 ### CoreFoundation
-cd ${BUILD_ROOT}/${CF_PKG_NAME}/.build || exit 1
-run_install
-
+cd "${BUILD_ROOT}/${CF_PKG_NAME}/.build" || exit 1
 CF_DIR=${DEST_DIR}${NEXTSPACE_PREFIX}/Frameworks/CoreFoundation.framework
+ver=${libcorefoundation_version}
+version_headers=${CF_DIR}/Versions/${ver}/Headers
 
-$MKDIR_CMD ${CF_DIR}/Versions/${libcorefoundation_version}
-cd $CF_DIR
-# Headers
-$MV_CMD Headers Versions/${libcorefoundation_version}
-$LN_CMD Versions/Current/Headers Headers
-cd Versions
-$LN_CMD ${libcorefoundation_version} Current
-cd ..
+if [ "$OS_ID" = freebsd ] && [ -L "${CF_DIR}/Headers" ] &&
+    ! [ "${CF_DIR}/Headers" -ef "$version_headers" ]; then
+    # Keep CMake from writing through an alias to an earlier version.
+    $RM_CMD -f "${CF_DIR}/Headers" || exit 1
+fi
+if [ "$OS_ID" = freebsd ] && [ -n "$DEST_DIR" ]; then
+    "$MAKE_CMD" install "DESTDIR=$DEST_DIR" || exit 1
+else
+    run_install || exit 1
+fi
+
+$MKDIR_CMD "${CF_DIR}/Versions/${ver}" || exit 1
+cd "$CF_DIR" || exit 1
+
+# On a FreeBSD reinstall, CMake installs through the existing Headers alias.
+# Moving the alias would try to replace the directory it points to.
+if [ "$OS_ID" = freebsd ] && [ -L Headers ]; then
+    if ! [ Headers -ef "$version_headers" ] || [ ! -f Headers/CoreFoundation.h ]; then
+        echo "CoreFoundation headers are missing from $version_headers" >&2
+        exit 1
+    fi
+else
+    if [ "$OS_ID" = freebsd ]; then
+        [ -f Headers/CoreFoundation.h ] || exit 1
+        $RM_CMD -rf "$version_headers" || exit 1
+    fi
+    $MV_CMD Headers "Versions/${ver}" || exit 1
+    $LN_CMD Versions/Current/Headers Headers || exit 1
+fi
+
+cd Versions || exit 1
+# Replace Current itself when it is already a symlink to a directory.
+$LN_CMD -n "$ver" Current || exit 1
+if [ "$OS_ID" = freebsd ] && [ -L "$ver/$ver" ] &&
+    [ "$(readlink "$ver/$ver")" = "$ver" ]; then
+    # A previous reinstall may have followed Current and left this link.
+    $RM_CMD -f "$ver/$ver" || exit 1
+fi
+cd .. || exit 1
 # Libraries
-$MV_CMD libCoreFoundation.so* Versions/${libcorefoundation_version}
-$LN_CMD Versions/Current/libCoreFoundation.so.${libcorefoundation_version} libCoreFoundation.so
-$LN_CMD Versions/Current/libCoreFoundation.so.${libcorefoundation_version} CoreFoundation
-cd ../../lib
-$RM_CMD libCoreFoundation.so*
-$LN_CMD ../Frameworks/CoreFoundation.framework/Versions/${libcorefoundation_version}/libCoreFoundation.so* ./
+$MV_CMD libCoreFoundation.so* "Versions/${ver}" || exit 1
+$LN_CMD "Versions/Current/libCoreFoundation.so.${ver}" libCoreFoundation.so || exit 1
+$LN_CMD "Versions/Current/libCoreFoundation.so.${ver}" CoreFoundation || exit 1
+cd ../../lib || exit 1
+$RM_CMD libCoreFoundation.so* || exit 1
+$LN_CMD "../Frameworks/CoreFoundation.framework/Versions/${ver}"/libCoreFoundation.so* ./ || exit 1
 
 ### CFNetwork
 if [ -n  "$libcfnetwork_version" ]; then
