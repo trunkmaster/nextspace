@@ -1,0 +1,32 @@
+#!/bin/sh
+# Add the following lines to /etc/rc.conf to enable NEXTSPACE Login Window:
+#
+# loginwindow_enable="YES"
+#
+
+# PROVIDE: loginwindow
+# REQUIRE: tmp var_run cleanvar FILESYSTEMS LOGIN gdomap gdnc
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+export PATH=/Library/bin:/usr/local/NextSpace/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+
+name="loginwindow"
+rcvar=loginwindow_enable
+
+load_rc_config ${name}
+
+: ${loginwindow_enable:="NO"}
+
+#sleep 1 # FIXME: Find a way without this
+command="/usr/sbin/daemon"
+procname="/usr/local/NextSpace/Apps/Login.app/Login"
+pidfile="/var/run/${name}.pid"
+logfile="/var/log/loginwindow.log"
+rm -f ${logfile}
+touch ${logfile}
+chmod 644 ${logfile}
+command_args="-r -f -o ${logfile} -p ${pidfile} ${procname} "
+
+run_rc_command "$1"

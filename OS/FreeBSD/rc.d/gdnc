@@ -1,0 +1,34 @@
+#!/bin/sh
+# GNUstep Distributed Notification Center
+# Add the following lines to /etc/rc.conf to enable NEXTSPACE Login Window:
+#
+# gdnc_enable="YES"
+#
+
+# PROVIDE: gdnc
+# REQUIRE: gdomap
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+export PATH=/usr/local/NextSpace/bin:/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+
+name="gdnc"
+rcvar=gdnc_enable
+
+: ${gdnc_enable:="NO"} 
+: ${gdnc_args="--daemon -GSPublic YES"}
+
+command="/usr/sbin/daemon"
+procname="/Library/bin/gdnc"
+
+pidfile="/var/run/${name}.pid"
+logfile="/var/log/${name}.log"
+rm -f ${logfile}
+touch ${logfile}
+chmod 644 ${logfile}
+
+command_args="-r -f -o ${logfile} -p ${pidfile} ${procname} ${gdnc_args}"
+
+load_rc_config ${name}
+run_rc_command "$1"

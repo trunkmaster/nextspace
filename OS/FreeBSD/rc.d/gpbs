@@ -1,0 +1,37 @@
+#!/bin/sh
+# Add the following lines to /etc/rc.conf to enable NEXTSPACE Login Window:
+#
+# gdomap_enable="YES"
+#
+
+# PROVIDE: gdomap
+# REQUIRE: tmp var_run cleanvar FILESYSTEMS zfs LOGIN
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin
+
+name="gdomap"
+rcvar=gdomap_enable
+
+load_rc_config ${name}
+
+: ${gdomap_enable:="NO"} 
+#: ${gdomap_flags="-p -a /usr/local/NextSpace/etc/gdomap.interfaces"}
+
+#sleep 1 # FIXME: Find a way without this
+#command="/usr/sbin/daemon"
+#procname="/Library/bin/gdomap"
+
+command="/Library/bin/gdomap"
+command_args="-p -a /usr/local/NextSpace/etc/gdomap.interfaces"
+
+#pidfile="/var/run/${name}.pid"
+#logfile="/var/log/${name}.log"
+#rm -f ${logfile}
+#touch ${logfile}
+#chmod 644 ${logfile}
+#command_args="-r -f -o ${logfile} ${procname} --pid-file=${pidfile}"
+
+run_rc_command "$1"
