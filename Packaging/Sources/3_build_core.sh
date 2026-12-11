@@ -102,7 +102,7 @@ fi
 
 # User environment
 print_H2 "User environment"
-if [ -f "${CORE_SOURCES}/etc/profile.d/nextspace.sh" ]; then
+if [ -f "${CORE_OS_SOURCES}/etc/profile.d/nextspace.sh" ]; then
 	if ! [ -d $DEST_DIR/etc/profile.d ]; then
 		$MKDIR_CMD -v $DEST_DIR/etc/profile.d  || exit 1
 	fi
