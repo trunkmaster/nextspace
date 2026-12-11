@@ -23,11 +23,4 @@ load_rc_config ${name}
 command="/Library/bin/gdomap"
 command_args="-p -a /usr/local/NextSpace/etc/gdomap.interfaces"
 
-#pidfile="/var/run/${name}.pid"
-#logfile="/var/log/${name}.log"
-#rm -f ${logfile}
-#touch ${logfile}
-#chmod 644 ${logfile}
-#command_args="-r -f -o ${logfile} ${procname} --pid-file=${pidfile}"
-
 run_rc_command "$1"
