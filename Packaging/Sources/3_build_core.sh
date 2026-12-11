@@ -44,11 +44,21 @@ fi
 
 # Linker cache
 print_H2 "Linker cache"
-
-if ! [ -d $DEST_DIR/etc/ld.so.conf.d ]; then
-	$MKDIR_CMD -v $DEST_DIR/etc/ld.so.conf.d  || exit 1
+if [ ${OS_ID} = "freebsd" ]; then
+	if ! [ -f /etc/ld-elf.so.conf.d ]; then
+		$CP_CMD -v "${CORE_SOURCES}/etc/ld-elf.so.conf" $DEST_DIR/etc/  || exit 1
+	else
+		grep NextSpace /etc/ld-elf.so.conf
+		if [ $? = 1 ];then
+			cat "${CORE_SOURCES}/etc/ld-elf.so.conf" >> $DEST_DIR/etc/ld-elf.so.conf  || exit 1
+		fi
+	fi
+else
+	if ! [ -d $DEST_DIR/etc/ld.so.conf.d ]; then
+		$MKDIR_CMD -v $DEST_DIR/etc/ld.so.conf.d  || exit 1
+	fi
+	$CP_CMD -v "${CORE_SOURCES}/etc/ld.so.conf.d/nextspace.conf" $DEST_DIR/etc/ld.so.conf.d/  || exit 1
 fi
-$CP_CMD -v "${CORE_SOURCES}/etc/ld.so.conf.d/nextspace.conf" $DEST_DIR/etc/ld.so.conf.d/  || exit 1
 
 $MKDIR_CMD /Library/Libraries  || exit 1
 $MKDIR_CMD /Developer/Libraries  || exit 1
@@ -92,7 +102,7 @@ fi
 
 # User environment
 print_H2 "User environment"
-if [ -f "${CORE_OS_SOURCES}/etc/profile.d/nextspace.sh" ]; then
+if [ -f "${CORE_SOURCES}/etc/profile.d/nextspace.sh" ]; then
 	if ! [ -d $DEST_DIR/etc/profile.d ]; then
 		$MKDIR_CMD -v $DEST_DIR/etc/profile.d  || exit 1
 	fi
@@ -100,7 +110,7 @@ if [ -f "${CORE_OS_SOURCES}/etc/profile.d/nextspace.sh" ]; then
 fi
 
 if [ -d "${CORE_OS_SOURCES}/etc/skel" ]; then
-	$ECHO "\t/etc/skel"
+	$ECHO "/etc/skel"
 	if ! [ -d $DEST_DIR/etc/skel ]; then
 		$MKDIR_CMD -v $DEST_DIR/etc/skel
 	fi
