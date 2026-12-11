@@ -106,7 +106,7 @@ if [ -f "${CORE_SOURCES}/etc/profile.d/nextspace.sh" ]; then
 	if ! [ -d $DEST_DIR/etc/profile.d ]; then
 		$MKDIR_CMD -v $DEST_DIR/etc/profile.d  || exit 1
 	fi
-	$CP_CMD -v "${CORE_SOURCES}/etc/profile.d/nextspace.sh" $DEST_DIR/etc/profile.d/  || exit 1
+	$CP_CMD -v "${CORE_OS_SOURCES}/etc/profile.d/nextspace.sh" $DEST_DIR/etc/profile.d/  || exit 1
 fi
 
 if [ -d "${CORE_OS_SOURCES}/etc/skel" ]; then

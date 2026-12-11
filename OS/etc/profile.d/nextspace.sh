@@ -1,15 +1,22 @@
 ### NextSpace additions to /etc/profile
 
+OS_TYPE=`uname`
+if [ ${OS_TYPE} = "Linux" ];then
+    export NS_PREFIX="/usr/NextSpace"
+else
+    export NS_PREFIX="/usr/local/NextSpace"
+fi
+
 #
 # Paths
 #
-NS_PATH="/usr/NextSpace/bin:/Library/bin:/usr/NextSpace/sbin:/Library/sbin"
+NS_PATH="$NS_PREFIX/bin:/Library/bin:/usr/NextSpace/sbin:/Library/sbin"
 export PATH=$NS_PATH:$PATH
-export MANPATH=:/Library/Documentation/man:/usr/NextSpace/Documentation/man
+export MANPATH=":/Library/Documentation/man:${NS_PREFIX}/Documentation/man"
 # Only user home lib dir here. Others in /etc/ld.so.conf.d/nextspace.conf
 export LD_LIBRARY_PATH="$LD_LIBRARY_PATH:$HOME/Library/Libraries"
-export GNUSTEP_PATHLIST="$HOME:/:/usr/NextSpace:/Network"
-export INFOPATH="$HOME/Library/Documentation/info:/Library/Documentation/info:/usr/NextSpace/Documentation/info"
+export GNUSTEP_PATHLIST="$HOME:/:${NS_PREFIX}:/Network"
+export INFOPATH="$HOME/Library/Documentation/info:/Library/Documentation/info:${NS_PREFIX}/Documentation/info"
 
 #
 # Localization
@@ -19,26 +26,17 @@ if [ -x /Library/bin/defaults ];then
     defaults read NSGlobalDomain "Local Time Zone" 2>&1 > /dev/null
     if [ $? -ne 0 ]; then
         echo "Updating 'Local Time Zone' preference..."
-        TZ=`/usr/bin/env -i stat --printf "%N\n" /etc/localtime |sed "s,.*-> '.*/zoneinfo/\([^']*\)',\1,"`
+        if [ ${OS_TYPE} = "Linux" ];then
+            TZ=`/usr/bin/env -i stat --printf "%N\n" /etc/localtime |sed "s,.*-> '.*/zoneinfo/\([^']*\)',\1,"`
+        else
+            TZ=`cat /var/db/zoneinfo`
+        fi
         defaults write NSGlobalDomain "Local Time Zone" $TZ
     fi
 fi
 export LC_CTYPE=$LANG
 ### NSString encoding should be determined from system locale
 #export GNUSTEP_STRING_ENCODING="NSUTF8StringEncoding"
-### LANGUAGES moved into NSLanguages in NSGlobalDomain preferences
-#export LANGUAGES="English"
-
-# CentOS 7: if Clang from SCLo was installed - setup GNUstep developer environment
-if [ -d /Developer/Makefiles ];then
-    export GNUSTEP_MAKEFILES="/Developer/Makefiles"
-    if [ -f /opt/rh/llvm-toolset-7.0/enable ];then
-        . /opt/rh/llvm-toolset-7.0/enable
-    fi
-fi
-
-# Has been used in ~/,xinitrc - remove it?
-export NS_SYSTEM="/usr/NextSpace"
 
 #
 # Log file
@@ -48,7 +46,7 @@ if [ ! -n "$UID" ];then
     export UID=`id -u`
 fi
 GS_SECURE="/tmp/GNUstepSecure"$UID
-export LOGFILE="$GS_SECURE/console.log"
+export NS_LOGFILE="$GS_SECURE/console.log"
 if [ ! -d $GS_SECURE ];then
     mkdir $GS_SECURE
     chmod 700 $GS_SECURE
