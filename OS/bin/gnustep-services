@@ -22,9 +22,9 @@ start)
 	;;  
 stop)
 	printf "Stopping GNUstep services:"
-	pkill -U $USER -9 gpbs
+	pkill  -9 -U $USER gpbs
 	printf " Pasteboard"
-	pkill -U $USER -9 gdnc
+	pkill -9 -U $USER gdnc
 	printf ", Notification Center"
 	printf ".\n"
 	;;
