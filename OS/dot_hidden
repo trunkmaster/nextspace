@@ -6,10 +6,13 @@ lib
 lib32
 libx32
 lib64
+libexec
 lost+found
 mnt
+net
 opt
 proc
+rescue
 root
 run
 sbin
@@ -18,6 +21,7 @@ sys
 tmp
 usr
 var
+entropy
 initrd.img
 initrd.img.old
 vmlinuz
