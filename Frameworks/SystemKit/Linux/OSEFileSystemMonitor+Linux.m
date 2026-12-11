@@ -55,23 +55,20 @@ NSLock              *monitorLock = nil;
   _pathFDList = [[NSMutableDictionary alloc] init];
 
   // inotify
-  if (in_fd < 0)
-    {
-      // Creates a new kernel event queue and returns a descriptor.
-      if ((in_fd = inotify_init()) < 0)
-	{
-	  NSLog(@"OSEFileSystemMonitorThread(Linux): Could not open inotify(7)"
-                " descriptor. Error: %s.\n", strerror(errno));
-	}
+  if (in_fd < 0) {
+    // Creates a new kernel event queue and returns a descriptor.
+    if ((in_fd = inotify_init()) < 0) {
+      NSLog(@"OSEFileSystemMonitorThread(Linux): Could not open inotify(7)"
+             " descriptor. Error: %s.\n",
+            strerror(errno));
     }
+  }
 
   monitorOwner = (OSEFileSystemMonitor *)[conn rootProxy];
 
   threadDict = [[NSThread currentThread] threadDictionary];
-  [threadDict setValue:[NSNumber numberWithBool:NO] 
-		forKey:@"ThreadShouldExitNow"];
-  [threadDict setValue:[NSNumber numberWithBool:NO] 
-		forKey:@"ThreadShouldCheckForEvents"];
+  [threadDict setValue:[NSNumber numberWithBool:NO] forKey:@"ThreadShouldExitNow"];
+  [threadDict setValue:[NSNumber numberWithBool:NO] forKey:@"ThreadShouldCheckForEvents"];
 
   monitorLock = [[NSLock alloc] init];
 
