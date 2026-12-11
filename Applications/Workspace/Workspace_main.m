@@ -154,6 +154,10 @@ int main(int argc, const char **argv)
     dispatch_queue_t window_manager_q = dispatch_queue_create("ns.workspace.wm",
                                                               DISPATCH_QUEUE_CONCURRENT);
 
+    /* Initialize NSTask before wStartUp() so Workspace can chain
+     * Foundation's SIGCHLD handler after it installs its own. */
+    [NSTask class];
+
     //--- Initialize Window Manager
     fprintf(stderr, "=== Initializing Window Manager ===\n");
     dispatch_sync(window_manager_q, ^{
