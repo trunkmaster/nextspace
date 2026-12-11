@@ -38,6 +38,10 @@ export LC_CTYPE=$LANG
 ### NSString encoding should be determined from system locale
 #export GNUSTEP_STRING_ENCODING="NSUTF8StringEncoding"
 
+if [ -d /Developer/Makefiles ];then
+    export GNUSTEP_MAKEFILES="/Developer/Makefiles"
+fi
+
 #
 # Log file
 #
