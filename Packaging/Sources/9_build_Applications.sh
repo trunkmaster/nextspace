@@ -71,42 +71,48 @@ refresh_ldconfig
 #----------------------------------------
 # Post install
 #----------------------------------------
-if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ] && [ "$OS_ID" != "freebsd" ]; then
-# Login
-	systemctl --quiet is-active loginwindow.service
-	if [ $? -eq 0 ];then
-		${ECHO} "A Login panel is already running: refresh systemd unit info."
-		sudo systemctl daemon-reload
+if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
+	if [ "${OS_ID}" = "freebsd" ]; then
+		# Login
+		$CP_CMD ${PROJECT_DIR}/OS/FreeBSD/rc.d/loginwindow ${DEST_DIR}/usr/local/etc/rc.d/
+		${SUDO_CMD} service loginwindow enable
 	else
-		print_H2 "Setting up Login window service to run at system startup..."
-		systemctl --quiet is-active display-manager.service
+		# Login
+		systemctl --quiet is-active loginwindow.service
 		if [ $? -eq 0 ];then
-			if [ -z $DISPLAY ];then
-				print_H2 "A session manager is already running: we must stop it now."
-				sudo systemctl stop display-manager.service
-			else
-				print_H1 "You're in graphical session.\nTo enable Login panel you need to execute the following commands in console:\n  $ sudo systemctl stop display-manager.service\n  $ sudo systemctl enable /usr/NextSpace/lib/systemd/loginwindow.service"
-			fi
+			${ECHO} "A Login panel is already running: refresh systemd unit info."
+			sudo systemctl daemon-reload
 		else
-			systemctl --quiet is-enabled display-manager.service
+			print_H2 "Setting up Login window service to run at system startup..."
+			systemctl --quiet is-active display-manager.service
 			if [ $? -eq 0 ];then
-				print_H2 "A session manager is already set: we must disable it now."
-				sudo systemctl disable display-manager.service
+				if [ -z $DISPLAY ];then
+					print_H2 "A session manager is already running: we must stop it now."
+					sudo systemctl stop display-manager.service
+				else
+					print_H1 "You're in graphical session.\nTo enable Login panel you need to execute the following commands in console:\n  $ sudo systemctl stop display-manager.service\n  $ sudo systemctl enable /usr/NextSpace/lib/systemd/loginwindow.service"
+				fi
+			else
+				systemctl --quiet is-enabled display-manager.service
+				if [ $? -eq 0 ];then
+					print_H2 "A session manager is already set: we must disable it now."
+					sudo systemctl disable display-manager.service
+				fi
+				${ECHO} "Setting up Login window service..."
+				sudo systemctl enable ${NEXTSPACE_PREFIX}/lib/systemd/loginwindow.service
+				sudo systemctl set-default graphical.target
 			fi
-			${ECHO} "Setting up Login window service..."
-			sudo systemctl enable ${NEXTSPACE_PREFIX}/lib/systemd/loginwindow.service
-			sudo systemctl set-default graphical.target
 		fi
-	fi
 
-	# SELinux
-	if [ -f /etc/selinux/config ]; then
-		SELINUX_STATE=`grep "^SELINUX=.*" /etc/selinux/config | awk -F= '{print $2}'`
-		if [ "${SELINUX_STATE}" != "disabled" ]; then
-			${ECHO_N} "SELinux enabled - dissabling it..."
-			sudo sed -i -e ' s/SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
-			${ECHO} "done"
-			${ECHO} "Please reboot to apply changes."
+		# SELinux
+		if [ -f /etc/selinux/config ]; then
+			SELINUX_STATE=`grep "^SELINUX=.*" /etc/selinux/config | awk -F= '{print $2}'`
+			if [ "${SELINUX_STATE}" != "disabled" ]; then
+				${ECHO_N} "SELinux enabled - dissabling it..."
+				sudo sed -i -e ' s/SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
+				${ECHO} "done"
+				${ECHO} "Please reboot to apply changes."
+			fi
 		fi
 	fi
 
