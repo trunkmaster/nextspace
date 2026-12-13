@@ -387,51 +387,32 @@ char *flags_to_string(int flags)
                   __func__, event_data[i].ident, event_data[i].filter, event_data[i].flags,
                   [flagsString cString], event_data[i].data, [pathString cString], opsList);
 
-      // Key events by their watch descriptor. Each payload carries the operation
-      // names and the watched path and its last component when available.
-      NSMutableDictionary *eventList = [[NSMutableDictionary alloc] init];
-      NSMutableDictionary *eventInfo = nil;
-      NSString *path = (NSString *)event_data[i].udata;
-      NSString *file = [path lastPathComponent];
-      NSString *watchDescriptor = [NSString stringWithFormat:@"%lu", event_data[i].ident];
-      NSArray *operations = nil, *existingOperations = nil;
-
-      if ((eventInfo = [eventList objectForKey:watchDescriptor]) != nil) {
-        existingOperations = [eventInfo objectForKey:@"Operations"];
-      } else {
-        eventInfo = [NSMutableDictionary new];
+      // EVFILT_VNODE reports NOTE_* operations in fflags.
+      unsigned int vnodeFlags = event_data[i].fflags;
+      NSMutableArray *operations = [NSMutableArray array];
+      if (vnodeFlags & (NOTE_WRITE | NOTE_DELETE)) {
+        [operations addObject:@"Write"];
+      }
+      if (vnodeFlags & NOTE_WRITE) {
+        [operations addObject:@"Create"];
+      }
+      if (vnodeFlags & NOTE_DELETE) {
+        [operations addObject:@"Delete"];
+      }
+      if (vnodeFlags & NOTE_ATTRIB) {
+        [operations addObject:@"Attributes"];
+      }
+      if (vnodeFlags & NOTE_RENAME) {
+        [operations addObject:@"Rename"];
       }
 
-      if (event_data[i].flags & NOTE_WRITE) {
-        operations = [NSArray arrayWithObjects:@"Write", @"Create", nil];
-        [eventInfo setObject:path forKey:@"ChangedPath"];
-        [eventInfo setObject:file forKey:@"ChangedFile"];
-      } else if (event_data[i].flags & NOTE_DELETE) {
-        operations = [NSArray arrayWithObjects:@"Write", @"Delete", nil];
-        [eventInfo setObject:path forKey:@"ChangedPath"];
-        [eventInfo setObject:file forKey:@"ChangedFile"];
-      } else if (event_data[i].flags & NOTE_ATTRIB) {
-        operations = [NSArray arrayWithObjects:@"Attributes", nil];
-        [eventInfo setObject:path forKey:@"ChangedPath"];
-        [eventInfo setObject:file forKey:@"ChangedFile"];
-      } else if (event_data[i].flags & NOTE_RENAME) {
-        operations = [NSArray arrayWithObjects:@"Rename", nil];
-        [eventInfo setObject:path forKey:@"ChangedPath"];
-        [eventInfo setObject:file forKey:@"ChangedFile"];
-      }
-
-      if (existingOperations) {
-        operations = [existingOperations arrayByAddingObjectsFromArray:operations];
-      }
-      [eventInfo setObject:operations forKey:@"Operations"];
-      [eventList setObject:eventInfo forKey:watchDescriptor];
-
-      // Now we have an eventList dictionary which contains information about
-      // all read file system events
-      if (eventList && [[eventList allKeys] count] > 0) {
-        for (NSString *wd in [eventList allKeys]) {
-          [monitorOwner handleEvent:[eventList objectForKey:wd]];
-        }
+      if ([operations count] != 0) {
+        NSDictionary *event = @{
+          @"Operations" : operations,
+          @"ChangedPath" : pathString,
+          @"ChangedFile" : [pathString lastPathComponent]
+        };
+        [monitorOwner handleEvent:event];
       }
     }
   }
