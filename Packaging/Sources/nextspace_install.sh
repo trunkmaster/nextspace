@@ -100,7 +100,6 @@ run_freebsd_source_install()
     if ! pkg -N >/dev/null 2>&1; then
         ${SUDO_CMD} pkg bootstrap -y || return 1
     fi
-    ${SUDO_CMD} pkg install -y xinit || return 1
 
     # Leave independent source trees for fresh installs, retries and upgrades.
     mkdir -p "${SCRIPT_DIR}/BUILD_ROOT" || return 1
