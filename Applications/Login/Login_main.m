@@ -124,7 +124,11 @@ int startWindowServer()
     }
 
     // X11 Resources
+#ifdef __FreeBSD__
+    system("xrdb -merge /usr/local/etc/X11/Xresources.nextspace");
+#else
     system("xrdb -merge /etc/X11/Xresources.nextspace");
+#endif
     // Root window and it's background
     xRootWindow = RootWindow(xDisplay, DefaultScreen(xDisplay));
 

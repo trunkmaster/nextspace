@@ -67,14 +67,12 @@ refresh_ldconfig
 # X11
 print_H2 "X11 resources"
 if [ -f "${CORE_OS_SOURCES}/etc/X11/Xresources.nextspace" ]; then
-	if ! [ -d $DEST_DIR/etc/X11 ]; then
-		$MKDIR_CMD -v $DEST_DIR/etc/X11  || exit 1
+	X11_CONFIG_DIR="$DEST_DIR/etc/X11"
+	if [ "${OS_ID}" = "freebsd" ]; then
+		X11_CONFIG_DIR="$DEST_DIR/usr/local/etc/X11"
 	fi
-	if [ ${OS_ID} = "freebsd" ]; then
-		$CP_CMD "${CORE_OS_SOURCES}/etc/X11/Xresources.nextspace" $DEST_DIR/usr/local/etc/X11  || exit 1
-	else
-		$CP_CMD "${CORE_OS_SOURCES}/etc/X11/Xresources.nextspace" $DEST_DIR/etc/X11  || exit 1
-	fi
+	$MKDIR_CMD -v "$X11_CONFIG_DIR" || exit 1
+	$CP_CMD "${CORE_OS_SOURCES}/etc/X11/Xresources.nextspace" "$X11_CONFIG_DIR/" || exit 1
 fi
 if [ -d "${CORE_OS_SOURCES}/etc/X11/xorg.conf.d" ]; then
 	if ! [ -d $DEST_DIR/etc/X11/xorg.conf.d ]; then

@@ -66,4 +66,5 @@ APPLICATIONS_DEPS="
   xorg-server
   xf86-input-keyboard
   xf86-input-evdev
+  xrdb
 "
