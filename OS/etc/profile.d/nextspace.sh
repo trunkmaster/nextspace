@@ -22,17 +22,28 @@ export INFOPATH="$HOME/Library/Documentation/info:/Library/Documentation/info:${
 # Localization
 #
 # Initialize time zone to system time zone, but only if not yet set.
-if [ -x /Library/bin/defaults ];then
-    defaults read NSGlobalDomain "Local Time Zone" 2>&1 > /dev/null
-    if [ $? -ne 0 ]; then
-        echo "Updating 'Local Time Zone' preference..."
-        if [ ${OS_TYPE} = "Linux" ];then
-            TZ=`/usr/bin/env -i stat --printf "%N\n" /etc/localtime |sed "s,.*-> '.*/zoneinfo/\([^']*\)',\1,"`
-        else
-            TZ=`cat /var/db/zoneinfo`
-        fi
-        defaults write NSGlobalDomain "Local Time Zone" $TZ
+if [ -x /Library/bin/defaults ] &&
+   ! /Library/bin/defaults read NSGlobalDomain "Local Time Zone" >/dev/null 2>&1; then
+    ns_timezone=
+    if [ "$OS_TYPE" = "FreeBSD" ] && [ -r /var/db/zoneinfo ]; then
+        ns_timezone=$(head -n 1 /var/db/zoneinfo)
+    else
+        ns_timezone=$(readlink /etc/localtime 2>/dev/null || :)
+        case "$ns_timezone" in
+            */zoneinfo/*) ns_timezone=${ns_timezone#*/zoneinfo/} ;;
+            *) ns_timezone= ;;
+        esac
     fi
+    case "$ns_timezone" in
+        ""|/*|*[!A-Za-z0-9/_+-]*) ;;
+        *)
+            if [ -f "/usr/share/zoneinfo/$ns_timezone" ]; then
+                printf "Updating Local Time Zone preference...\n"
+                /Library/bin/defaults write NSGlobalDomain "Local Time Zone" "\"$ns_timezone\""
+            fi
+            ;;
+    esac
+    unset ns_timezone
 fi
 export LC_CTYPE=$LANG
 ### NSString encoding should be determined from system locale
