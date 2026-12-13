@@ -30,16 +30,16 @@ if [ ! -d ${BUILD_ROOT}/${GIT_PKG_NAME} ]; then
 	# 	"https://github.com/gnustep/libs-base/archive/base-${gnustep_base_version}.tar.gz" \
 	# 	"${BUILD_ROOT}/${GIT_PKG_NAME}.tar.gz" \
 	# 	"${BUILD_ROOT}/${GIT_PKG_NAME}"
-		git_remote_archive https://github.com/gnustep/libs-base ${BUILD_ROOT}/${GIT_PKG_NAME} ${GIT_PKG_NAME}
+		git_remote_archive https://github.com/gnustep/libs-base "${BUILD_ROOT}/${GIT_PKG_NAME}" "base-${gnustep_base_version}" || exit 1
 fi
 
 #----------------------------------------
 # Build
 #----------------------------------------
 cd ${BUILD_ROOT}/${GIT_PKG_NAME} || exit 1
-git checkout base-1_31_1
+git checkout "base-${gnustep_base_version}" || exit 1
 # https://github.com/gnustep/libs-base/issues/589
-git cherry-pick bace6f54fd5fb882cb3adc79c87cc82d5c6d9c70
+git cherry-pick --no-commit bace6f54fd5fb882cb3adc79c87cc82d5c6d9c70 || exit 1
 if [ -d obj ]; then
 	$MAKE_CMD clean || exit 1
 fi

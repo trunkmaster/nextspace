@@ -49,7 +49,7 @@ is_debian_like()
 
 is_rpm_like()
 {
-  ! is_debian_like
+  [ "$OS_ID" != freebsd ] && ! is_debian_like
 }
 
 install_apt_packages()
