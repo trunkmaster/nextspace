@@ -81,6 +81,37 @@ run_source_builds()
     cd "${OLD_DIR}" || exit 1
 }
 
+run_freebsd_source_install()
+{
+    if [ "${OS_VERSION}" != "15" ]; then
+        $ECHO "The FreeBSD source installer requires FreeBSD 15."
+        return 1
+    fi
+
+    SUDO_CMD=
+    if [ "$(id -u)" != "0" ]; then
+        if ! command -v doas >/dev/null 2>&1; then
+            $ECHO "Run the installer as root or configure doas."
+            return 1
+        fi
+        SUDO_CMD=doas
+    fi
+
+    if ! pkg -N >/dev/null 2>&1; then
+        ${SUDO_CMD} pkg bootstrap -y || return 1
+    fi
+    ${SUDO_CMD} pkg install -y ca_root_nss xinit || return 1
+
+    # Leave independent source trees for fresh installs, retries and upgrades.
+    mkdir -p "${SCRIPT_DIR}/BUILD_ROOT" || return 1
+    BUILD_ROOT=$(mktemp -d "${SCRIPT_DIR}/BUILD_ROOT/install.XXXXXX") || return 1
+    export BUILD_ROOT
+    $ECHO "Build directory: ${BUILD_ROOT}"
+    run_source_builds || return 1
+    ${SUDO_CMD} service dbus enable || return 1
+    $ECHO "NextSpace source installation complete."
+}
+
 start_service_if_possible()
 {
     service_name=$1
@@ -190,6 +221,11 @@ read YN
 if [ "$YN" != "y" ]; then
     $ECHO "OK, maybe next time. Exiting..."
     exit
+fi
+
+if [ "${OS_ID}" = "freebsd" ]; then
+    run_freebsd_source_install
+    exit $?
 fi
 
 #=========================================================================
