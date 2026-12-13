@@ -19,14 +19,11 @@ load_rc_config ${name}
 
 : ${loginwindow_enable:="NO"}
 
-#sleep 1 # FIXME: Find a way without this
 command="/usr/sbin/daemon"
-procname="/usr/local/NextSpace/Apps/Login.app/Login"
+login_binary="/usr/local/NextSpace/Apps/Login.app/Login"
+required_files="${login_binary}"
 pidfile="/var/run/${name}.pid"
 logfile="/var/log/loginwindow.log"
-rm -f ${logfile}
-touch ${logfile}
-chmod 644 ${logfile}
-command_args="-r -f -o ${logfile} -p ${pidfile} ${procname} "
+command_args="-r -f -o ${logfile} -P ${pidfile} ${login_binary}"
 
 run_rc_command "$1"

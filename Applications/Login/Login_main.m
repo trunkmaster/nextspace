@@ -43,9 +43,11 @@ static OSEDefaults *loginDefaults = nil;
 //-----------------------------------------------------------------------------
 BOOL isPlymouthRunning()
 {
-  int res = system("/usr/bin/plymouth --ping");
-
-  return (res == 0) ? YES : NO;
+#if defined(__linux__)
+  return system("/usr/bin/plymouth --ping") == 0 ? YES : NO;
+#else
+  return NO;
+#endif
 }
 
 void plymouthDeactivate()
@@ -68,11 +70,13 @@ void plymouthQuit(BOOL withTransition)
 
 void plymouthStart(int mode)
 {
+#if defined(__linux__)
   system("/usr/sbin/plymouthd");
   if (isPlymouthRunning() == YES) {
     system("/usr/bin/plymouth show-splash");
     system("/usr/bin/plymouth change-mode --shutdown");
   }
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -218,6 +222,14 @@ static void handleSignal(int sig)
   [NSApp stop:nil];
 }
 
+#ifdef __FreeBSD__
+static void handleTerminateSignal(int sig)
+{
+  // dispatch handles the signal on the main queue. Caught signals reset on exec.
+  (void)sig;
+}
+#endif
+
 OSEDefaults *getDefaults(NSString *appPath)
 {
   OSEDefaults *systemDefaults;
@@ -347,7 +359,35 @@ int main(int argc, const char **argv)
     [[NSUserDefaults standardUserDefaults] setBool:NO forKey:@"GSX11HandlesWindowDecorations"];
     // Start our application without appicon
     [LoginApplication sharedApplication];
+#ifdef __FreeBSD__
+    dispatch_source_t terminateSource =
+        dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, SIGTERM, 0, dispatch_get_main_queue());
+    if (terminateSource != NULL) {
+      signal(SIGTERM, handleTerminateSignal);
+      dispatch_source_set_event_handler(terminateSource, ^{
+        panelExitCode = QuitExitCode;
+        [NSApp stop:nil];
+        [NSApp postEvent:[NSEvent otherEventWithType:NSApplicationDefined
+                                         location:NSZeroPoint
+                                    modifierFlags:0
+                                        timestamp:0
+                                     windowNumber:0
+                                          context:nil
+                                          subtype:0
+                                            data1:0
+                                            data2:0]
+                 atStart:YES];
+      });
+      dispatch_resume(terminateSource);
+    }
+#endif
     NSApplicationMain(argc, argv);
+#ifdef __FreeBSD__
+    if (terminateSource != NULL) {
+      dispatch_source_cancel(terminateSource);
+      dispatch_release(terminateSource);
+    }
+#endif
     //---------------------------------------------------------------------------
 
     NSLog(@"Application has quit RunLoop");
@@ -356,6 +396,9 @@ int main(int argc, const char **argv)
     if (xorgTask != nil) {
       NSLog(@"Terminating window server...");
       [xorgTask terminate];
+#ifdef __FreeBSD__
+      [xorgTask waitUntilExit];
+#endif
     }
 
     // Stop Pasteboard Service
