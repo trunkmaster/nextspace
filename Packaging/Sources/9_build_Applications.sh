@@ -70,8 +70,8 @@ refresh_ldconfig
 if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
 	if [ "${OS_ID}" = "freebsd" ]; then
 		# Login
-		$CP_CMD "${PROJECT_DIR}/OS/FreeBSD/rc.d/loginwindow" "${DEST_DIR}/usr/local/etc/rc.d/" || exit 1
-		${SUDO_CMD} service loginwindow enable || exit 1
+		$SUDO_CMD $CP_CMD "${PROJECT_DIR}/OS/FreeBSD/rc.d/loginwindow" "${DEST_DIR}/usr/local/etc/rc.d/" || exit 1
+		$SUDO_CMD service loginwindow enable || exit 1
 	else
 		# Login
 		systemctl --quiet is-active loginwindow.service
