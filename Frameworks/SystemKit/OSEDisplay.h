@@ -110,6 +110,14 @@ typedef struct _NXGammaValue NXGammaValue;
 - (BOOL)isMain;
 - (void)setMain:(BOOL)yn;
 
+
+//------------------------------------------------------------------------------
+//--- Brightness control
+//------------------------------------------------------------------------------
+- (BOOL)hasBrightnessControl;
+- (NSUInteger)brightness;
+- (BOOL)setBrightness:(NSUInteger)level;
+
 //------------------------------------------------------------------------------
 //--- Gamma correction, brightness
 //------------------------------------------------------------------------------
