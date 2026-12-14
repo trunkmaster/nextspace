@@ -15,6 +15,14 @@ Build scripts were tested on:
 - Fedora 35, 39
 - Rocky Linux 9, Alma Linux 9 and CentOS Stream 9
 
+## FreeBSD 15 source installation
+
+From the checkout, run `sh Packaging/Sources/nextspace_install.sh` as root or
+as a user with doas configured. The installer bootstraps pkg if needed,
+installs the dependencies, builds NextSpace under `/usr/local/NextSpace`,
+and enables the FreeBSD services for the next boot. Each invocation builds
+in a fresh directory under `Packaging/Sources/BUILD_ROOT`.
+
 ## Build and install each dependency
 
 Dependencies have to be built and installed in predetermined order like this:

@@ -33,13 +33,9 @@ PC_BUILD_DIR=${BUILD_ROOT}/projectcenter-${projectcenter_version}
 
 copy_clean_build_tree "${SOURCES_DIR}/Applications" "${APP_BUILD_DIR}" || exit 1
 
-# GORM
-${SUDO_CMD} ${RM_CMD} -rf "${GORM_BUILD_DIR}" 2>/dev/null
-git_remote_archive https://github.com/gnustep/apps-gorm ${GORM_BUILD_DIR} gorm-${gorm_version}
-
-# ProjectCenter
-${SUDO_CMD} ${RM_CMD} rm -rf "${PC_BUILD_DIR}" 2>/dev/null
-git_remote_archive https://github.com/gnustep/apps-projectcenter ${PC_BUILD_DIR} projectcenter-${projectcenter_version}
+$RM_CMD -rf "${GORM_BUILD_DIR}" "${PC_BUILD_DIR}" || exit 1
+git_remote_archive https://github.com/gnustep/apps-gorm "${GORM_BUILD_DIR}" "gorm-${gorm_version}" || exit 1
+git_remote_archive https://github.com/gnustep/apps-projectcenter "${PC_BUILD_DIR}" "projectcenter-${projectcenter_version}" || exit 1
 
 #----------------------------------------
 # Build
@@ -54,16 +50,16 @@ $MAKE_CMD || exit 1
 run_install || exit
 
 export GNUSTEP_INSTALLATION_DOMAIN=NETWORK
-cd ${GORM_BUILD_DIR}
-tar zxf ${SOURCES_DIR}/Libraries/gnustep/gorm-images.tar.gz
-patch -p1 < ${SOURCES_DIR}/Libraries/gnustep/gorm.patch
-$MAKE_CMD
+cd "${GORM_BUILD_DIR}" || exit 1
+tar zxf "${SOURCES_DIR}/Libraries/gnustep/gorm-images.tar.gz" || exit 1
+patch -p1 < "${SOURCES_DIR}/Libraries/gnustep/gorm.patch" || exit 1
+$MAKE_CMD || exit 1
 run_install || exit 1
 
-cd ${PC_BUILD_DIR}
-tar zxf ${SOURCES_DIR}/Libraries/gnustep/projectcenter-images.tar.gz
-patch -p1 < ${SOURCES_DIR}/Libraries/gnustep/pc.patch
-$MAKE_CMD
+cd "${PC_BUILD_DIR}" || exit 1
+tar zxf "${SOURCES_DIR}/Libraries/gnustep/projectcenter-images.tar.gz" || exit 1
+patch -p1 < "${SOURCES_DIR}/Libraries/gnustep/pc.patch" || exit 1
+$MAKE_CMD || exit 1
 run_install || exit 1
 
 refresh_ldconfig
@@ -74,8 +70,8 @@ refresh_ldconfig
 if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
 	if [ "${OS_ID}" = "freebsd" ]; then
 		# Login
-		$CP_CMD ${PROJECT_DIR}/OS/FreeBSD/rc.d/loginwindow ${DEST_DIR}/usr/local/etc/rc.d/
-		${SUDO_CMD} service loginwindow enable
+		$CP_CMD "${PROJECT_DIR}/OS/FreeBSD/rc.d/loginwindow" "${DEST_DIR}/usr/local/etc/rc.d/" || exit 1
+		${SUDO_CMD} service loginwindow enable || exit 1
 	else
 		# Login
 		systemctl --quiet is-active loginwindow.service

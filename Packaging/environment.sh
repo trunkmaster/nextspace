@@ -91,7 +91,7 @@ ${ECHO} "NextSpace repo:\t${PROJECT_DIR}"
 cd ${_PWD}
 
 if [ -z "$BUILD_RPM" ]; then
-  BUILD_ROOT="${_PWD}/BUILD_ROOT"
+  BUILD_ROOT="${BUILD_ROOT:-${_PWD}/BUILD_ROOT}"
   if [ ! -d ${BUILD_ROOT} ]; then
     mkdir ${BUILD_ROOT}
   fi
@@ -133,7 +133,10 @@ if [ "${OS_ID}" = "debian" ] || [ "${OS_ID}" = "ubuntu" ]; then
   . "${DEPS_FILE}" || exit 1
 elif [ ${OS_ID} = "freebsd" ]; then
   . ./${OS_ID}-${OS_VERSION}.deps.sh || exit 1
-  SUDO_CMD=doas
+  SUDO_CMD=
+  if [ "$(id -u)" != "0" ]; then
+    SUDO_CMD=doas
+  fi
   prepare_freebsd_environment || exit 1
 else
   prepare_redhat_environment || exit 1
