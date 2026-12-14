@@ -302,9 +302,15 @@
     [gammaField setStringValue:gammaString];
 
     // Brightness
-    CGFloat brightness = [selectedDisplay gammaBrightness];
-    [brightnessSlider setFloatValue:brightness * 100];
-    [brightnessField setStringValue:[NSString stringWithFormat:@"%.0f", brightness * 100]];
+    if ([selectedDisplay hasBrightnessControl] != NO) {
+      NSUInteger brightness = [selectedDisplay brightness];
+      [brightnessSlider setFloatValue:[NSNumber numberWithUnsignedInt:brightness].floatValue];
+      [brightnessField setStringValue:[NSString stringWithFormat:@"%lu", brightness]];
+    } else {
+      CGFloat brightness = [selectedDisplay gammaBrightness];
+      [brightnessSlider setFloatValue:brightness * 100];
+      [brightnessField setStringValue:[NSString stringWithFormat:@"%.0f", brightness * 100]];
+    }
   } else {
     [gammaSlider setEnabled:NO];
     [gammaField setEnabled:NO];
@@ -351,7 +357,11 @@
     // if (value > 1.0) value = 1.0;
     [brightnessField setIntValue:[sender intValue]];
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
-      [selectedDisplay setGammaBrightness:value / 100];
+      if ([selectedDisplay hasBrightnessControl] != NO) {
+        [selectedDisplay setBrightness:[sender integerValue]];
+      } else {
+        [selectedDisplay setGammaBrightness:value / 100];
+      }
     });
   } else {
     NSLog(@"Unknown slider moved");
@@ -419,16 +429,20 @@
   id tf = [aNotification object];
   CGFloat value = [tf floatValue];
 
-  NSLog(@"Display set gamma: %f", value);
+  // NSLog(@"Display set gamma: %f", value);
 
   if (tf == gammaField) {
     [gammaSlider setFloatValue:value];
     [selectedDisplay setGamma:value];
     [tf setFloatValue:value];
   } else if (tf == brightnessField) {
-    [selectedDisplay setGammaBrightness:value / 100];
-    value = [selectedDisplay gammaBrightness] * 100;
-    [brightnessSlider setFloatValue:value];
+    if ([selectedDisplay hasBrightnessControl] != NO) {
+      [selectedDisplay setBrightness:[tf integerValue]];
+    } else {
+      [selectedDisplay setGammaBrightness:value / 100];
+      value = [selectedDisplay gammaBrightness] * 100;
+      [brightnessSlider setFloatValue:value];
+    }
     // [tf setIntValue:[strVal intValue]];
     [tf setFloatValue:value];
   }
