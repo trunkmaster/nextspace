@@ -238,12 +238,6 @@ void wDefaultsUpdateDomainsIfNeeded(void *arg);
 void wDefaultsShouldTrackChanges(WDDomain *domain, Bool shouldTrack);
 #endif
 
-/* Default images path */
-#define DEF_IMAGE_PATHS \
-  "(\"~/Library/Images/\",                              \
-    \"/Library/Images/\",                               \
-    \"/usr/NextSpace/Images/\",                         \
-    \"/usr/NextSpace/Apps/Workspace.app/Resources/\")"
 /* default fonts */
 #define DEF_TITLE_FONT "\"Helvetica:bold:pixelsize=12\""
 #define DEF_MENU_TITLE_FONT "\"Helvetica:bold:pixelsize=12\""

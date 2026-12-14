@@ -89,7 +89,7 @@ CFURLRef WMUserDefaultsCopySystemURLForDomain(CFStringRef domain)
 
   domainFileName = CFStringCreateWithFormat(kCFAllocatorDefault, 0, CFSTR("%@.plist"), domain);
   
-  sysdefsURL = CFURLCreateWithFileSystemPath(kCFAllocatorDefault, CFSTR(SYSTEM_DEFAULTS_DIR),
+  sysdefsURL = CFURLCreateWithFileSystemPath(kCFAllocatorDefault, CFSTR("SYSTEM_DEFAULTS_DIR"),
                                              kCFURLPOSIXPathStyle, true);
   
   if (CFStringGetLength(domain) > 0) {

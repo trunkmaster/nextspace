@@ -97,5 +97,9 @@ check_include_files("X11/extensions/shape.h" USE_XSHAPE)
 check_include_files("X11/extensions/Xrandr.h" USE_XRANDR)
 check_include_files("X11/XKBlib.h" USE_XKB)
 
+set(SYSTEM_DIR ${CMAKE_INSTALL_PREFIX})
+set(SYSTEM_DEFAULTS_DIR "${SYSTEM_DIR}/Apps/Workspace.app/Resources")
+set(DEF_IMAGE_PATHS "(\"~/Library/Images/\",\"/Library/Images/\",\"$(SYSTEM_DIR)/Images/\",\"$(SYSTEM_DEFAULTS_DIR)\")")
+
 configure_file(config.h.in ../config.h)
 
