@@ -133,7 +133,7 @@
 
 /* /usr/NextSpace */
 #cmakedefine SYSTEM_DIR @SYSTEM_DIR@
-/* /usr/NextSpace/Apps/Wprkspace.app/Resources - where the defaults configuration is stored */
-#cmakedefine SYSTEM_DEFAULTS_DIR @SYSTEM_DEFAULTS_DIR@
+/* Workspace resources directory containing the bundled defaults. */
+#cmakedefine SYSTEM_DEFAULTS_DIR "@SYSTEM_DEFAULTS_DIR@"
 /* Default images paths - icons, pixmaps */
 #cmakedefine DEF_IMAGE_PATHS "(\"~/Library/Images/\",\"/Library/Images/\",\"@SYSTEM_DIR@/Images/\",\"@SYSTEM_DEFAULTS_DIR@\")"
