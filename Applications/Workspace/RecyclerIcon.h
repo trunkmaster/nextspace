@@ -37,6 +37,7 @@
 
 + (WAppIcon *)createAppIconForDock:(WDock *)dock;
 + (WAppIcon *)recyclerAppIconForDock:(WDock *)dock;
++ (int)newPositionInDock:(WDock *)dock recyclerIcon:(WAppIcon *)recyclerIcon;
 + (void)updatePositionInDock:(WDock *)dock;
 
 - (id)initWithWindowRef:(void *)X11Window recycler:(Recycler *)theRecycler;
