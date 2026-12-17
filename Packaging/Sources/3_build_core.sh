@@ -138,7 +138,7 @@ if [ -d "${CORE_OS_SOURCES}/bin" ]; then
 fi
 
 # Icons, Plymouth resources and fontconfig configuration
-if [ -d "${CORE_OSSOURCES}/share" ]; then
+if [ -d "${CORE_OS_SOURCES}/share" ]; then
 	if ! [ -d $DEST_DIR${NEXTSPACE_PREFIX}/../usr/share ]; then
 		$MKDIR_CMD -v $DEST_DIR${NEXTSPACE_PREFIX}/../usr/share || exit 1
 	fi
