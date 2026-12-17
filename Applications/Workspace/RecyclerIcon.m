@@ -268,27 +268,23 @@ void _recyclerExpose(WObjDescriptor *desc, XEvent *event)
 @implementation RecyclerIcon
 
 // Search for position in Dock for new Recycler
-+ (int)newPositionInDock:(WDock *)dock
++ (int)newPositionInDock:(WDock *)dock recyclerIcon:(WAppIcon *)recyclerIcon
 {
-  WAppIcon *btn;
-  int position = 0;
-
-  for (position = dock->max_icons - 1; position > 0; position--) {
-    if ((btn = dock->icon_array[position]) == NULL) {
-      break;
+  for (int position = dock->max_icons - 1; position > 0; position--) {
+    WAppIcon *occupant = wDockAppiconAtSlot(dock, position);
+    if (!occupant || occupant == recyclerIcon) {
+      return position;
     }
   }
 
-  return position;
+  return 0;
 }
 
 + (WAppIcon *)createAppIconForDock:(WDock *)dock
 {
   WAppIcon *btn;
-  int rec_pos = [RecyclerIcon newPositionInDock:dock];
 
   btn = wAppIconCreateForDock(dock->screen_ptr, "-", "Recycler", "GNUstep", TILE_NORMAL);
-  btn->yindex = rec_pos;
   btn->flags.running = 1;
   btn->flags.launching = 0;
   btn->flags.lock = 1;
@@ -360,7 +356,7 @@ void _recyclerExpose(WObjDescriptor *desc, XEvent *event)
   [RecyclerIcon rebuildDock:dock];
 
   // 2. Get new position for Recycler.
-  new_yindex = [RecyclerIcon newPositionInDock:dock];
+  new_yindex = [RecyclerIcon newPositionInDock:dock recyclerIcon:rec_icon];
 
   // 3. Place Recycler to the new position if Dock has room.
   if (rec_icon->flags.docked) {

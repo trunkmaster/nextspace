@@ -217,6 +217,18 @@ static NSMutableArray *fileList = nil;
     // TODO: on disable Recycler icon should be removed from screen.
   }
 
+  // Position the WM icon before AppKit adopts the X window and records its frame.
+  int position = [RecyclerIcon newPositionInDock:dock recyclerIcon:_dockIcon];
+  if (position > 0) {
+    if (_dockIcon->flags.docked && _dockIcon->yindex != position) {
+      wDockReattachIcon(dock, _dockIcon, 0, position);
+    } else {
+      _dockIcon->yindex = position;
+      wAppIconMove(_dockIcon, dock->x_pos, dock->y_pos + position * wPreferences.icon_size);
+    }
+    XSync(dpy, False);
+  }
+
   _appIcon = [[RecyclerIcon alloc] initWithWindowRef:&_dockIcon->icon->core->window recycler:self];
   [_appIcon setLevel:NSDockWindowLevel];
 
