@@ -48,14 +48,17 @@ $(FRAMEWORK_NAME)_HEADER_FILES = \
 	SNDRecordStream.h \
 	SNDVirtualStream.h \
 	\
-	NXTSound.h
+	NXTSound.h \
+	SNDBell.h
 
 # FreeBSD: OSS (sound(4)) playback, used alongside the PulseAudio sources
 ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
 $(FRAMEWORK_NAME)_C_FILES += FreeBSD/SNDOSSPlayer.c
 $(FRAMEWORK_NAME)_HEADER_FILES += FreeBSD/SNDOSSPlayer.h
-$(FRAMEWORK_NAME)_OBJC_FILES += FreeBSD/SNDOSSBell.m
+$(FRAMEWORK_NAME)_OBJC_FILES += FreeBSD/SNDOSSBell.m FreeBSD/SNDBell.m
 $(FRAMEWORK_NAME)_HEADER_FILES += FreeBSD/SNDOSSBell.h
+else
+$(FRAMEWORK_NAME)_OBJC_FILES += SNDBell.m
 endif
 
 $(FRAMEWORK_NAME)_RESOURCE_FILES = 

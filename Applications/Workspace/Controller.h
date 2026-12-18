@@ -77,7 +77,6 @@
   NXTIconBadge *keyboardBadge;
   Recycler *recycler;
 
-  NXTSound *bellSound;
   NSTimer *powerOffTimer;
   int powerOffTimeout;
 

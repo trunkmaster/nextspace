@@ -27,11 +27,8 @@ ADDITIONAL_LIB_DIRS +=
 
 ADDITIONAL_GUI_LIBS += -lSystemKit -lDesktopKit -lSoundKit -lX11 -lCoreFoundation
 
-# FreeBSD: bell playback lives in SoundKit (OSS); Workspace keeps only the
-# X bell fallback.
-ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
-$(APP_NAME)_C_FILES += FreeBSD/WorkspaceBell.c
-endif
+# Bell playback lives in SoundKit; Workspace keeps only the X bell fallback.
+$(APP_NAME)_C_FILES += WorkspaceBell.c
 
 #
 # Window manager addons
