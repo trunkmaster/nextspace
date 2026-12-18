@@ -35,5 +35,6 @@ ADDITIONAL_GUI_LIBS +=
 
 ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
 ADDITIONAL_CFLAGS += `pkg-config --cflags sndfile`
+ADDITIONAL_OBJCFLAGS += -fblocks
 ADDITIONAL_LDFLAGS += `pkg-config --libs sndfile`
 endif
