@@ -1,12 +1,11 @@
 #import <AppKit/AppKit.h>
+#import <SystemKit/OSESystemInfo.h>
 
 @interface BatteryView : NSView
 {
-  NSInteger percentage;
-  NSInteger acLine;
-  NSInteger batteryState;
+  OSEBatteryStatus battery;
   BOOL available;
 }
-- (void)setPercentage:(NSInteger)percent ac:(NSInteger)ac state:(NSInteger)state;
+- (void)setBatteryStatus:(OSEBatteryStatus)status;
 - (void)setUnavailable;
 @end

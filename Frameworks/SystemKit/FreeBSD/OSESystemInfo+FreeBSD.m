@@ -41,21 +41,44 @@
 #import "OSESystemInfo.h"
 #import "TRSysctlByName.h"
 
-@implementation OSESystemInfo (FreeBSD)
+#include <dev/acpica/acpiio.h>
 
-+ (unsigned int)batteryLife
+static BOOL readBatterySysctl(const char *name, int *value)
 {
-  return (unsigned int) performIntegerSysctlNamed("hw.acpi.battery.time");
+  size_t size = sizeof(*value);
+  return sysctlbyname(name, value, &size, NULL, 0) == 0 && size == sizeof(*value);
 }
 
-+ (unsigned char)batteryPercent
+@implementation OSESystemInfo (FreeBSD)
+
++ (OSEBatteryStatus)batteryStatus
 {
-  return (unsigned char) performIntegerSysctlNamed("hw.acpi.battery.life");
+  OSEBatteryStatus status = { .percentage = -1, .minutesRemaining = -1 };
+  int acLine, state, percentage, minutes;
+
+  if (readBatterySysctl("hw.acpi.acline", &acLine)) {
+    if (acLine == 1)
+      status.powerSource = OSEPowerSourceExternal;
+    else if (acLine == 0)
+      status.powerSource = OSEPowerSourceBattery;
+  }
+
+  if (!readBatterySysctl("hw.acpi.battery.state", &state)
+      || state < 0 || (state & ACPI_BATT_STAT_BST_MASK) == ACPI_BATT_STAT_NOT_PRESENT)
+    return status;
+
+  status.charging = (state & ACPI_BATT_STAT_CHARGING) != 0;
+  status.critical = (state & ACPI_BATT_STAT_CRITICAL) != 0;
+  if (readBatterySysctl("hw.acpi.battery.life", &percentage) && percentage >= 0 && percentage <= 100)
+    status.percentage = percentage;
+  if (!status.charging && readBatterySysctl("hw.acpi.battery.time", &minutes) && minutes >= 0)
+    status.minutesRemaining = minutes;
+  return status;
 }
 
 + (BOOL)isUsingMains
 {
-  return (BOOL) performIntegerSysctlNamed("hw.acpi.acline");
+  return [self batteryStatus].powerSource == OSEPowerSourceExternal;
 }
 
 + (unsigned long long)realMemory

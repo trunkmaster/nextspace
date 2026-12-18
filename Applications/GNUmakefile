@@ -11,12 +11,8 @@ SUBPROJECTS = \
 	TextEdit \
 	TimeMon \
 	Review \
-	OpenUp
-
-# apm-backed dock monitor is available on FreeBSD.
-ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
-SUBPROJECTS += Battery
-endif
+	OpenUp \
+	Battery
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/aggregate.make

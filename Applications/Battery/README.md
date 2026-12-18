@@ -1,21 +1,22 @@
-# Battery dock monitor (FreeBSD)
+# Battery dock monitor
 
-A 64×64 application icon, using a run-loop timer like Preferences' clock.
-Every 30 seconds it launches `/usr/sbin/apm -abl` without a shell or a
-blocking wait. The three output lines are AC status, battery state and
-percentage (the order documented by the FreeBSD apm manual).
+Battery shows the current charge in its 64×64 application icon. It reads a
+SystemKit battery snapshot on launch, every 30 seconds, and on demand from
+the Refresh menu. Reads run off the UI thread, with one outstanding read.
 
 The battery fills from left to right: green above 20%, yellow at 11–20%, red
-at 0–10%. A reported low/critical battery state also selects yellow/red.
-A centered lightning bolt indicates AC power or charging; the tooltip gives
-the detailed state. Failed, unsupported or malformed readings show `--`,
-never a stale full battery. A five-second watchdog terminates a slow poll; it never starts
-another while the previous task is outstanding. Refresh in the application
-menu requests an immediate reading.
+at 0–10% or when the system reports a critical battery state. A centered
+lightning bolt indicates external power or charging. The tooltip gives the
+power source, and unavailable charge is shown as `--`.
+
+On FreeBSD, SystemKit reads ACPI battery totals and AC line status via
+`sysctlbyname(3)`. On Linux, it reads the kernel's power-supply attributes,
+averages percentages if multiple system batteries report them, and reports
+remaining time for a single battery when the kernel provides it.
 
 ## Build and run
 
-With the NextSpace development environment loaded:
+With the NextSpace development environment loaded and SystemKit built:
 
 ```sh
 gmake CC=clang
@@ -23,29 +24,16 @@ gmake install GNUSTEP_INSTALLATION_DOMAIN=USER
 ~/Applications/Battery.app/Battery -NXAutoLaunch YES
 ```
 
-The Applications aggregate includes Battery on FreeBSD. A normal system
-installation installs it alongside the other applications.
+A normal system build includes Battery alongside the other applications.
+Drag its running icon into the Dock and set AutoLaunch in the Dock icon's
+settings to start it with the desktop.
 
-Drag its running icon into the Dock below Preferences, moving existing icons
-down if needed. Set AutoLaunch in the Dock icon's settings to start it with
-the desktop. Dock arrangement belongs to Workspace; this application does
-not rewrite a running desktop's WMState preferences.
+## Render fixtures
 
-## Validation
+With a test display selected in `DISPLAY`:
 
 ```sh
 cd Tests
-gmake CC=clang
-./obj/battery-status-test
-```
-
-The parser tests cover AC, charging, critical, zero charge, missing battery
-(255), truncated input, invalid states and malformed output.
-
-To render full/low/critical/unavailable fixtures without changing the real
-battery state (requires an X display):
-
-```sh
 gmake -f GNUmakefile.render CC=clang
-DISPLAY=:0 ./obj/battery-render-test /tmp/battery-states.png
+./obj/battery-render-test /tmp/battery-states.png
 ```

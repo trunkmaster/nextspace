@@ -1,14 +1,20 @@
 #import "BatteryView.h"
 
 @implementation BatteryView
-- (void)setPercentage:(NSInteger)percent ac:(NSInteger)ac state:(NSInteger)state
+- (void)setBatteryStatus:(OSEBatteryStatus)status
 {
-  percentage = percent;
-  acLine = ac;
-  batteryState = state;
+  battery = status;
   available = YES;
-  [self setToolTip:[NSString stringWithFormat:@"Battery: %ld%% — %@",
-    (long)percent, state == 3 ? @"charging" : (ac == 1 ? @"AC power" : @"battery power")]];
+
+  NSString *power = @"power source unknown";
+  if (status.charging)
+    power = @"charging";
+  else if (status.powerSource == OSEPowerSourceExternal)
+    power = @"AC power";
+  else if (status.powerSource == OSEPowerSourceBattery)
+    power = @"battery power";
+
+  [self setToolTip:[NSString stringWithFormat:@"Battery: %ld%% — %@", (long)status.percentage, power]];
   [self setNeedsDisplay:YES];
 }
 
@@ -68,10 +74,11 @@
   [self shadeRect:NSMakeRect(12, 31, 43, 22)
              from:[NSColor colorWithCalibratedWhite:0.71 alpha:1]
                to:[NSColor colorWithCalibratedWhite:0.89 alpha:1]];
+  NSInteger percentage = battery.percentage;
   if (available) {
-    NSColor *fill = percentage <= 10 || batteryState == 2
+    NSColor *fill = percentage <= 10 || battery.critical
       ? [NSColor colorWithCalibratedRed:0.92 green:0.25 blue:0.22 alpha:1]
-      : (percentage <= 20 || batteryState == 1
+      : (percentage <= 20
         ? [NSColor colorWithCalibratedRed:0.96 green:0.76 blue:0.18 alpha:1]
         : [NSColor colorWithCalibratedRed:0.28 green:0.78 blue:0.34 alpha:1]);
     NSRect charge = NSMakeRect(12, 31, floor(43 * percentage / 100.0), 22);
@@ -85,7 +92,7 @@
   [self drawLabel:available ? [NSString stringWithFormat:@"%ld%%", (long)percentage] : @"--"
                 y:35 size:13 color:[NSColor blackColor]];
   /* Keep a clear gap below the gauge; power details remain in the tooltip. */
-  if (available && (acLine == 1 || batteryState == 3)) {
+  if (available && (battery.powerSource == OSEPowerSourceExternal || battery.charging)) {
     NSBezierPath *bolt = [NSBezierPath bezierPath];
     [bolt moveToPoint:NSMakePoint(35, 22)];
     [bolt lineToPoint:NSMakePoint(27, 12)];

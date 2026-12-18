@@ -9,8 +9,14 @@ int main(int argc, const char **argv)
   for (int i = 0; i < 4; i++) {
     BatteryView *view = [[BatteryView alloc] initWithFrame:NSMakeRect(0, 0, 64, 64)];
     if (i == 3) [view setUnavailable];
-    else [view setPercentage:(i == 0 ? 100 : (i == 1 ? 20 : 5))
-                         ac:(i == 0 ? 1 : 0) state:(i == 0 ? 0 : (i == 1 ? 1 : 2))];
+    else {
+      OSEBatteryStatus status = {
+        .percentage = (i == 0 ? 100 : (i == 1 ? 20 : 5)),
+        .powerSource = (i == 0 ? OSEPowerSourceExternal : OSEPowerSourceBattery),
+        .critical = (i == 2)
+      };
+      [view setBatteryStatus:status];
+    }
     [NSGraphicsContext saveGraphicsState];
     NSAffineTransform *transform = [NSAffineTransform transform];
     [transform translateXBy:i * 64 yBy:0];
