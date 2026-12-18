@@ -47,6 +47,10 @@
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
 #import "Controller.h"
+#ifdef __FreeBSD__
+#include "FreeBSD/WorkspaceBell.h"
+#import <SoundKit/FreeBSD/SNDOSSBell.h>
+#endif
 
 #import "Finder.h"
 #import "Launcher.h"
@@ -1530,6 +1534,31 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 // static NSTimer  *soundTimer = nil;
 - (void)ringBell
 {
+#ifdef __FreeBSD__
+  // Play through SoundKit's OSS backend (sound(4), or virtual_oss if it owns
+  // /dev/dsp). Try the configured sound, then DesktopKit's bundled one.
+  NSMutableArray *candidates = [NSMutableArray array];
+  id configured = [[OSEDefaults globalUserDefaults] objectForKey:@"NXSystemBeep"];
+  if ([configured isKindOfClass:[NSString class]]) {
+    [candidates addObject:configured];
+  }
+  NSString *bundled = [[NSBundle bundleForClass:[NXTHelpPanel class]] pathForResource:@"SystemBeep"
+                                                                                ofType:@"snd"
+                                                                           inDirectory:@"Sounds"];
+  if (bundled != nil) {
+    [candidates addObject:bundled];
+  }
+
+  [SNDOSSBell playFirstPlayableOf:candidates
+                         onDevice:nil
+                       completion:^(BOOL played) {
+                         // The worker owns its own X connection, so this bell
+                         // does not come back to Workspace as another event.
+                         if (!played) {
+                           WorkspaceForceXkbBell();
+                         }
+                       }];
+#else
   if (bellSound == nil) {
     OSEDefaults *defs = [OSEDefaults globalUserDefaults];
     NSString *bellPath = [defs objectForKey:@"NXSystemBeep"];
@@ -1542,6 +1571,7 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   }
 
   [bellSound play];
+#endif
 }
 
 @end
