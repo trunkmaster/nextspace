@@ -27,13 +27,3 @@ gmake install GNUSTEP_INSTALLATION_DOMAIN=USER
 A normal system build includes Battery alongside the other applications.
 Drag its running icon into the Dock and set AutoLaunch in the Dock icon's
 settings to start it with the desktop.
-
-## Render fixtures
-
-With a test display selected in `DISPLAY`:
-
-```sh
-cd Tests
-gmake -f GNUmakefile.render CC=clang
-./obj/battery-render-test /tmp/battery-states.png
-```
