@@ -38,6 +38,8 @@ ifeq ($(findstring gnu, $(GNUSTEP_TARGET_OS)), gnu)
   ADDITIONAL_INCLUDE_DIRS += `pkg-config --cflags dbus-1`
 endif
 
+$(FRAMEWORK_NAME)_LIBRARIES_DEPEND_UPON += -lmagic
+
 ### Additional flags to pass to the linker
 ADDITIONAL_LDFLAGS += -lXrandr -lxkbfile -lXcursor
 ifeq ($(findstring freebsd, $(GNUSTEP_TARGET_OS)), freebsd)

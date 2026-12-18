@@ -29,6 +29,7 @@
 #import <Foundation/Foundation.h>
 
 #import <SystemKit/OSEBusService.h>
+#import "OSESystemInfo.h"
 
 @interface OSEPower : OSEBusService
 {
@@ -41,6 +42,9 @@
 + (id)sharedPower;
 
 // Battery information
+// The class method can be used without opening a D-Bus connection.
++ (OSEBatteryStatus)batteryStatus;
+- (OSEBatteryStatus)batteryStatus;
 @property (readonly) BOOL isUsingBattery;
 - (unsigned int)batteryLife;
 - (unsigned char)batteryPercent;
