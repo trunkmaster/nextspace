@@ -12,11 +12,6 @@ VERSION = 0.1
 $(FRAMEWORK_NAME)_CURRENT_VERSION_NAME = 0.1
 $(FRAMEWORK_NAME)_DEPLOY_WITH_CURRENT_VERSION = yes
 
-# FreeBSD
-# ifeq ($(findstring freebsd, $(GNUSTEP_TARGET_OS)), freebsd)
-#   $(FRAMEWORK_NAME)_OBJC_FILES += $(wildcard FreeBSD/*.m)
-# endif
-
 # Linux
 #ifeq ($(findstring gnu, $(GNUSTEP_TARGET_OS)), gnu)
   $(FRAMEWORK_NAME)_OBJC_FILES += \
@@ -54,6 +49,12 @@ $(FRAMEWORK_NAME)_HEADER_FILES = \
 	SNDVirtualStream.h \
 	\
 	NXTSound.h
+
+# FreeBSD: OSS (sound(4)) playback, used alongside the PulseAudio sources
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+$(FRAMEWORK_NAME)_C_FILES += FreeBSD/SNDOSSPlayer.c
+$(FRAMEWORK_NAME)_HEADER_FILES += FreeBSD/SNDOSSPlayer.h
+endif
 
 $(FRAMEWORK_NAME)_RESOURCE_FILES = 
 
