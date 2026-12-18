@@ -25,13 +25,16 @@
   [self setNeedsDisplay:YES];
 }
 
-- (void)drawLabel:(NSString *)text y:(CGFloat)y size:(CGFloat)size color:(NSColor *)color
+- (void)drawChargeLabel
 {
-  NSDictionary *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
-    [NSFont boldSystemFontOfSize:size], NSFontAttributeName,
-    color, NSForegroundColorAttributeName, nil];
+  NSString *text = available ? [NSString stringWithFormat:@"%ld%%", (long)battery.percentage]
+                             : @"--";
+  NSDictionary *attributes = @{
+    NSFontAttributeName: [NSFont boldSystemFontOfSize:13],
+    NSForegroundColorAttributeName: [NSColor blackColor]
+  };
   NSSize extent = [text sizeWithAttributes:attributes];
-  [text drawAtPoint:NSMakePoint(floor(33.5 - extent.width / 2), y)
+  [text drawAtPoint:NSMakePoint(floor(33.5 - extent.width / 2), 35)
     withAttributes:attributes];
 }
 
@@ -45,7 +48,7 @@
   }
 }
 
-- (void)drawRect:(NSRect)dirtyRect
+- (void)drawDockTile
 {
   /* The same 64-point, raised gray tile used by the Preferences dock icon. */
   [[NSColor colorWithCalibratedWhite:0.65 alpha:1] set];
@@ -56,7 +59,10 @@
   [[NSColor darkGrayColor] set];
   NSRectFill(NSMakeRect(0, 0, 64, 1));
   NSRectFill(NSMakeRect(63, 0, 1, 64));
+}
 
+- (void)drawBatteryCase
+{
   /* Small, beveled objects and a cast shadow match the Gorm/ProjectCenter
      icons while retaining the uncluttered gauge layout. */
   [[NSColor colorWithCalibratedWhite:0.22 alpha:1] set];
@@ -74,49 +80,65 @@
   [self shadeRect:NSMakeRect(12, 31, 43, 22)
              from:[NSColor colorWithCalibratedWhite:0.71 alpha:1]
                to:[NSColor colorWithCalibratedWhite:0.89 alpha:1]];
+}
+
+- (void)drawChargeFill
+{
   NSInteger percentage = battery.percentage;
-  if (available) {
-    NSColor *fill = percentage <= 10 || battery.critical
-      ? [NSColor colorWithCalibratedRed:0.92 green:0.25 blue:0.22 alpha:1]
-      : (percentage <= 20
-        ? [NSColor colorWithCalibratedRed:0.96 green:0.76 blue:0.18 alpha:1]
-        : [NSColor colorWithCalibratedRed:0.28 green:0.78 blue:0.34 alpha:1]);
-    NSRect charge = NSMakeRect(12, 31, floor(43 * percentage / 100.0), 22);
-    if (charge.size.width > 0) {
-      [self shadeRect:charge from:[fill shadowWithLevel:0.25]
-                               to:[fill highlightWithLevel:0.28]];
-      [[fill highlightWithLevel:0.55] set];
-      NSRectFill(NSMakeRect(12, 52, charge.size.width, 1));
-    }
-  }
-  [self drawLabel:available ? [NSString stringWithFormat:@"%ld%%", (long)percentage] : @"--"
-                y:35 size:13 color:[NSColor blackColor]];
-  /* Keep a clear gap below the gauge; power details remain in the tooltip. */
-  if (available && (battery.powerSource == OSEPowerSourceExternal || battery.charging)) {
-    NSBezierPath *bolt = [NSBezierPath bezierPath];
-    [bolt moveToPoint:NSMakePoint(35, 22)];
-    [bolt lineToPoint:NSMakePoint(27, 12)];
-    [bolt lineToPoint:NSMakePoint(32, 12)];
-    [bolt lineToPoint:NSMakePoint(29, 5)];
-    [bolt lineToPoint:NSMakePoint(38, 16)];
-    [bolt lineToPoint:NSMakePoint(33, 16)];
-    [bolt closePath];
-    [NSGraphicsContext saveGraphicsState];
-    NSAffineTransform *shadow = [NSAffineTransform transform];
-    [shadow translateXBy:1 yBy:-1];
-    [shadow concat];
-    [[NSColor colorWithCalibratedWhite:0.25 alpha:1] set];
-    [bolt fill];
-    [NSGraphicsContext restoreGraphicsState];
-    [NSGraphicsContext saveGraphicsState];
-    [bolt addClip];
-    [self shadeRect:NSMakeRect(26, 4, 13, 19)
-               from:[NSColor colorWithCalibratedRed:0.82 green:0.40 blue:0.04 alpha:1]
-                 to:[NSColor colorWithCalibratedRed:1 green:0.90 blue:0.37 alpha:1]];
-    [NSGraphicsContext restoreGraphicsState];
-    [[NSColor colorWithCalibratedRed:0.40 green:0.24 blue:0.04 alpha:1] set];
-    [bolt setLineWidth:0.8];
-    [bolt stroke];
-  }
+  NSRect charge = NSMakeRect(12, 31, floor(43 * percentage / 100.0), 22);
+  if (charge.size.width <= 0)
+    return;
+
+  NSColor *fill;
+  if (percentage <= 10 || battery.critical)
+    fill = [NSColor colorWithCalibratedRed:0.92 green:0.25 blue:0.22 alpha:1];
+  else if (percentage <= 20)
+    fill = [NSColor colorWithCalibratedRed:0.96 green:0.76 blue:0.18 alpha:1];
+  else
+    fill = [NSColor colorWithCalibratedRed:0.28 green:0.78 blue:0.34 alpha:1];
+
+  [self shadeRect:charge from:[fill shadowWithLevel:0.25]
+                       to:[fill highlightWithLevel:0.28]];
+  [[fill highlightWithLevel:0.55] set];
+  NSRectFill(NSMakeRect(12, 52, charge.size.width, 1));
+}
+
+- (void)drawLightningBolt
+{
+  NSBezierPath *bolt = [NSBezierPath bezierPath];
+  [bolt moveToPoint:NSMakePoint(35, 22)];
+  [bolt lineToPoint:NSMakePoint(27, 12)];
+  [bolt lineToPoint:NSMakePoint(32, 12)];
+  [bolt lineToPoint:NSMakePoint(29, 5)];
+  [bolt lineToPoint:NSMakePoint(38, 16)];
+  [bolt lineToPoint:NSMakePoint(33, 16)];
+  [bolt closePath];
+  [NSGraphicsContext saveGraphicsState];
+  NSAffineTransform *shadow = [NSAffineTransform transform];
+  [shadow translateXBy:1 yBy:-1];
+  [shadow concat];
+  [[NSColor colorWithCalibratedWhite:0.25 alpha:1] set];
+  [bolt fill];
+  [NSGraphicsContext restoreGraphicsState];
+  [NSGraphicsContext saveGraphicsState];
+  [bolt addClip];
+  [self shadeRect:NSMakeRect(26, 4, 13, 19)
+             from:[NSColor colorWithCalibratedRed:0.82 green:0.40 blue:0.04 alpha:1]
+               to:[NSColor colorWithCalibratedRed:1 green:0.90 blue:0.37 alpha:1]];
+  [NSGraphicsContext restoreGraphicsState];
+  [[NSColor colorWithCalibratedRed:0.40 green:0.24 blue:0.04 alpha:1] set];
+  [bolt setLineWidth:0.8];
+  [bolt stroke];
+}
+
+- (void)drawRect:(NSRect)dirtyRect
+{
+  [self drawDockTile];
+  [self drawBatteryCase];
+  if (available)
+    [self drawChargeFill];
+  [self drawChargeLabel];
+  if (available && (battery.powerSource == OSEPowerSourceExternal || battery.charging))
+    [self drawLightningBolt];
 }
 @end
