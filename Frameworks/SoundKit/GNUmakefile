@@ -51,12 +51,10 @@ $(FRAMEWORK_NAME)_HEADER_FILES = \
 	NXTSound.h \
 	SNDBell.h
 
-# FreeBSD: OSS (sound(4)) playback, used alongside the PulseAudio sources
+# Select the implementation of the public alert API.
 ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
 $(FRAMEWORK_NAME)_C_FILES += FreeBSD/SNDOSSPlayer.c
-$(FRAMEWORK_NAME)_HEADER_FILES += FreeBSD/SNDOSSPlayer.h
-$(FRAMEWORK_NAME)_OBJC_FILES += FreeBSD/SNDOSSBell.m FreeBSD/SNDBell.m
-$(FRAMEWORK_NAME)_HEADER_FILES += FreeBSD/SNDOSSBell.h
+$(FRAMEWORK_NAME)_OBJC_FILES += FreeBSD/SNDBell.m
 else
 $(FRAMEWORK_NAME)_OBJC_FILES += SNDBell.m
 endif

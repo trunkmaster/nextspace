@@ -1526,13 +1526,13 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 // static NSTimer  *soundTimer = nil;
 - (void)ringBell
 {
-  // Configured sound first, then the one DesktopKit installs.
+  // Try the configured alert first, then DesktopKit's default.
   NSMutableArray *candidates = [NSMutableArray array];
   id configured = [[OSEDefaults globalUserDefaults] objectForKey:@"NXSystemBeep"];
   if ([configured isKindOfClass:[NSString class]]) {
     [candidates addObject:configured];
   }
-  NSString *bundled = [[NSBundle bundleForClass:[NXTHelpPanel class]] pathForResource:@"SystemBeep"
+  NSString *bundled = [[NSBundle bundleForClass:[NXTHelpPanel class]] pathForResource:@"Bonk"
                                                                                 ofType:@"snd"
                                                                            inDirectory:@"Sounds"];
   if (bundled != nil) {
@@ -1541,8 +1541,6 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 
   [SNDBell playFirstPlayableOf:candidates
                     completion:^(BOOL played) {
-                      // The fallback owns its own X connection, so this bell
-                      // does not come back to Workspace as another event.
                       if (!played) {
                         WorkspaceForceXkbBell();
                       }

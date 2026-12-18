@@ -13,16 +13,8 @@
 
 #include <stdbool.h>
 
-// Plays the sound file at `path` (anything libsndfile can decode) through the
-// FreeBSD OSS device `device`, blocking until the samples are written.
-//
-// `device` is a path such as "/dev/dsp" or a virtual_oss node such as
-// "/dev/vdsp.0". NULL selects "/dev/dsp", which sound(4) points at the unit
-// named by hw.snd.default_unit.
-//
-// Returns true only if every sample was written. It fails without writing
-// anything when the file cannot be decoded or the device rejects the format.
-// Safe to call from any thread; each call owns its file and device descriptors.
-bool SNDOSSPlayFile(const char *path, const char *device);
+// Decode a sound file and play it through the configured OSS device.
+// Call on a worker thread. Success means the device accepted and drained PCM.
+bool SNDOSSPlayFile(const char *path);
 
 #endif

@@ -13,8 +13,10 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sndfile.h>
+#include <stdlib.h>
 #include <sys/ioctl.h>
 #include <sys/soundcard.h>
+#include <time.h>
 #include <unistd.h>
 
 #define SND_OSS_DEFAULT_DEVICE "/dev/dsp"
@@ -49,11 +51,31 @@ static bool WriteSamples(int device, const short *samples, size_t count)
   return true;
 }
 
-bool SNDOSSPlayFile(const char *path, const char *device_path)
+static bool DrainSamples(int device)
+{
+  // virtual_oss may discard queued samples on close. POST starts short writes
+  // on sound(4), and GETODELAY lets us wait without a blocking sync.
+  if (ioctl(device, SNDCTL_DSP_POST) < 0)
+    return false;
+
+  const struct timespec interval = { .tv_nsec = 10000000 };
+  for (int attempt = 0; attempt < 100; attempt++) {
+    int pending;
+    if (ioctl(device, SNDCTL_DSP_GETODELAY, &pending) < 0)
+      return false;
+    if (pending == 0)
+      return true;
+    nanosleep(&interval, NULL);
+  }
+  return false;
+}
+
+bool SNDOSSPlayFile(const char *path)
 {
   if (path == NULL)
     return false;
-  if (device_path == NULL)
+  const char *device_path = getenv("NEXTSPACE_OSS_DEVICE");
+  if (device_path == NULL || *device_path == '\0')
     device_path = SND_OSS_DEFAULT_DEVICE;
 
   SF_INFO info = {0};
@@ -66,22 +88,23 @@ bool SNDOSSPlayFile(const char *path, const char *device_path)
   if (info.channels > 0 && info.channels <= (int)(sizeof(samples) / sizeof(*samples))) {
     int device = open(device_path, O_WRONLY | O_NONBLOCK | O_CLOEXEC);
     if (device >= 0) {
-      // Ask for native-endian signed 16-bit and accept only exactly that, with
-      // the file's own channel count. sound(4) resamples to the hardware rate.
+      // sound(4) and virtual_oss with resampling enabled can accept the file's
+      // rate. Check what the endpoint accepted before sending any samples.
       int format = AFMT_S16_NE;
       int channels = info.channels;
       int rate = info.samplerate;
       if (ioctl(device, SNDCTL_DSP_SETFMT, &format) == 0 && format == AFMT_S16_NE &&
           ioctl(device, SNDCTL_DSP_CHANNELS, &channels) == 0 && channels == info.channels &&
-          ioctl(device, SNDCTL_DSP_SPEED, &rate) == 0) {
+          ioctl(device, SNDCTL_DSP_SPEED, &rate) == 0 && rate == info.samplerate) {
         sf_count_t capacity = (sizeof(samples) / sizeof(*samples)) / (size_t)channels;
-        sf_count_t frames;
-        played = true;
-        while ((frames = sf_readf_short(sound, samples, capacity)) > 0) {
-          if (!WriteSamples(device, samples, (size_t)frames * (size_t)channels)) {
-            played = false;
-            break;
-          }
+        sf_count_t frames = sf_readf_short(sound, samples, capacity);
+        if (frames > 0) {
+          do {
+            if (!WriteSamples(device, samples, (size_t)frames * (size_t)channels))
+              break;
+            frames = sf_readf_short(sound, samples, capacity);
+          } while (frames > 0);
+          played = frames == 0 && sf_error(sound) == SF_ERR_NO_ERROR && DrainSamples(device);
         }
       }
       close(device);

@@ -10,9 +10,9 @@
 
 #import <Foundation/Foundation.h>
 
-// Plays a short alert sound through the platform's sound system: PulseAudio
-// where SoundKit talks to a PulseAudio server, OSS (sound(4)) on FreeBSD.
-// Callers do not need to know which.
+// Plays a short alert through the platform's audio backend.
+// FreeBSD uses /dev/dsp by default. Set NEXTSPACE_OSS_DEVICE in the process
+// environment to select another OSS playback device, such as /dev/dsp.virtual.
 @interface SNDBell : NSObject
 
 // Plays the first file in `paths` that can be played, trying them in order.
@@ -20,8 +20,8 @@
 //
 // Returns YES if the request was accepted, NO if it was dropped because an
 // alert is already playing. When accepted, `completion` (may be nil) is called
-// once, on an unspecified thread, with YES if a file was started and NO if none
-// could be played, so the caller can fall back to another signal.
+// once, on an unspecified thread, with YES if the backend handled the alert
+// or NO if the caller should fall back to another signal.
 + (BOOL)playFirstPlayableOf:(NSArray *)paths completion:(void (^)(BOOL played))completion;
 
 @end
