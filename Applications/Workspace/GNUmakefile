@@ -8,9 +8,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 
 PACKAGE_NAME = Workspace
 VERSION = 0.8
-# Source archives can supply their commit with WORKSPACE_BUILD_SHA.
-WORKSPACE_BUILD_SHA ?= $(shell if test -e ../../.git; then git rev-parse --verify HEAD 2>/dev/null; fi)
-
+REVISION := "$(shell git log -n 1 --date=short --format=format:"%h, %ad" 2>/dev/null || echo unknown)"
 APP_NAME = Workspace
 OS_NAME=`./os-release`
 $(APP_NAME)_APPLICATION_ICON = app-$(OS_NAME)-48.tiff

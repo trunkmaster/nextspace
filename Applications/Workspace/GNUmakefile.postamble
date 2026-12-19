@@ -34,7 +34,6 @@ before-all::
 	@ cd $(WM_DIR)/cmake; ${CMAKE} . -DCMAKE_C_COMPILER=clang -DCMAKE_INSTALL_PREFIX=${GNUSTEP_SYSTEM_LIBRARY}
 
 after-all::
-	@ printf '%s\n' "$(WORKSPACE_BUILD_SHA)" > "$(APP_WRAPPER)/Resources/BuildSHA"
 	@ echo " Copying Viewers bundles into the app wrapper ..."
 	@ find Viewers -iname '*.viewer' -exec cp -r '{}' $(APP_WRAPPER)/Resources ';'
 	@ echo " Copying Preferenses bundles into the app wrapper ..."

@@ -165,17 +165,6 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   [guiVersion setStringValue:[NSString stringWithFormat:@"%s (%@)", STRINGIFY(GNUSTEP_GUI_VERSION),
                                                         backendContext]];
 
-  NSString *shaPath = [[NSBundle mainBundle] pathForResource:@"BuildSHA" ofType:nil];
-  NSString *buildSHA = nil;
-  if (shaPath) {
-    buildSHA = [NSString stringWithContentsOfFile:shaPath encoding:NSUTF8StringEncoding error:NULL];
-    buildSHA = [buildSHA stringByTrimmingCharactersInSet:
-        [NSCharacterSet whitespaceAndNewlineCharacterSet]];
-  }
-  if ([buildSHA length] == 0) {
-    buildSHA = NSLocalizedString(@"unknown", @"Workspace build SHA is unavailable");
-  }
-
   // Keep the existing Info panel layout above the new build information.
   NSView *content = [[infoPanel contentView] retain];
   NSRect frame = [content frame];
@@ -191,7 +180,7 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   NSTextField *shaField =
       [[NSTextField alloc] initWithFrame:NSMakeRect(12, 8, NSWidth(frame) - 24, 17)];
   [shaField setStringValue:[NSString stringWithFormat:
-      NSLocalizedString(@"Build SHA: %@", @"Workspace build SHA label"), buildSHA]];
+      NSLocalizedString(@"Build revision: %@", @"Workspace build revision label"), @REVISION]];
   [shaField setFont:[NSFont userFixedPitchFontOfSize:11]];
   [shaField setAlignment:NSCenterTextAlignment];
   [shaField setBezeled:NO];
