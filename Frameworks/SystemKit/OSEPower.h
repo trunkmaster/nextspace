@@ -40,8 +40,8 @@
 
 + (id)sharedPower;
 
-// Requests system suspend and returns YES if the platform command succeeds.
-// This method waits for the command to exit. Call it off the UI thread.
+// Requests system suspend and returns YES if the system power service accepts it.
+// This method waits for the service's reply. Call it off the UI thread.
 + (BOOL)sleep;
 
 // Battery information

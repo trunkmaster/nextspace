@@ -66,36 +66,52 @@ static OSEPower *systemPower = nil;
 @end
 
 @interface OSEPower (PlatformSleep)
-+ (NSArray *)_sleepCommand;
++ (BOOL)_requestSleep;
 @end
 
 @implementation OSEPower
 
 + (BOOL)sleep
 {
-  NSArray *command = [self _sleepCommand];
-  NSTask *task = [[[NSTask alloc] init] autorelease];
+  return [self _requestSleep];
+}
 
-  [task setLaunchPath:[command firstObject]];
-  [task setArguments:[command subarrayWithRange:NSMakeRange(1, [command count] - 1)]];
-  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
-
-  @try {
-    [task launch];
-  }
-  @catch (NSException *exception) {
-    NSLog(@"Could not launch sleep command %@: %@", [task launchPath], [exception reason]);
++ (BOOL)_requestSuspendWithService:(const char *)service
+                            object:(const char *)object
+                         interface:(const char *)interface
+{
+  DBusError error = DBUS_ERROR_INIT;
+  // The request runs on a worker thread. The shared connection dispatches signals on the UI run loop.
+  DBusConnection *connection = dbus_bus_get_private(DBUS_BUS_SYSTEM, &error);
+  if (connection == NULL) {
+    NSLog(@"Could not connect to the system bus for sleep: %s", error.message);
+    dbus_error_free(&error);
     return NO;
   }
+  dbus_connection_set_exit_on_disconnect(connection, FALSE);
 
-  [task waitUntilExit];
-  int status = [task terminationStatus];
-  if ([task terminationReason] != NSTaskTerminationReasonExit || status != 0) {
-    NSLog(@"Sleep command %@ failed (reason %ld, status %d)", [task launchPath],
-          (long)[task terminationReason], status);
-    return NO;
+  dbus_bool_t interactive = TRUE;
+  DBusMessage *message = dbus_message_new_method_call(service, object, interface, "Suspend");
+  DBusMessage *reply = NULL;
+  if (message != NULL) {
+    if (dbus_message_append_args(message, DBUS_TYPE_BOOLEAN, &interactive, DBUS_TYPE_INVALID)) {
+      // Allow time for the service to ask the user to authenticate.
+      reply = dbus_connection_send_with_reply_and_block(connection, message, 120000, &error);
+    }
+    dbus_message_unref(message);
   }
-  return YES;
+
+  BOOL accepted = reply != NULL;
+  if (accepted) {
+    dbus_message_unref(reply);
+  } else {
+    NSLog(@"Sleep request to %s failed: %s", service,
+          dbus_error_is_set(&error) ? error.message : "could not prepare the request");
+  }
+  dbus_error_free(&error);
+  dbus_connection_close(connection);
+  dbus_connection_unref(connection);
+  return accepted;
 }
 
 + (id)sharedPower

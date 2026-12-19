@@ -101,7 +101,16 @@
   setenv("HOME", user->pw_dir, 1);
   setenv("SHELL", user->pw_shell, 1);
   setenv("LC_CTYPE", "en_US.UTF-8", 1);
+#ifdef __FreeBSD__
+  setenv("DISPLAY", ":0", 0);
+  if (_consoleKitCookie != nil) {
+    setenv("XDG_SESSION_COOKIE", [_consoleKitCookie UTF8String], 1);
+  } else {
+    unsetenv("XDG_SESSION_COOKIE");
+  }
+#else
   setenv("DISPLAY", ":0", 1);
+#endif
 
   setenv("XDG_RUNTIME_DIR", [[NSString stringWithFormat:@"/run/user/%i", user->pw_uid] cString], 1);
   setenv(
@@ -144,6 +153,9 @@
   [_userName release];      // retained by 'copy' in setSessionName:
   [sessionScript release];  // retained by 'copy' in setSessionScript:
   [_sessionLog release];
+#ifdef __FreeBSD__
+  [_consoleKitCookie release];
+#endif
 
   NSLog(@"UserSession: dealloc end");
 

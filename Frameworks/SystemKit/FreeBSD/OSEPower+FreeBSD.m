@@ -21,11 +21,19 @@
 
 #import "../OSEPower.h"
 
+@interface OSEPower (SuspendRequest)
++ (BOOL)_requestSuspendWithService:(const char *)service
+                            object:(const char *)object
+                         interface:(const char *)interface;
+@end
+
 @implementation OSEPower (PlatformSleep)
 
-+ (NSArray *)_sleepCommand
++ (BOOL)_requestSleep
 {
-  return @[@"/usr/local/bin/doas", @"-n", @"/usr/sbin/zzz"];
+  return [self _requestSuspendWithService:"org.freedesktop.ConsoleKit"
+                                  object:"/org/freedesktop/ConsoleKit/Manager"
+                               interface:"org.freedesktop.ConsoleKit.Manager"];
 }
 
 @end
