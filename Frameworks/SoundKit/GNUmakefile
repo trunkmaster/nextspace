@@ -12,11 +12,6 @@ VERSION = 0.1
 $(FRAMEWORK_NAME)_CURRENT_VERSION_NAME = 0.1
 $(FRAMEWORK_NAME)_DEPLOY_WITH_CURRENT_VERSION = yes
 
-# FreeBSD
-# ifeq ($(findstring freebsd, $(GNUSTEP_TARGET_OS)), freebsd)
-#   $(FRAMEWORK_NAME)_OBJC_FILES += $(wildcard FreeBSD/*.m)
-# endif
-
 # Linux
 #ifeq ($(findstring gnu, $(GNUSTEP_TARGET_OS)), gnu)
   $(FRAMEWORK_NAME)_OBJC_FILES += \
@@ -53,7 +48,16 @@ $(FRAMEWORK_NAME)_HEADER_FILES = \
 	SNDRecordStream.h \
 	SNDVirtualStream.h \
 	\
-	NXTSound.h
+	NXTSound.h \
+	SNDBell.h
+
+# Select the implementation of the public alert API.
+ifneq (,$(findstring freebsd,$(GNUSTEP_TARGET_OS)))
+$(FRAMEWORK_NAME)_C_FILES += FreeBSD/SNDOSSPlayer.c
+$(FRAMEWORK_NAME)_OBJC_FILES += FreeBSD/SNDBell.m
+else
+$(FRAMEWORK_NAME)_OBJC_FILES += SNDBell.m
+endif
 
 $(FRAMEWORK_NAME)_RESOURCE_FILES = 
 

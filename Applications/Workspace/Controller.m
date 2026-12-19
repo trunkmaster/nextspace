@@ -47,6 +47,8 @@
 #import "Application.h"
 #import "Controller+NSWorkspace.h"
 #import "Controller.h"
+#include "WorkspaceBell.h"
+#import <SoundKit/SNDBell.h>
 
 #import "Finder.h"
 #import "Launcher.h"
@@ -438,12 +440,6 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   // NXTSystem objects declared in Workspace+WM.h
   // [systemPower stopEventsMonitor];
   // [systemPower release];
-
-  // System Beep
-  if (bellSound) {
-    [bellSound stop];
-    [bellSound release];
-  }
 
   // Controller (NSWorkspace) objects
   TEST_RELEASE(_wrappers);
@@ -1530,18 +1526,25 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 // static NSTimer  *soundTimer = nil;
 - (void)ringBell
 {
-  if (bellSound == nil) {
-    OSEDefaults *defs = [OSEDefaults globalUserDefaults];
-    NSString *bellPath = [defs objectForKey:@"NXSystemBeep"];
-    if (bellPath == nil || [[NSFileManager defaultManager] fileExistsAtPath:bellPath] == NO) {
-      bellPath = @"/usr/NextSpace/Sounds/Bonk.snd";
-    }
-    bellSound = [[NXTSound alloc] initWithContentsOfFile:bellPath
-                                             byReference:YES
-                                              streamType:SNDEventType];
+  // Try the configured alert first, then DesktopKit's default.
+  NSMutableArray *candidates = [NSMutableArray array];
+  id configured = [[OSEDefaults globalUserDefaults] objectForKey:@"NXSystemBeep"];
+  if ([configured isKindOfClass:[NSString class]]) {
+    [candidates addObject:configured];
+  }
+  NSString *bundled = [[NSBundle bundleForClass:[NXTHelpPanel class]] pathForResource:@"Bonk"
+                                                                                ofType:@"snd"
+                                                                           inDirectory:@"Sounds"];
+  if (bundled != nil) {
+    [candidates addObject:bundled];
   }
 
-  [bellSound play];
+  [SNDBell playFirstPlayableOf:candidates
+                    completion:^(BOOL played) {
+                      if (!played) {
+                        WorkspaceForceXkbBell();
+                      }
+                    }];
 }
 
 @end

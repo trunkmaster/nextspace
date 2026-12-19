@@ -27,6 +27,9 @@ ADDITIONAL_LIB_DIRS +=
 
 ADDITIONAL_GUI_LIBS += -lSystemKit -lDesktopKit -lSoundKit -lX11 -lCoreFoundation
 
+# Bell playback lives in SoundKit; Workspace keeps only the X bell fallback.
+$(APP_NAME)_C_FILES += WorkspaceBell.c
+
 #
 # Window manager addons
 #

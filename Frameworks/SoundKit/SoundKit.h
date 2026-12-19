@@ -28,3 +28,4 @@
 #import <SoundKit/SNDRecordStream.h>
 #import <SoundKit/SNDVirtualStream.h>
 #import <SoundKit/NXTSound.h>
+#import <SoundKit/SNDBell.h>
