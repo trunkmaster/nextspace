@@ -65,7 +65,38 @@ static OSEPower *systemPower = nil;
 
 @end
 
+@interface OSEPower (PlatformSleep)
++ (NSArray *)_sleepCommand;
+@end
+
 @implementation OSEPower
+
++ (BOOL)sleep
+{
+  NSArray *command = [self _sleepCommand];
+  NSTask *task = [[[NSTask alloc] init] autorelease];
+
+  [task setLaunchPath:[command firstObject]];
+  [task setArguments:[command subarrayWithRange:NSMakeRange(1, [command count] - 1)]];
+  [task setStandardInput:[NSFileHandle fileHandleWithNullDevice]];
+
+  @try {
+    [task launch];
+  }
+  @catch (NSException *exception) {
+    NSLog(@"Could not launch sleep command %@: %@", [task launchPath], [exception reason]);
+    return NO;
+  }
+
+  [task waitUntilExit];
+  int status = [task terminationStatus];
+  if ([task terminationReason] != NSTaskTerminationReasonExit || status != 0) {
+    NSLog(@"Sleep command %@ failed (reason %ld, status %d)", [task launchPath],
+          (long)[task terminationReason], status);
+    return NO;
+  }
+  return YES;
+}
 
 + (id)sharedPower
 {

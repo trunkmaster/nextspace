@@ -40,6 +40,10 @@
 
 + (id)sharedPower;
 
+// Requests system suspend and returns YES if the platform command succeeds.
+// This method waits for the command to exit. Call it off the UI thread.
++ (BOOL)sleep;
+
 // Battery information
 @property (readonly) BOOL isUsingBattery;
 - (unsigned int)batteryLife;
