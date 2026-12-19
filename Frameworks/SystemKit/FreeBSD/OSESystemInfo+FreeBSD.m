@@ -30,7 +30,7 @@
 // POSSIBILITY OF SUCH DAMAGE.
 //
 
-#ifdef FREEBSD
+#if defined (__FreeBSD__)
 
 // Supress clang message: 
 // "warning: category is implementing a method which will also be implemented 

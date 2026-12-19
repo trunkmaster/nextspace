@@ -49,22 +49,16 @@ static char device_name[PATH_MAX] = "/dev/backlight/backlight0";
 //------------------------------------------------------------------------------
 //--- Brightness control
 //------------------------------------------------------------------------------
-- (int)_openDevice:(char *)name
-{
-  int fd;
-
-  if ((fd = open(device_name, O_RDWR)) == -1) {
-    NSLog(@"Canot open display backlight device %s: %s", device_name, strerror(errno));
-  }
-  return fd;
-}
-
 - (BOOL)hasBrightnessControl
 {
-  int fd = [self _openDevice:device_name];
+  int fd;
   struct backlight_props props;
 
-  if ((fd = [self _openDevice:device_name]) == -1) {
+  if ([self isBuiltin] == NO) {
+    return NO;
+  }
+
+  if ((fd = open(device_name, O_RDWR)) == -1) {
     return NO;
   }
 
@@ -74,18 +68,19 @@ static char device_name[PATH_MAX] = "/dev/backlight/backlight0";
   }
 
   // For debugging purposes
-  NSLog(@"Display brightness: %d", props.brightness);
-  if (props.nlevels != 0) {
-    printf("\tlevels:");
-    for (int i = 0; i < props.nlevels; i++)
-      printf(" %d", props.levels[i]);
-    printf("\n");
-  }
+  // NSLog(@"Display brightness: %d", props.brightness);
+  // if (props.nlevels != 0) {
+  //   printf("\tlevels:");
+  //   for (int i = 0; i < props.nlevels; i++)
+  //     printf(" %d", props.levels[i]);
+  //   printf("\n");
+  // }
 
   close(fd);
 
   return YES;
 }
+
 - (NSUInteger)brightness
 {
   int fd = -1;
@@ -104,6 +99,7 @@ static char device_name[PATH_MAX] = "/dev/backlight/backlight0";
 
   return props.brightness;
 }
+
 - (BOOL)setBrightness:(NSUInteger)level
 {
   int fd = -1;
