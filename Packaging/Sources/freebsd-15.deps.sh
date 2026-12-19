@@ -51,6 +51,7 @@ BACK_ART_DEPS="
 
 FRAMEWORKS_DEPS="
   dbus
+  consolekit2
   upower
   libudisks
   libxkbfile

@@ -80,6 +80,7 @@
   NXTSound *bellSound;
   NSTimer *powerOffTimer;
   int powerOffTimeout;
+  BOOL sleepInProgress;
 
   // NSWorkspace category ivars
   NSMutableDictionary *_iconMap;
