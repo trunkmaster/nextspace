@@ -19,8 +19,8 @@
 // Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111 USA.
 //
 
-#import "NXTSound.h"
 #import <GNUstepGUI/GSSoundSource.h>
+#import "NXTSound.h"
 
 @implementation NXTSound
 
@@ -33,7 +33,7 @@
     [_stream release];
     _stream = nil;
   }
-  
+
   [super dealloc];
 }
 
@@ -119,14 +119,11 @@
                   streamType:(SNDStreamType)sType
 {
   SNDServer *server;
-  
+
+  // Load audio file with parent NSSound class
   self = [super initWithContentsOfFile:path byReference:byRef];
   if (self == nil) {
     return nil;
-  }
-
-  if ([_source duration] < 0.30) {
-    _isShort = YES;
   }
 
   NSDebugLLog(@"SoundKit",
@@ -136,22 +133,27 @@
 
   _state = NXTSoundInitial;
   _streamType = sType;
-  
+
+  if (sType == SNDEventType) {
+    return self;
+  }
+
+  if ([_source duration] < 0.30) {
+    _isShort = YES;
+  }
   // 1. Connect to PulseAudio on locahost
   server = [SNDServer sharedServer];
   // 2. Wait for server to be ready
-  [[NSNotificationCenter defaultCenter]
-    addObserver:self
-       selector:@selector(_serverStateChanged:)
-           name:SNDServerStateDidChangeNotification
-         object:server];
+  [[NSNotificationCenter defaultCenter] addObserver:self
+                                           selector:@selector(_serverStateChanged:)
+                                               name:SNDServerStateDidChangeNotification
+                                             object:server];
   // 3. Connect to sound server (pulseaudio)
   NSDebugLLog(@"SoundKit", @"[NXTSound] server status == %li", server.status);
   if (server.status != SNDServerReadyState) {
     NSDebugLLog(@"SoundKit", @"[NXTSound] connecting to sound server");
     [server connect];
-  }
-  else {
+  } else {
     [self _initStream];
   }
 
@@ -165,14 +167,21 @@
     return NO;
   }
 
+  if (_streamType == SNDEventType) {
+    if ([super play] != NO) {
+      _state = NXTSoundPlay;
+      return YES;
+    }
+    return NO;
+  }
+
   // Mark as 'Play' no matter if _stream exist or doesn't
   _state = NXTSoundPlay;
-  
+
   if (_stream != nil) {
     if (_stream.isActive == NO) {
       [_stream activate];
-    }
-    else {
+    } else {
       [self soundStream:_stream bufferReady:[_stream bufferLength]];
     }
     // If user calls release just after this method, sound will not be played.
@@ -187,6 +196,14 @@
 }
 - (BOOL)stop
 {
+  if (_streamType == SNDEventType) {
+    if ([super stop] != NO) {
+      _state = NXTSoundFinished;
+      return YES;
+    }
+    return NO;
+  }
+
   if (_stream && _state != NXTSoundFinished) {
     NSDebugLLog(@"SoundKit", @"[NXTSound] STOP at time: %.2f/%0.2f",
                 [_source currentTime], [_source duration]);
@@ -200,6 +217,14 @@
 }
 - (BOOL)pause
 {
+  if (_streamType == SNDEventType) {
+    if ([super pause] != NO) {
+      _state = NXTSoundPause;
+      return YES;
+    }
+    return NO;
+  }
+
   if (_stream && _state != NXTSoundPause) {
     [_stream pause:self];
     _state = NXTSoundPause;
@@ -209,6 +234,14 @@
 }
 - (BOOL)resume
 {
+  if (_streamType == SNDEventType) {
+    if ([super resume] != NO) {
+      _state = NXTSoundPlay;
+      return YES;
+    }
+    return NO;
+  }
+
   if (_stream && _state != NXTSoundPlay && _state != NXTSoundFinished) {
     [_stream resume:self];
     _state = NXTSoundPlay;
@@ -218,11 +251,13 @@
 }
 - (BOOL)isPlaying
 {
-  if (_stream == nil)
+  if (_streamType == SNDEventType && _stream == nil) {
     return NO;
-  
-  if (_state != NXTSoundPlay && _state != NXTSoundPause)
+  }
+
+  if (_state != NXTSoundPlay && _state != NXTSoundPause) {
     return NO;
+  }
 
   return YES;
 }
