@@ -203,7 +203,7 @@ NSString *OSEKeyboardNumLockState = @"KeyboardNumLockState";
 
 #ifdef __FreeBSD__
   rules = XkbRF_Load("/usr/local/share/X11/xkb/rules/evdev", "C", True, True);
-#elif __Linux__
+#elif __linux__
   rules = XkbRF_Load("/usr/share/X11/xkb/rules/evdev", "C", True, True);
 #endif
   if (rules != NULL) {
