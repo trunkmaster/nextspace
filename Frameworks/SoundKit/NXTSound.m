@@ -114,6 +114,13 @@
   }
 }
 
+#pragma mark - NSSound delegate
+
+- (void)sound:(NSSound *)sound didFinishPlaying:(BOOL)aBool
+{
+  _state = NXTSoundFinished;
+}
+
 - (id)initWithContentsOfFile:(NSString *)path
                  byReference:(BOOL)byRef
                   streamType:(SNDStreamType)sType
@@ -135,6 +142,7 @@
   _streamType = sType;
 
   if (sType == SNDEventType) {
+    [super setDelegate:self];
     return self;
   }
 
@@ -159,6 +167,8 @@
 
   return self;
 }
+
+#pragma mark - NSSound everrides
 
 - (BOOL)play
 {
@@ -205,9 +215,9 @@
   }
 
   if (_stream && _state != NXTSoundFinished) {
-    NSDebugLLog(@"SoundKit", @"[NXTSound] STOP at time: %.2f/%0.2f",
-                [_source currentTime], [_source duration]);
-    
+    NSDebugLLog(@"SoundKit", @"[NXTSound] STOP at time: %.2f/%0.2f", [_source currentTime],
+                [_source duration]);
+
     _state = NXTSoundFinished;
     [_stream empty:YES];
     [self setCurrentTime:0];
@@ -262,7 +272,8 @@
   return YES;
 }
 
-// --- SNDPlayStream delegate
+#pragma mark - SNDPlayStream delegate
+
 - (void)soundStream:(SNDPlayStream *)sndStream bufferReady:(NSNumber *)count
 {
   NSUInteger bytes_length;
