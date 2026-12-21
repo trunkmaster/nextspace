@@ -29,7 +29,28 @@
 
 @class NSString;
 
+typedef NS_ENUM(NSInteger, OSEPowerSource) {
+  OSEPowerSourceUnknown,
+  OSEPowerSourceBattery,
+  OSEPowerSourceExternal
+};
+
+typedef struct {
+  // A negative value indicates that this field is unavailable.
+  NSInteger percentage;
+  NSInteger minutesRemaining;
+  OSEPowerSource powerSource;
+  BOOL charging;
+  BOOL critical;
+} OSEBatteryStatus;
+
 @interface OSESystemInfo : NSObject
+
+// Read current system battery data synchronously. Individual fields may be unavailable.
++ (OSEBatteryStatus)batteryStatus;
++ (unsigned int)batteryLife;
++ (unsigned char)batteryPercent;
++ (BOOL)isUsingBattery;
 
 /*
  * These methods must be overridden by platform-specific categories
@@ -37,9 +58,6 @@
  * dummy placeholders which get invoked in case the platform we're
  * running on doesn't have it's platform-specific implementation.
  */
-+ (unsigned int)batteryLife;
-+ (unsigned char)batteryPercent;
-+ (BOOL)isUsingBattery;
 + (unsigned long long)realMemory;
 + (unsigned int)cpuMHzSpeed;
 + (NSString *)cpuName;

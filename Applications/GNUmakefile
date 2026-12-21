@@ -11,7 +11,8 @@ SUBPROJECTS = \
 	TextEdit \
 	TimeMon \
 	Review \
-	OpenUp
+	OpenUp \
+	Battery
 
 -include GNUmakefile.preamble
 include $(GNUSTEP_MAKEFILES)/aggregate.make
