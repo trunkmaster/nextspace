@@ -36,6 +36,9 @@ GNUSTEP_BASE_DEPS="
     gnutls
 "
 
+# GNUstep builds its NSSound plug-ins only when both dependencies are present.
+# libsndfile decodes sounds such as Bonk.snd. On FreeBSD, libao can send PCM
+# directly to /dev/dsp through its OSS driver without a PulseAudio server.
 GNUSTEP_GUI_DEPS="
   libao
   libsndfile
