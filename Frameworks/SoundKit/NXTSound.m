@@ -261,8 +261,8 @@
 }
 - (BOOL)isPlaying
 {
-  if (_streamType == SNDEventType && _stream == nil) {
-    return NO;
+  if (_streamType == SNDEventType) {
+    return [super isPlaying];
   }
 
   if (_state != NXTSoundPlay && _state != NXTSoundPause) {
