@@ -36,7 +36,10 @@ GNUSTEP_BASE_DEPS="
     gnutls
 "
 
-GNUSTEP_GUI_DEPS="libsndfile"
+GNUSTEP_GUI_DEPS="
+  libao
+  libsndfile
+"
 
 # ART and Cairo backends
 BACK_ART_DEPS="
