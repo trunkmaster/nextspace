@@ -178,7 +178,7 @@
   }
 
   if (_streamType == SNDEventType) {
-    if ([super play] != NO) {
+    if (_state == NXTSoundPlay || [super play] != NO) {
       _state = NXTSoundPlay;
       return YES;
     }
@@ -207,7 +207,7 @@
 - (BOOL)stop
 {
   if (_streamType == SNDEventType) {
-    if ([super stop] != NO) {
+    if (_state == NXTSoundFinished || [super stop] != NO) {
       _state = NXTSoundFinished;
       return YES;
     }
@@ -225,10 +225,11 @@
   }
   return NO;
 }
+
 - (BOOL)pause
 {
   if (_streamType == SNDEventType) {
-    if ([super pause] != NO) {
+    if (_state == NXTSoundPause || [super pause] != NO) {
       _state = NXTSoundPause;
       return YES;
     }
@@ -242,10 +243,11 @@
   }
   return NO;
 }
+
 - (BOOL)resume
 {
   if (_streamType == SNDEventType) {
-    if ([super resume] != NO) {
+    if (_state == NXTSoundPlay || [super resume] != NO) {
       _state = NXTSoundPlay;
       return YES;
     }
@@ -259,13 +261,21 @@
   }
   return NO;
 }
+
 - (BOOL)isPlaying
 {
+  if (_streamType == SNDEventType) {
+    if (_state != NXTSoundPlay) {
+      return NO;
+    }
+    return YES;
+  }
+
   if (_streamType == SNDEventType && _stream == nil) {
     return NO;
   }
 
-  if (_state != NXTSoundPlay && _state != NXTSoundPause) {
+  if (_state != NXTSoundPlay) {
     return NO;
   }
 
