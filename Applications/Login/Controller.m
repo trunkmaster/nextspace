@@ -28,6 +28,7 @@
 
 #ifdef __FreeBSD__
 #import <sys/consio.h>  // for changing VT
+#import <X11/Xatom.h>
 #endif
 
 #import <SystemKit/OSEDisplay.h>
@@ -92,6 +93,12 @@ LoginExitCode panelExitCode;
   }
 
   session = [[UserSession alloc] initWithOwner:self name:user defaults:(NSDictionary *)prefs];
+#ifdef __FreeBSD__
+  const char *cookie = pam_getenv(PAM_handle, "XDG_SESSION_COOKIE");
+  if (cookie != NULL) {
+    session.consoleKitCookie = [NSString stringWithUTF8String:cookie];
+  }
+#endif
   [session readSessionScript];
   [session addObserver:self
             forKeyPath:@"isRunning"
@@ -450,7 +457,13 @@ int ConversationFunction(int num_msg, const struct pam_message **msg, struct pam
   struct pam_conv conv;
 
   conv.conv = ConversationFunction;
-  if (pam_start("login", [user cString], &conv, &PAM_handle) != PAM_SUCCESS) {
+  const char *service = "login";
+#ifdef __FreeBSD__
+  if (access("/etc/pam.d/nextspace-login", R_OK) == 0) {
+    service = "nextspace-login";
+  }
+#endif
+  if (pam_start(service, [user cString], &conv, &PAM_handle) != PAM_SUCCESS) {
     NSLog(@"Failed to initialize PAM");
     return NO;
   }
@@ -530,16 +543,50 @@ int ConversationFunction(int num_msg, const struct pam_message **msg, struct pam
 
 - (void)openSessionWithHandle:(pam_handle_t *)handle
 {
+#ifdef __FreeBSD__
+  // ConsoleKit associates the authenticated X11 session with the X server's VT.
+  Atom vtProperty = XInternAtom(xDisplay, "XFree86_VT", True);
+  if (vtProperty != None) {
+    Atom type;
+    int format;
+    unsigned long count, remaining;
+    unsigned char *value = NULL;
+    if (XGetWindowProperty(xDisplay, xRootWindow, vtProperty, 0, 1, False, XA_INTEGER,
+                           &type, &format, &count, &remaining, &value) == Success &&
+        type == XA_INTEGER && format == 32 && count == 1 && *(long *)value > 0) {
+      char device[64];
+      unsigned long vt = *(unsigned long *)value;
+      snprintf(device, sizeof(device), "CKCON_X11_DISPLAY_DEVICE=/dev/ttyv%lx", vt - 1);
+      pam_set_item(handle, PAM_TTY, DisplayString(xDisplay));
+      pam_putenv(handle, device);
+    }
+    if (value != NULL) {
+      XFree(value);
+    }
+  }
+#endif
   if (pam_open_session(handle, 0) != PAM_SUCCESS) {
     NSLog(@"PAM: Failed to open PAM session.");
     [NSException raise:PAMSessionOpeningException format:nil];
   }
-  int i;
-  char **pam_env = pam_getenvlist(handle);
-  for (i = 0; pam_env && pam_env[i]; i++) {
-    NSLog(@"PAM env[%i]: %s", i, pam_env[i]);
-    putenv(pam_env[i]);
-  };
+  char **pamEnv = pam_getenvlist(handle);
+  for (char **entry = pamEnv; entry != NULL && *entry != NULL; entry++) {
+#ifdef __FreeBSD__
+    // Pass the ConsoleKit credential only to the authenticated session's children.
+    if (strncmp(*entry, "XDG_SESSION_COOKIE=", sizeof("XDG_SESSION_COOKIE=") - 1) == 0 ||
+        strncmp(*entry, "CKCON_", sizeof("CKCON_") - 1) == 0) {
+      free(*entry);
+      continue;
+    }
+#endif
+    char *value = strchr(*entry, '=');
+    if (value != NULL) {
+      *value++ = '\0';
+      setenv(*entry, value, 1);
+    }
+    free(*entry);
+  }
+  free(pamEnv);
 }
 
 @end

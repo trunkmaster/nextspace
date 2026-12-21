@@ -67,6 +67,16 @@ refresh_ldconfig
 #----------------------------------------
 # Post install
 #----------------------------------------
+if [ "$OS_ID" = "freebsd" ]; then
+	# The ConsoleKit2 package supplies the system D-Bus and polkit policy.
+	if [ ! -d "${DEST_DIR}/etc/pam.d" ]; then
+		$SUDO_CMD install -d "${DEST_DIR}/etc/pam.d" || exit 1
+	fi
+	$SUDO_CMD install -o root -g wheel -m 0644 \
+		"${PROJECT_DIR}/OS/FreeBSD/pam.d/nextspace-login" \
+		"${DEST_DIR}/etc/pam.d/nextspace-login" || exit 1
+fi
+
 if [ "$DEST_DIR" = "" ] && [ "$GITHUB_ACTIONS" != "true" ] && [ "$CI" != "true" ]; then
 	if [ "${OS_ID}" = "freebsd" ]; then
 		# Login
