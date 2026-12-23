@@ -391,6 +391,23 @@ static void drawCorner(WIcon *icon)
 
 void wAppIconMove(WAppIcon *aicon, int x, int y)
 {
+  if (aicon->wm_instance && aicon->wm_class &&
+      strcmp(aicon->wm_instance, "Recycler") == 0 && strcmp(aicon->wm_class, "GNUstep") == 0) {
+    WScreen *scr = aicon->icon->core->screen_ptr;
+    WDock *dock = scr->dock;
+
+    /* A newly created Recycler has a slot index before it is attached. */
+    if (dock && (!aicon->dock || aicon->dock == dock) && x == dock->x_pos &&
+        aicon->yindex > 0 && aicon->yindex == dock->max_icons - 1) {
+      WAppIcon *occupant = wDockAppiconAtSlot(dock, aicon->yindex);
+
+      /* Use the space below the last whole tile only if this slot is available. */
+      if (!occupant || occupant == aicon) {
+        WArea area = wGetUsableAreaForHead(scr, scr->xrandr_info.primary_head, NULL, False);
+        y = area.y2 - wPreferences.icon_size;
+      }
+    }
+  }
   XMoveWindow(dpy, aicon->icon->core->window, x, y);
   aicon->x_pos = x;
   aicon->y_pos = y;
