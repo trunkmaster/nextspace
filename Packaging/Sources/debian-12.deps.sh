@@ -141,6 +141,8 @@ FRAMEWORKS_RUN_DEPS="
 #--- Applications
 APPS_BUILD_DEPS="
     libfontconfig-dev
+    libfreetype-dev
+    libharfbuzz-dev
     libxft-dev
     libxinerama-dev
     libxcomposite-dev
