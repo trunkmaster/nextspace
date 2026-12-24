@@ -36,15 +36,17 @@ as primary scrollback. Cursor position/visibility, title changes, terminal
 status replies and application cursor/function keys come from Ghostty.
 Existing charset preferences convert output to UTF-8 and retain incomplete
 encoded characters across reads; normal typed text and paste use the existing
-Terminal input conversion. Ghostty-backed children advertise `TERM=xterm`;
+Terminal input conversion. Ghostty-backed children advertise `TERM=xterm-256color`;
 legacy children retain `TERM=linux`.
 
 Terminal now preserves Unicode scalars and complete grapheme clusters, uses
 Fontconfig/FreeType/HarfBuzz for missing glyphs, and renders Noto Color Emoji
 through back-art bitmap compositing. See `Applications/Terminal/UNICODE.md`
 for the three implementation milestones, fonts, tests and remaining limits.
-ANSI text colors still use the existing 16-color cell palette, while emoji
-bitmaps retain their source RGB colors. This does not add GPU rendering,
+The Ghostty backend preserves indexed and full RGB text colors, and emoji
+bitmaps retain their source RGB colors. The legacy parser uses the 16-color
+palette. See [Terminal color rendering](../../Applications/Terminal/FULL-COLOR.md)
+for details. This does not add GPU rendering,
 images via terminal graphics protocols, clickable links, IME configuration,
 or complete Kitty keyboard/mouse integration.
 
