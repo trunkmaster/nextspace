@@ -177,7 +177,15 @@ RImage *RLoadTIFF(const char *file, int index)
   if (!data) {
     RErrorCode = RERR_NOMEMORY;
   } else {
-    image = RCreateImage(info->width, info->height, info->extraSamples);
+    /* TIFFReadRGBAImageOriented() always gives 4 bytes per pixel (RGBA, with
+       alpha 255 when the file has none), so the image must have alpha too:
+       a 3-byte image gets the rows skewed (noise) and its buffer overrun. */
+    image = RCreateImage(info->width, info->height, True);
+    if (!image) {
+      _TIFFfree(ptr);
+      TIFFClose(tif);
+      return NULL;
+    }
     if (!TIFFReadRGBAImageOriented(tif, info->width, info->height, data, ORIENTATION_TOPLEFT, 0)) {
       RErrorCode = RERR_BADIMAGEFILE;
       RReleaseImage(image);
