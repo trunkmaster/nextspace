@@ -207,7 +207,7 @@ static NSUInteger   selectedItemIndex;
 {
   NSString *artPath = nil;
 
-  if (!attachment && [attachment isEqualToString:@""] != NO) {
+  if (attachment == nil || [attachment length] == 0) {
     return nil;
   }
   
@@ -272,6 +272,12 @@ static NSUInteger   selectedItemIndex;
     }
   }
   
+  // A line of the table of contents without an article (a section title):
+  // nothing to show.
+  if (path == nil || [path length] == 0) {
+    return NO;
+  }
+
   absPath = [self _filePathForAttachment:path];
   // NSLog(@"[HelpPanel] showArticle doc path: %@ absPath: %@ cell:%@",
   //       path, absPath, cell);
