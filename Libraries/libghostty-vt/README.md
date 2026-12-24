@@ -7,7 +7,8 @@ The Linux parser remains available for comparison and builds without Ghostty.
 ## Build
 
 The FreeBSD Packaging application stage builds the dependency before Terminal.
-`freebsd/build.sh SOURCE_DIRECTORY PREFIX` can also build it independently.
+`freebsd/build.sh SOURCE_DIRECTORY PREFIX [INSTALL_COMMAND]` can also build it
+independently. Pass `doas` as the install command when the prefix requires it.
 It pins Ghostty to `74d0c72fd9318ad3ab95bfb56f6c2d995e267e2e`, the last
 revision before the Zig 0.16 transition, and requires Zig **0.15.2** (`zig015`).
 The helper verifies the revision and compiler instead of following `main`.
