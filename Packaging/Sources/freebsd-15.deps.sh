@@ -1,5 +1,4 @@
 BUILD_TOOLS="
-    zig015
     git
     cmake
     gmake
@@ -74,6 +73,7 @@ APPLICATIONS_DEPS="
   xinit
   xf86-input-keyboard
   xf86-input-evdev
+  zig015
 "
 
 # Terminal Unicode fallback font coverage.
