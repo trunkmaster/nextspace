@@ -73,7 +73,9 @@ int main(void) {
   [ColorTestApplication sharedApplication];
   Defaults *prefs=[[Defaults alloc] initWithDefaults:[NSMutableDictionary dictionary]];
   [prefs setWindowWidth:16]; [prefs setWindowHeight:4];
-  [prefs setTerminalFont:[NSFont fontWithName:@"Keith" size:18]];
+  NSFont *font = [NSFont fontWithName:@"Keith-Medium" size:18];
+  assert(font);
+  [prefs setTerminalFont:font];
   ColorTestView *view=[[ColorTestView alloc] initWithPreferences:prefs];
   [view setBorderX:0 Y:0];
   NSRect last=[view cellRect:15 row:0];
