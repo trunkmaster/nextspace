@@ -36,6 +36,10 @@
   _tabHeight = [_font defaultLineHeightForFont] + _topTabOffset;
   _subviewTopLineHeight = 1;
 
+  // Without colors the tabs and the content area would be drawn black.
+  _unselectedBackgroundColor = [[NSColor grayColor] copy];
+  _selectedBackgroundColor = [[NSColor lightGrayColor] copy];
+
   // frameRect.size.width -= 3;
   // frameRect.size.height -= (_topTabOffset + _tabHeight + _subviewTopLineHeight + _itemBottomOffset);
   // frameRect.origin = NSMakePoint(_itemLeftOffset, _itemBottomOffset);
@@ -50,6 +54,13 @@
   return self;
 }
 
+- (void)dealloc
+{
+  [_unselectedBackgroundColor release];
+  [_selectedBackgroundColor release];
+  [super dealloc];
+}
+
 - (void)addTabViewItem:(NSTabViewItem *)tabViewItem
 {
   NXTTabViewItem *item = (NXTTabViewItem *)tabViewItem;
@@ -57,6 +68,33 @@
   [super addTabViewItem:tabViewItem];
 
   item.superviewOldSize = _frame.size;
+}
+
+// The area inside the bezel, below the tabs. NSTabView's own contentRect
+// is computed for the theme's tabs, not for these.
+- (NSRect)contentRect
+{
+  CGFloat height = _frame.size.height - _topTabOffset - _tabHeight;
+
+  return NSMakeRect(1, 2, MAX(_frame.size.width - 3, 0), MAX(height - 3, 0));
+}
+
+- (void)setFont:(NSFont *)font
+{
+  [super setFont:font];
+  _tabHeight = [_font defaultLineHeightForFont] + _topTabOffset;
+  [self resizeSubviewsWithOldSize:_frame.size];
+}
+
+// As NSTabView does, the view of the selected item fills the content area.
+- (void)resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+  NSView *view = [_selected view];
+
+  if (view != nil && [view superview] == self) {
+    [view setFrame:[self contentRect]];
+    ((NXTTabViewItem *)_selected).superviewOldSize = _frame.size;
+  }
 }
 
 - (BOOL)isFlipped
@@ -96,7 +134,8 @@
       NSView *firstResponder;
 
       [self addSubview:selectedView];
-      [(NXTTabViewItem *)_selected resizeViewToSuperview:self];
+      [selectedView setFrame:[self contentRect]];
+      ((NXTTabViewItem *)_selected).superviewOldSize = _frame.size;
       // [_itemContentView setContentView:selectedView];
 
       firstResponder = [_selected initialFirstResponder];
@@ -126,15 +165,27 @@
                  selected:(BOOL)isSelected
 {
   NSImage *image = nil;
-  NSBundle *bundle = [NSBundle mainBundle];
+  // The tab images are resources of DesktopKit, not of the application.
+  NSBundle *bundle = [NSBundle bundleForClass:[NXTTabView class]];
   NSString *edgePath, *interiorPath;
   NSBitmapImageRep *edgeRep, *interiorRep;
   NSColor *edgeColor, *interiorColor;
 
-  edgePath = [bundle pathForImageResource:[NSString stringWithFormat:@"TabEdge_%@", side]];
+  edgePath = [bundle pathForResource:[NSString stringWithFormat:@"TabEdge_%@", side]
+                               ofType:@"tiff"
+                          inDirectory:@"Images"];
+  if (edgePath == nil) {
+    edgePath = [[NSBundle mainBundle] pathForImageResource:[NSString stringWithFormat:@"TabEdge_%@", side]];
+  }
   edgeRep = (NSBitmapImageRep *)[NSImageRep imageRepWithContentsOfFile:edgePath];
 
-  interiorPath = [bundle pathForImageResource:[NSString stringWithFormat:@"TabInterior_%@", side]];
+  interiorPath = [bundle pathForResource:[NSString stringWithFormat:@"TabInterior_%@", side]
+                                   ofType:@"tiff"
+                              inDirectory:@"Images"];
+  if (interiorPath == nil) {
+    interiorPath =
+        [[NSBundle mainBundle] pathForImageResource:[NSString stringWithFormat:@"TabInterior_%@", side]];
+  }
   interiorRep = (NSBitmapImageRep *)[NSImageRep imageRepWithContentsOfFile:interiorPath];
 
   for (int x = 0; x < interiorRep.size.width; x++) {
