@@ -1,0 +1,16 @@
+diff --git a/Source/NSHost.m b/Source/NSHost.m
+index e27d76184..6194a841a 100644
+--- a/Source/NSHost.m
++++ b/Source/NSHost.m
+@@ -548,6 +548,11 @@ etcHosts(BOOL flush)
+ 	    withNames: (NSMutableSet*)names
+ 	    addresses: (NSMutableSet*)addresses
+ {
++  if ([name isEqualToString:localHostName])
++    {
++      return;
++    }
++
+   if ([name length] > 0 && nil == [names member: name])
+     {
+       const char	*n = [name UTF8String];

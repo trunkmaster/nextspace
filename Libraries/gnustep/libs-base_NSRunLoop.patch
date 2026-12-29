@@ -1,0 +1,35 @@
+diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
+index cb5a35d7d..24adb8eb8 100644
+--- a/Source/NSRunLoop.m
++++ b/Source/NSRunLoop.m
+@@ -73,7 +73,10 @@ extern void dispatch_main_queue_drain_np();
+ #elif HAVE__DISPATCH_MAIN_QUEUE_CALLBACK_4CF
+ extern uintptr_t _dispatch_get_main_queue_handle_4CF();
+ extern void _dispatch_main_queue_callback_4CF(void *);
+-#if     defined(HAVE_SYS_EVENTFD_H)
++#if defined(__FreeBSD__)
++#  include <errno.h>
++#  include <sys/event.h>
++#elif     defined(HAVE_SYS_EVENTFD_H)
+ #  include <sys/eventfd.h>
+ #elif defined(__linux__)
+ extern int eventfd_read(int, uint64_t*);
+@@ -90,6 +93,18 @@ void GSPrivateDispatchDrain(void *handle)
+   int fd = (int)(intptr_t)handle;
+   int n = eventfd_read(fd, &value);
+   (void) n;
++#elif defined(__FreeBSD__)
++  int fd = (int)(intptr_t)handle;
++  struct kevent event;
++  const struct timespec timeout = { 0, 0 };
++  int n;
++
++  /* Receive the EV_CLEAR wakeup so poll() can wait again. */
++  do
++    {
++      n = kevent(fd, NULL, 0, &event, 1, &timeout);
++    }
++  while (n == -1 && errno == EINTR);
+ #endif
+   _dispatch_main_queue_callback_4CF(NULL);
+ #else
