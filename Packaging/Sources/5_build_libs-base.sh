@@ -39,7 +39,11 @@ fi
 cd ${BUILD_ROOT}/${GIT_PKG_NAME} || exit 1
 git checkout "base-${gnustep_base_version}" || exit 1
 # https://github.com/gnustep/libs-base/issues/589
-git cherry-pick --no-commit bace6f54fd5fb882cb3adc79c87cc82d5c6d9c70 || exit 1
+# git cherry-pick --no-commit bace6f54fd5fb882cb3adc79c87cc82d5c6d9c70 || exit 1
+# Patches
+cd ${BUILD_ROOT}/${GIT_PKG_NAME}
+patch -p1 < ${SOURCES_DIR}/libs-base_NSHost.patch
+patch -p1 < ${SOURCES_DIR}/libs-base_NSRunLoop.patch
 if [ -d obj ]; then
 	$MAKE_CMD clean || exit 1
 fi
