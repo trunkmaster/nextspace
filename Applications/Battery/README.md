@@ -1,8 +1,13 @@
 # Battery dock monitor
 
-Battery shows the current charge in its 64×64 application icon. It reads a
-SystemKit battery snapshot on launch, every 30 seconds, and on demand from
-the Refresh menu. Reads run off the UI thread, with one outstanding read.
+Battery shows the current charge in its 64×64 application icon. It checks for
+a system battery at launch. If SystemKit detects one, Battery updates every
+30 seconds and on demand from the Refresh menu. Reads run off the UI thread,
+with one outstanding read.
+
+When SystemKit detects no battery at launch, the icon shows a gray circle and
+slash. If presence is unknown, the icon shows `--`. In both cases, Battery
+stays idle until relaunched.
 
 The battery fills from left to right: green above 20%, yellow at 11–20%, red
 at 0–10% or when the system reports a critical battery state. A centered
