@@ -4,6 +4,11 @@
 
 #import "BatteryView.h"
 
+typedef struct {
+  OSEBatteryStatus status;
+  BOOL initialRead;
+} BatteryReading;
+
 @interface BatteryController : NSObject
 {
   BatteryView *view;
@@ -17,41 +22,50 @@
 - (void)applicationDidFinishLaunching:(NSNotification *)notification
 {
   view = [[BatteryView alloc] initWithFrame:NSMakeRect(0, 0, 64, 64)];
-  [view setUnavailable];
+  [view setBatteryStatus:(OSEBatteryStatus){ .percentage = -1, .minutesRemaining = -1 }];
   [[NSApp iconWindow] setContentView:view];
-  timer = [[NSTimer scheduledTimerWithTimeInterval:30 target:self
-    selector:@selector(refresh:) userInfo:nil repeats:YES] retain];
-  [self refresh:nil];
+  refreshInProgress = YES;
+  [NSThread detachNewThreadSelector:@selector(readStatus:) toTarget:self withObject:@YES];
 }
 
 - (void)applyStatus:(NSData *)data
 {
-  OSEBatteryStatus status;
-  [data getBytes:&status length:sizeof(status)];
+  BatteryReading reading;
+  [data getBytes:&reading length:sizeof(reading)];
   refreshInProgress = NO;
+  [view setBatteryStatus:reading.status];
 
-  if (status.percentage >= 0)
-    [view setBatteryStatus:status];
-  else
-    [view setUnavailable];
+  if (!reading.initialRead || reading.status.presence != OSEBatteryPresencePresent)
+    return;
+
+  timer = [[NSTimer scheduledTimerWithTimeInterval:30 target:self
+    selector:@selector(refresh:) userInfo:nil repeats:YES] retain];
 }
 
-- (void)readStatus
+- (void)readStatus:(NSNumber *)initialRead
 {
   @autoreleasepool {
-    OSEBatteryStatus status = [OSEPower batteryStatus];
-    NSData *data = [NSData dataWithBytes:&status length:sizeof(status)];
+    BatteryReading reading = {
+      .status = [OSEPower batteryStatus],
+      .initialRead = [initialRead boolValue]
+    };
+    NSData *data = [NSData dataWithBytes:&reading length:sizeof(reading)];
     [self performSelectorOnMainThread:@selector(applyStatus:) withObject:data waitUntilDone:NO];
   }
 }
 
 - (void)refresh:(id)sender
 {
-  if (refreshInProgress)
+  if (timer == nil || refreshInProgress)
     return;
 
   refreshInProgress = YES;
-  [NSThread detachNewThreadSelector:@selector(readStatus) toTarget:self withObject:nil];
+  [NSThread detachNewThreadSelector:@selector(readStatus:) toTarget:self withObject:@NO];
+}
+
+- (BOOL)validateMenuItem:(id<NSMenuItem>)item
+{
+  return [item action] != @selector(refresh:) || timer != nil;
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification

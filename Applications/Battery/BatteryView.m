@@ -1,34 +1,48 @@
 #import "BatteryView.h"
 
 @implementation BatteryView
+- (NSString *)batteryToolTip
+{
+  if (battery.presence == OSEBatteryPresenceAbsent)
+    return @"No battery detected";
+
+  if (battery.percentage < 0)
+    return @"Battery information unavailable";
+
+  NSString *power = @"power source unknown";
+  if (battery.charging)
+    power = @"charging";
+  else if (battery.powerSource == OSEPowerSourceExternal)
+    power = @"AC power";
+  else if (battery.powerSource == OSEPowerSourceBattery)
+    power = @"battery power";
+
+  return [NSString stringWithFormat:@"Battery: %ld%% — %@", (long)battery.percentage, power];
+}
+
 - (void)setBatteryStatus:(OSEBatteryStatus)status
 {
   battery = status;
-  available = YES;
-
-  NSString *power = @"power source unknown";
-  if (status.charging)
-    power = @"charging";
-  else if (status.powerSource == OSEPowerSourceExternal)
-    power = @"AC power";
-  else if (status.powerSource == OSEPowerSourceBattery)
-    power = @"battery power";
-
-  [self setToolTip:[NSString stringWithFormat:@"Battery: %ld%% — %@", (long)status.percentage, power]];
+  [self setToolTip:[self batteryToolTip]];
   [self setNeedsDisplay:YES];
 }
 
-- (void)setUnavailable
+- (void)drawAbsentBadge
 {
-  available = NO;
-  [self setToolTip:@"Battery information unavailable"];
-  [self setNeedsDisplay:YES];
+  NSBezierPath *badge = [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(20, 29, 26, 26)];
+  [badge moveToPoint:NSMakePoint(24, 51)];
+  [badge lineToPoint:NSMakePoint(42, 33)];
+
+  [[NSColor whiteColor] set];
+  [badge setLineWidth:5.5];
+  [badge stroke];
+  [[NSColor darkGrayColor] set];
+  [badge setLineWidth:3];
+  [badge stroke];
 }
 
-- (void)drawChargeLabel
+- (void)drawChargeLabel:(NSString *)text
 {
-  NSString *text = available ? [NSString stringWithFormat:@"%ld%%", (long)battery.percentage]
-                             : @"--";
   NSDictionary *attributes = @{
     NSFontAttributeName: [NSFont boldSystemFontOfSize:13],
     NSForegroundColorAttributeName: [NSColor blackColor]
@@ -135,10 +149,18 @@
 {
   [self drawDockTile];
   [self drawBatteryCase];
-  if (available)
-    [self drawChargeFill];
-  [self drawChargeLabel];
-  if (available && (battery.powerSource == OSEPowerSourceExternal || battery.charging))
+  if (battery.presence == OSEBatteryPresenceAbsent) {
+    [self drawAbsentBadge];
+    return;
+  }
+  if (battery.percentage < 0) {
+    [self drawChargeLabel:@"--"];
+    return;
+  }
+
+  [self drawChargeFill];
+  [self drawChargeLabel:[NSString stringWithFormat:@"%ld%%", (long)battery.percentage]];
+  if (battery.charging || battery.powerSource == OSEPowerSourceExternal)
     [self drawLightningBolt];
 }
 @end
