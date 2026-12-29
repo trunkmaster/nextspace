@@ -40,18 +40,77 @@
 #import <Foundation/Foundation.h>
 #import "OSESystemInfo.h"
 
-@implementation OSESystemInfo (Linux)
-
-// TODO
-+ (unsigned int)batteryLife
+static NSString *powerSupplyValue(NSString *supply, NSString *attribute)
 {
-  return 0;
+  NSString *path = [supply stringByAppendingPathComponent:attribute];
+  NSString *value = [NSString stringWithContentsOfFile:path
+                                             encoding:NSUTF8StringEncoding
+                                                error:NULL];
+  return [value stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
 
-// TODO
-+ (unsigned char)batteryPercent
+static NSInteger powerSupplyInteger(NSString *supply, NSString *attribute)
 {
-  return 0;
+  NSString *text = powerSupplyValue(supply, attribute);
+  if (text.length == 0)
+    return -1;
+
+  NSScanner *scanner = [NSScanner scannerWithString:text];
+  NSInteger value;
+  return [scanner scanInteger:&value] && scanner.isAtEnd ? value : -1;
+}
+
+@implementation OSESystemInfo (Linux)
+
++ (OSEBatteryStatus)batteryStatus
+{
+  OSEBatteryStatus status = { .percentage = -1, .minutesRemaining = -1 };
+  NSString *root = @"/sys/class/power_supply";
+  NSArray *supplies = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:NULL];
+  NSInteger batteryCount = 0, capacityCount = 0, totalPercentage = 0, seconds = -1;
+  BOOL externalPower = NO, externalPowerKnown = NO, discharging = NO;
+
+  for (NSString *entry in supplies) {
+    NSString *supply = [root stringByAppendingPathComponent:entry];
+    NSString *type = powerSupplyValue(supply, @"type");
+    if ([powerSupplyValue(supply, @"scope") isEqualToString:@"Device"] || type.length == 0)
+      continue;
+
+    if (![type isEqualToString:@"Battery"]) {
+      NSInteger online = powerSupplyInteger(supply, @"online");
+      externalPower |= online == 1;
+      externalPowerKnown |= online == 0 || online == 1;
+      continue;
+    }
+
+    if (powerSupplyInteger(supply, @"present") == 0)
+      continue;
+
+    batteryCount++;
+    NSInteger capacity = powerSupplyInteger(supply, @"capacity");
+    if (capacity >= 0 && capacity <= 100) {
+      capacityCount++;
+      totalPercentage += capacity;
+    }
+
+    NSString *state = powerSupplyValue(supply, @"status");
+    status.charging |= [state isEqualToString:@"Charging"];
+    if ([state isEqualToString:@"Discharging"]) {
+      discharging = YES;
+      seconds = powerSupplyInteger(supply, @"time_to_empty_now");
+    }
+    status.critical |= [powerSupplyValue(supply, @"capacity_level") isEqualToString:@"Critical"];
+  }
+
+  if (capacityCount != 0)
+    status.percentage = (totalPercentage + capacityCount / 2) / capacityCount;
+  if (externalPower || status.charging)
+    status.powerSource = OSEPowerSourceExternal;
+  else if (discharging || (externalPowerKnown && batteryCount != 0))
+    status.powerSource = OSEPowerSourceBattery;
+  if (status.powerSource == OSEPowerSourceBattery && batteryCount == 1 && seconds >= 0)
+    status.minutesRemaining = seconds / 60;
+  return status;
 }
 
 // TODO

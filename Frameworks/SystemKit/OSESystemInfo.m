@@ -100,33 +100,31 @@ humanReadableNumber(double value,
 
 @implementation OSESystemInfo
 
++ (OSEBatteryStatus)batteryStatus
+{
+  return (OSEBatteryStatus){ .percentage = -1, .minutesRemaining = -1 };
+}
+
++ (unsigned int)batteryLife
+{
+  NSInteger minutes = [self batteryStatus].minutesRemaining;
+  return minutes < 0 ? 0 : (unsigned int)minutes;
+}
+
++ (unsigned char)batteryPercent
+{
+  NSInteger percentage = [self batteryStatus].percentage;
+  return percentage < 0 ? 0 : (unsigned char)percentage;
+}
+
++ (BOOL)isUsingBattery
+{
+  return [self batteryStatus].powerSource == OSEPowerSourceBattery;
+}
+
 //-------------------------------------------------------------------------------
 // -- Platform specific methods. Must be overriden in category.
 //-------------------------------------------------------------------------------
-
-/**
- * Returns the remaining battery life in minutes
- */
-+ (unsigned int)batteryLife
-{
-  return 0;
-}
-
-/**
- * Returns the remaining battery life as a percentage
- */
-+ (unsigned char)batteryPercent
-{
-  return 0;
-}
-
-/**
- * Indicates whether system is running on battery power.
- */
-+ (BOOL)isUsingBattery
-{
-  return NO;
-}
 
 /**
  * Returns the real memory size in bytes.

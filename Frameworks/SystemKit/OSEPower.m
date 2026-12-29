@@ -103,19 +103,31 @@ static OSEPower *systemPower = nil;
 //-------------------------------------------------------------------------------
 #pragma mark - Battery
 //-------------------------------------------------------------------------------
-// TODO
++ (OSEBatteryStatus)batteryStatus
+{
+  return [OSESystemInfo batteryStatus];
+}
+
+- (OSEBatteryStatus)batteryStatus
+{
+  return [[self class] batteryStatus];
+}
+
 - (unsigned int)batteryLife
 {
-  return 0;
+  return [OSESystemInfo batteryLife];
 }
-// TODO
+
 - (unsigned char)batteryPercent
 {
-  return 0;
+  return [OSESystemInfo batteryPercent];
 }
 
 - (BOOL)isUsingBattery
 {
+#if defined(FREEBSD)
+  return [OSESystemInfo isUsingBattery];
+#else
   BOOL isOnBattery = NO;
   NSNumber *result = [self _propertyValueWithName:@"OnBattery" ofClass:[NSNumber class]];
 
@@ -125,6 +137,7 @@ static OSEPower *systemPower = nil;
   }
 
   return isOnBattery;
+#endif
 }
 
 //-------------------------------------------------------------------------------
