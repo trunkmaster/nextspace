@@ -15,6 +15,9 @@ BuildRequires:  cmake
 %define CMAKE cmake
 BuildRequires:  clang >= 7.0.1
 BuildRequires:	nextspace-frameworks-devel
+# Terminal
+BuildRequires:	freetype-devel
+BuildRequires:	harfbuzz-devel
 # Preferences
 # BuildRequires:
 # Login
