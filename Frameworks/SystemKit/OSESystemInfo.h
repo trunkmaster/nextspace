@@ -35,6 +35,12 @@ typedef NS_ENUM(NSInteger, OSEPowerSource) {
   OSEPowerSourceExternal
 };
 
+typedef NS_ENUM(unsigned char, OSEBatteryPresence) {
+  OSEBatteryPresenceUnknown,
+  OSEBatteryPresenceAbsent,
+  OSEBatteryPresencePresent
+};
+
 typedef struct {
   // A negative value indicates that this field is unavailable.
   NSInteger percentage;
@@ -42,6 +48,7 @@ typedef struct {
   OSEPowerSource powerSource;
   BOOL charging;
   BOOL critical;
+  OSEBatteryPresence presence;
 } OSEBatteryStatus;
 
 @interface OSESystemInfo : NSObject

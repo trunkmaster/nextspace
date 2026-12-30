@@ -42,6 +42,7 @@
 #import "TRSysctlByName.h"
 
 #include <dev/acpica/acpiio.h>
+#include <errno.h>
 
 static BOOL readBatterySysctl(const char *name, int *value)
 {
@@ -63,10 +64,21 @@ static BOOL readBatterySysctl(const char *name, int *value)
       status.powerSource = OSEPowerSourceBattery;
   }
 
+  int units;
+  size_t size = sizeof(units);
+  int result = sysctlbyname("hw.acpi.battery.units", &units, &size, NULL, 0);
+  // The battery driver creates this node when it first registers a battery device.
+  if ((result == -1 && errno == ENOENT)
+      || (result == 0 && size == sizeof(units) && units == 0)) {
+    status.presence = OSEBatteryPresenceAbsent;
+    return status;
+  }
+
   if (!readBatterySysctl("hw.acpi.battery.state", &state)
       || state < 0 || (state & ACPI_BATT_STAT_BST_MASK) == ACPI_BATT_STAT_NOT_PRESENT)
     return status;
 
+  status.presence = OSEBatteryPresencePresent;
   status.charging = (state & ACPI_BATT_STAT_CHARGING) != 0;
   status.critical = (state & ACPI_BATT_STAT_CRITICAL) != 0;
   if (readBatterySysctl("hw.acpi.battery.life", &percentage) && percentage >= 0 && percentage <= 100)

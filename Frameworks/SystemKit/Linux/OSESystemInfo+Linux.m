@@ -67,14 +67,19 @@ static NSInteger powerSupplyInteger(NSString *supply, NSString *attribute)
   OSEBatteryStatus status = { .percentage = -1, .minutesRemaining = -1 };
   NSString *root = @"/sys/class/power_supply";
   NSArray *supplies = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:root error:NULL];
+  BOOL inventoryReadable = supplies != nil;
   NSInteger batteryCount = 0, capacityCount = 0, totalPercentage = 0, seconds = -1;
   BOOL externalPower = NO, externalPowerKnown = NO, discharging = NO;
 
   for (NSString *entry in supplies) {
     NSString *supply = [root stringByAppendingPathComponent:entry];
     NSString *type = powerSupplyValue(supply, @"type");
-    if ([powerSupplyValue(supply, @"scope") isEqualToString:@"Device"] || type.length == 0)
+    if ([powerSupplyValue(supply, @"scope") isEqualToString:@"Device"])
       continue;
+    if (type.length == 0) {
+      inventoryReadable = NO;
+      continue;
+    }
 
     if (![type isEqualToString:@"Battery"]) {
       NSInteger online = powerSupplyInteger(supply, @"online");
@@ -101,6 +106,11 @@ static NSInteger powerSupplyInteger(NSString *supply, NSString *attribute)
     }
     status.critical |= [powerSupplyValue(supply, @"capacity_level") isEqualToString:@"Critical"];
   }
+
+  if (batteryCount != 0)
+    status.presence = OSEBatteryPresencePresent;
+  else if (inventoryReadable)
+    status.presence = OSEBatteryPresenceAbsent;
 
   if (capacityCount != 0)
     status.percentage = (totalPercentage + capacityCount / 2) / capacityCount;
