@@ -41,6 +41,10 @@
 
 + (id)sharedPower;
 
+// Requests system suspend and returns YES if the system power service accepts it.
+// This method waits for the service's reply. Call it off the UI thread.
++ (BOOL)sleep;
+
 // Battery information
 // The class method can be used without opening a D-Bus connection.
 + (OSEBatteryStatus)batteryStatus;

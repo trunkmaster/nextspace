@@ -38,6 +38,9 @@
 @property (readonly) NSInteger exitStatus;
 @property (readonly) NSString *userName;
 @property (readonly) NSString *sessionLog;
+#ifdef __FreeBSD__
+@property (copy) NSString *consoleKitCookie;
+#endif
 
 // ---
 

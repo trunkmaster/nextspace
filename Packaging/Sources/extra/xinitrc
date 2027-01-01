@@ -5,7 +5,12 @@
 $NS_SYSTEM/bin/gnustep-services start >> $LOGFILE  2>&1
 
 export NEXTSPACE_USER_ROOT=$HOME/Library 
-$NS_SYSTEM/Apps/Workspace.app/Workspace >> $LOGFILE  2>&1
+if [ "$(uname -s)" = "FreeBSD" ] && [ -z "${XDG_SESSION_COOKIE:-}" ] &&
+   command -v ck-launch-session >/dev/null 2>&1; then
+    ck-launch-session "$NS_SYSTEM/Apps/Workspace.app/Workspace" >> "$LOGFILE" 2>&1
+else
+    "$NS_SYSTEM/Apps/Workspace.app/Workspace" >> "$LOGFILE" 2>&1
+fi
 
 $NS_SYSTEM/bin/gnustep-services stop >> $LOGFILE  2>&1
 

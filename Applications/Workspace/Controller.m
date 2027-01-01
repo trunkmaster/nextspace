@@ -731,6 +731,20 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
   // Fill menu 'View' with file viewers
   [self _loadViewMenu:[viewMenuItem submenu]];
 
+  NSMenu *mainMenu = [NSApp mainMenu];
+  NSInteger logOutIndex = [mainMenu indexOfItemWithTarget:NSApp andAction:@selector(terminate:)];
+  if (logOutIndex < 0) {
+    logOutIndex = [mainMenu indexOfItemWithTarget:nil andAction:@selector(terminate:)];
+  }
+  if (logOutIndex < 0) {
+    logOutIndex = [mainMenu numberOfItems];
+  }
+  id<NSMenuItem> sleepItem = [mainMenu insertItemWithTitle:_(@"Sleep")
+                                               action:@selector(sleep:)
+                                        keyEquivalent:@""
+                                              atIndex:logOutIndex];
+  [sleepItem setTarget:self];
+
   // File Viewers and Console
   fileViewers = [[NSMutableArray alloc] init];
 
@@ -796,6 +810,27 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
                                                 object:NSApp];
   [self _restoreWindows];
   [[NSApp mainMenu] display];
+}
+
+- (void)sleep:(id)sender
+{
+  if (sleepInProgress || _isQuitting) {
+    return;
+  }
+  sleepInProgress = YES;
+
+  dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+    @autoreleasepool {
+      BOOL succeeded = [OSEPower sleep];
+      dispatch_async(dispatch_get_main_queue(), ^{
+        sleepInProgress = NO;
+        if (!succeeded && !_isQuitting) {
+          NXTRunAlertPanel(_(@"Sleep"), _(@"The computer could not go to sleep."),
+                           _(@"OK"), nil, nil);
+        }
+      });
+    }
+  });
 }
 
 // Log Out -
@@ -1360,6 +1395,10 @@ static NSString *WMComputerShouldGoDownNotification = @"WMComputerShouldGoDownNo
 
   if (_isQuitting != NO)
     return NO;
+
+  if ([menuItem action] == @selector(sleep:)) {
+    return !sleepInProgress;
+  }
 
   fileViewer = [self fileViewerForWindow:[NSApp keyWindow]];
 

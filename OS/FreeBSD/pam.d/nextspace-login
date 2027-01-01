@@ -1,0 +1,6 @@
+# Keep the host's login policy and register the graphical session with ConsoleKit.
+auth            include         login
+account         include         login
+session         include         login
+session         optional        /usr/local/lib/pam_ck_connector.so
+password        include         login
