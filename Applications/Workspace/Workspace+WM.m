@@ -161,22 +161,28 @@ NSImage *WSImageForRasterImage(RImage *r_image)
 
 char *WSSaveRasterImageAsTIFF(RImage *r_image, char *file_path)
 {
-  NSImage *image = WSImageForRasterImage(r_image);
-  NSData *tiffRep = [image TIFFRepresentation];
-  NSString *filePath;
+  char *saved_path = NULL;
 
-  filePath = [NSString stringWithCString:file_path];
+  // The window manager code calls this without an autorelease pool in place
+  @autoreleasepool {
+    NSData *tiffRep = [WSImageForRasterImage(r_image) TIFFRepresentation];
+    NSString *filePath = [NSString stringWithCString:file_path];
+
+    if (![[filePath pathExtension] isEqualToString:@"tiff"]) {
+      filePath = [filePath stringByDeletingPathExtension];
+      filePath = [filePath stringByAppendingPathExtension:@"tiff"];
+    }
+
+    // Don't touch the file if it already holds the same image
+    if (tiffRep && ![tiffRep isEqualToData:[NSData dataWithContentsOfFile:filePath]]) {
+      [tiffRep writeToFile:filePath atomically:YES];
+    }
+
+    saved_path = wstrdup([filePath cString]);
+  }
   wfree(file_path);
 
-  if (![[filePath pathExtension] isEqualToString:@"tiff"]) {
-    filePath = [filePath stringByDeletingPathExtension];
-    filePath = [filePath stringByAppendingPathExtension:@"tiff"];
-  }
-
-  [tiffRep writeToFile:filePath atomically:YES];
-  [image release];
-
-  return wstrdup([filePath cString]);
+  return saved_path;
 }
 
 // Screen resizing
