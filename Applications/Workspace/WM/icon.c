@@ -503,6 +503,7 @@ static RImage *get_wwindow_image_from_wmhints(WWindow *wwin, WIcon *icon)
  *
  * Side effects:
  * 	New directories might be created.
+ * 	An icon stored before is replaced if the client supplies another one.
  */
 char *wIconStore(WIcon *icon)
 {
@@ -531,20 +532,22 @@ char *wIconStore(WIcon *icon)
   path = wmalloc(len);
   CFStringGetCString(iconPath, path, len, kCFStringEncodingUTF8);
 
-  /* If icon exists, exit */
-  if (access(path, F_OK) == 0) {
-    return path;
-  }
   if (wwin->net_icon_image) {
     image = RRetainImage(wwin->net_icon_image);
   } else {
     image = get_wwindow_image_from_wmhints(wwin, icon);
   }
   if (!image) {
+    /* Nothing new to store: keep using the icon that was stored before */
+    if (access(path, F_OK) == 0) {
+      return path;
+    }
     wfree(path);
     return NULL;
   }
 
+  /* The application may have got a new icon since it was stored. The file is
+     written only if the image in it is different. */
   path = WSSaveRasterImageAsTIFF(image, path);  // NEXTSPACE
   RReleaseImage(image);
 
